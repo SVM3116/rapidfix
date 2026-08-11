@@ -62,24 +62,100 @@
 - Environment config (.env) and project structure will be created at start of Day 2, before initializing Vite + React.
 - This is acceptable because Day 2 tasks depend on the project existing first.
 
-### Current Status
+### Current Status (End of Day 1)
 - **Completed**: Project inspection, MongoDB Atlas cluster, MSG91 account, API credentials
 - **In Progress**: Nothing (Day 1 complete)
 - **Pending**: Project structure, .env, .gitignore, Git init, Vite + React init, dependency installation
 
-### Next Step (Day 2 — 12 August)
-1. Check Node.js and npm versions
-2. Create project folder structure (client/ and server/)
-3. Create .env and .env.example files
-4. Create .gitignore
-5. Initialize Git repository
-6. Initialize Vite + React project
-7. Install dependencies: react-router-dom, axios, socket.io-client, idb, firebase
-8. Set up frontend folder structure
-9. Verify dev server starts
-10. Update SESSION_NOTES.md
+---
 
-### Security Action Required
-- MongoDB Atlas password was visible in a screenshot shared during setup.
-- **Recommendation**: Rotate the database password before deployment.
-- For development this is acceptable; for production it MUST be changed.
+## 11 August 2026 (continued — Day 2 work done same day)
+
+### 19:33 — Project Folder Structure Created
+- Created `client/` directory (React frontend)
+- Created `server/` directory (Node.js backend)
+- **WHY separate**: Frontend deploys to Firebase Hosting, backend deploys to Cloud Run. Clean separation for debugging and viva explanation.
+
+### 19:35 — Vite + React Initialized
+- Command: `npm create vite@latest client -- --template react`
+- Vite v8.2.1 installed
+- React 18 template (JavaScript, not TypeScript)
+- Dev server verified at http://localhost:5173/ — working
+- Default Vite + React page loads correctly
+
+### 19:38 — Dependencies Installed
+- Encountered ECONNRESET network error during bulk install (firebase package is large ~50MB)
+- **Fix**: Installed packages one by one
+- All 5 packages installed successfully:
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| react-router-dom | latest | Page navigation |
+| axios | latest | HTTP requests to backend |
+| socket.io-client | latest | Real-time mechanic tracking |
+| idb | latest | IndexedDB wrapper for offline cache |
+| firebase | latest | Auth (OTP), FCM, Storage |
+
+### 19:44 — Dev Server Re-verified
+- `npm run dev` → Vite ready in 338ms
+- App loads correctly at http://localhost:5173/
+- All dependencies resolved without errors
+
+### 19:46 — .gitignore Created
+- Location: project root
+- Protects: node_modules/, .env, .env.local, .env.production, build output, OS files, IDE files, Word temp files
+
+### 19:49 — Environment Files Created
+- `.env.example` → Template with dummy values (committed to Git)
+- `.env` → Real credentials (NOT committed to Git)
+- **Issues found and fixed**:
+  - MongoDB URI was missing `/rapidfix` database name → FIXED
+  - JWT_SECRET was reusing MongoDB password → FIXED (replaced with unique strong string)
+- **Security note**: Credentials were visible during review. Must rotate before production.
+
+### 19:56 — Git Initialized
+- `git init` → repository created
+- `git add .` → 21 files staged
+- `git commit` → initial commit: `2620c7e`
+- **Verified**: `.env` was NOT committed (gitignore working correctly)
+- CRLF warnings are normal on Windows, not an issue
+
+### Day 2 Status Check (against Implementation Plan)
+**Implementation Plan — Day 2 (Tue 12 Aug):**
+> "Initialise Vite + React project, install dependencies (react-router-dom, axios, socket.io-client, idb, firebase), set up folder structure"
+
+| Task | Status |
+|------|--------|
+| Initialise Vite + React project | COMPLETED |
+| Install react-router-dom | COMPLETED |
+| Install axios | COMPLETED |
+| Install socket.io-client | COMPLETED |
+| Install idb | COMPLETED |
+| Install firebase | COMPLETED |
+| Set up folder structure (client/, server/) | COMPLETED |
+| .gitignore | COMPLETED (bonus) |
+| .env + .env.example | COMPLETED (bonus) |
+| Git init + first commit | COMPLETED (bonus) |
+| Verify dev server starts | COMPLETED |
+
+**Day 2: FULLY COMPLETE** — all planned tasks done + bonus tasks (env config, git)
+
+### Current Status
+- **Completed**: MongoDB Atlas, MSG91, project structure, Vite+React, all dependencies, .env, .gitignore, Git
+- **In Progress**: Nothing
+- **Pending**: Backend setup (Express), Firebase project setup, frontend folder structure, routing
+
+### Next Step (Day 3 — 13 August / Wed — GUIDE REVIEW DAY)
+> Implementation Plan: "Set up Node.js + Express backend, connect MongoDB"
+
+1. Initialize Node.js project in `server/`
+2. Install backend dependencies (express, mongoose, cors, dotenv, bcryptjs, jsonwebtoken, socket.io, multer)
+3. Create Express server with basic route
+4. Connect to MongoDB Atlas using Mongoose
+5. Verify database connection
+6. Set up backend folder structure (routes/, controllers/, models/, middleware/, config/)
+7. Update SESSION_NOTES.md
+
+### Security Actions Pending
+- [ ] Rotate MongoDB Atlas password before production deployment
+- [ ] Regenerate MSG91 Auth Key before production deployment

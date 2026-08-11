@@ -24,3 +24,7 @@ npm-debug.log*
 
 # Word temp files
 ~$*.docx
+
+# Documentation files (reports, plans, diary - not source code)
+*.docx
+*.pdf
