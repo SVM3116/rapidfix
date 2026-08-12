@@ -444,8 +444,12 @@ Managed phone OTP authentication service. Handles: (1) Sending OTP via SMS to th
 #### Firebase Cloud Messaging (FCM)
 Cross-platform push notification service. Mechanics receive push notifications on their device when a new job is assigned. FCM works for web apps (using service workers) and native apps. Notifications are delivered even when the app is in the background or the browser is closed.
 
-#### Firebase Storage
-Google Cloud Storage bucket integrated with Firebase. Used for storing mechanic verification document images. Firebase Storage provides: (1) Secure upload via Firebase SDK with authentication rules, (2) Download URLs for admin to view documents, (3) Automatic image CDN delivery, (4) 5GB free storage.
+#### Firebase Storage *(Deferred to Deployment Phase — Day 52)*
+Firebase Storage (Google Cloud Storage bucket integrated with Firebase) is planned for storing mechanic verification document images in production. However, Firebase Storage requires the Blaze (pay-as-you-go) billing plan, which was not activated during the development phase to avoid requiring billing account setup for an academic project.
+
+**Development approach (Days 4–51):** Multer stores uploaded files in `server/uploads/` on the local development machine. This directory is excluded from Git via `.gitignore`.
+
+**Production approach (Day 52+):** When deploying to Google Cloud Run, the `server/uploads/` directory does not persist between container restarts (stateless containers). At that point, the project will be upgraded to Firebase Blaze plan and `uploadMiddleware.js` will be updated to pipe files directly to Firebase Storage. The free quota (5GB storage, 1GB/day downloads) is sufficient for academic-scale usage with no actual charges expected.
 
 #### MSG91
 Indian SMS gateway providing Transactional SMS delivery. Transactional SMS bypasses DND (Do Not Disturb) registry filtering — critical for mechanic job alert SMS since mechanics may have DND enabled. MSG91 provides a REST API that accepts POST requests with the Auth Key, phone number, and message content. Pricing: approximately ₹0.15–0.20 per SMS on the paid plan (₹50 trial credit available).
@@ -1246,6 +1250,7 @@ All `.env` values are set as environment variables in Cloud Run's console. They 
 | Cloud Run Cold Start | 0-instance scaling means first request after inactivity takes ~2–3 seconds | Set min-instances to 1 if budget allows |
 | Node.js v18+ DNS Issue | SRV DNS lookup (`mongodb+srv://`) fails on some Windows environments | Resolved by switching to standard connection string |
 | Geolocation API Permission | Users must grant location permission — browser prompt can be dismissed | Fallback: manual address entry if permission denied |
+| Firebase Storage Blaze Plan | Firebase Storage requires pay-as-you-go Blaze plan (billing card needed). Not activated during development phase. | Local Multer storage used during development; Firebase Storage added at deployment (Day 52) |
 | Single Developer | Only one team member is writing code — risk of bottleneck | Risk mitigated by detailed daily task plan and systematic commits |
 
 ---

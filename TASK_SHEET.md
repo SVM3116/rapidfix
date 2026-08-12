@@ -80,18 +80,19 @@
 **Focus: Firebase Project Setup + Backend Middleware**
 - [ ] Create Firebase project (console.firebase.google.com)
 - [ ] Enable Firebase Phone Authentication
-- [ ] Enable Firebase Storage
+- [x] Firebase Storage — DEFERRED to Day 52 (requires Blaze paid plan; using local Multer storage during development)
 - [ ] Enable Firebase Cloud Messaging (FCM)
 - [ ] Generate Firebase Admin SDK Service Account Key (.json)
 - [ ] Add Firebase config values to .env
 - [ ] Create server/config/firebase-admin.js
 - [ ] Create server/middleware/authMiddleware.js (JWT verification)
 - [ ] Create server/middleware/errorHandler.js (global error handler)
-- [ ] Create server/middleware/uploadMiddleware.js (Multer config)
+- [ ] Create server/middleware/uploadMiddleware.js (Multer → local server/uploads/ for development)
 - [ ] Register middleware in server.js
 - [ ] Test middleware (verify protected route blocks unauthenticated request)
 - [ ] Commit and push to GitHub
 - [ ] Update Session Notes and append to Diary
+
 
 ---
 
@@ -582,12 +583,19 @@
 ---
 
 ### Day 52 — Tuesday, 21 October 2026
-**Focus: Docker Setup for Backend**
+**Focus: Docker Setup + Firebase Storage Setup (Deferred from Day 4)**
+- [ ] **Firebase Storage Setup (upgrade Firebase project to Blaze plan)**
+  - [ ] Upgrade Firebase project to Blaze (pay-as-you-go) plan — add billing card
+  - [ ] Enable Firebase Storage in asia-south1 region
+  - [ ] Update storage security rules (authenticated users only)
+  - [ ] Update server/middleware/uploadMiddleware.js to upload to Firebase Storage instead of local disk
+  - [ ] Test document upload → verify file appears in Firebase Storage console
 - [ ] Create server/Dockerfile
 - [ ] Create .dockerignore
 - [ ] Build Docker image locally (docker build)
 - [ ] Run Docker container locally and test health check
 - [ ] Commit and push
+
 
 ---
 
