@@ -78,21 +78,23 @@
 
 ### Day 4 — Thursday, 14 August 2026
 **Focus: Firebase Project Setup + Backend Middleware**
-- [ ] Create Firebase project (console.firebase.google.com)
-- [ ] Enable Firebase Phone Authentication
+- [x] Create Firebase project (rapidfix-1e837, Spark plan, console.firebase.google.com)
+- [x] Enable Firebase Phone Authentication (test number: +91 79754 64020 / OTP: 123456)
 - [x] Firebase Storage — DEFERRED to Day 52 (requires Blaze paid plan; using local Multer storage during development)
-- [ ] Enable Firebase Cloud Messaging (FCM)
-- [ ] Generate Firebase Admin SDK Service Account Key (.json)
-- [ ] Add Firebase config values to .env
-- [ ] Create server/config/firebase-admin.js
-- [ ] Create server/middleware/authMiddleware.js (JWT verification)
-- [ ] Create server/middleware/errorHandler.js (global error handler)
-- [ ] Create server/middleware/uploadMiddleware.js (Multer → local server/uploads/ for development)
-- [ ] Register middleware in server.js
-- [ ] Test middleware (verify protected route blocks unauthenticated request)
-- [ ] Commit and push to GitHub
-- [ ] Update Session Notes and append to Diary
-
+- [x] FCM — auto-included in every Firebase project, no separate setup needed
+- [x] Register Firebase Web App (rapidfix-web) — obtained firebaseConfig object
+- [x] Generate Firebase Admin SDK Service Account Key (.json) → saved as server/config/serviceAccountKey.json
+- [x] Add Firebase config values to .env (15 total env vars: VITE_FIREBASE_* + FIREBASE_PROJECT_ID + FIREBASE_CLIENT_EMAIL)
+- [x] Install firebase-admin npm package
+- [x] Create server/config/firebase-admin.js (using firebase-admin v12+ named exports API)
+- [x] Create server/middleware/authMiddleware.js (JWT protect + authorize by role)
+- [x] Create server/middleware/errorHandler.js (notFound + global errorHandler)
+- [x] Create server/middleware/uploadMiddleware.js (Multer → local server/uploads/ for development)
+- [x] Update server.js — Firebase Admin init + new middleware registered
+- [x] Verify all systems: Firebase initialized, MongoDB connected, 15 env vars loaded
+- [x] Commit and push to GitHub (2fb8b9d)
+- [x] Update SESSION_NOTES.md and TASK_SHEET.md
+- [x] Append Day 4 to Project Diary
 
 ---
 

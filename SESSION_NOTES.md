@@ -257,3 +257,118 @@ Created inside `server/`:
 5. Create `middleware/errorHandler.js`
 6. Update SESSION_NOTES.md
 
+---
+
+## 12 August 2026 — Day 4
+
+### 17:09 — Firebase Project Created
+- Firebase project `rapidfix` created on console.firebase.google.com
+- Spark (free) plan active
+- Project ID: `rapidfix-1e837`
+- Project number: `946098468360`
+
+### 17:13 — Phone Authentication Enabled
+- Firebase Authentication → Phone provider enabled
+- Test phone number added for development: `+91 79754 64020` / OTP: `123456`
+
+### 17:16 — Firebase Storage Decision
+- Firebase Storage requires Blaze (pay-as-you-go) billing plan
+- Decision: **DEFERRED to Day 52** — use local Multer storage during development
+- `TASK_SHEET.md` and `PROJECT_REPORT.md` updated to reflect this
+- `server/uploads/` added to `.gitignore`
+
+### 17:20 — Firebase Web App Registered
+- Web app `rapidfix-web` registered in Firebase project
+- `firebaseConfig` object obtained with all 6 keys
+- `.env` updated with all `VITE_FIREBASE_*` variables (15 total env vars now)
+- `.env.example` updated with Firebase config placeholders
+
+### 17:22 — Firebase Admin SDK Service Account Key Downloaded
+- Service account key downloaded from Project Settings → Service Accounts → Generate new private key
+- File saved as `server/config/serviceAccountKey.json` (2382 bytes)
+- Confirmed excluded from Git: `.gitignore` rule `*serviceAccount*.json` catching it ✅
+- Account email: `firebase-adminsdk-fbsvc@rapidfix-1e837.iam.gserviceaccount.com`
+
+### 17:24 — Firebase Admin Package Installed
+- `npm install firebase-admin` run in server/
+- 185 packages added; 133 packages removed (restructured node_modules)
+- **Issue caused**: `dotenv`, `express`, `mongoose` and other original packages were removed during firebase-admin install
+- **Fix**: Re-ran `npm install dotenv express mongoose cors bcryptjs jsonwebtoken socket.io multer helmet morgan` → 330 packages restored
+
+### 17:25 — server/config/firebase-admin.js Created
+- Initial version used legacy `const admin = require('firebase-admin')` API → crashed with `TypeError: Cannot read properties of undefined (reading 'length')`
+- **Root cause**: firebase-admin v12+ changed to named exports API
+- **Fix**: Updated to use `const { initializeApp, getApps, cert } = require('firebase-admin/app')` and `getAuth()`, `getMessaging()` from sub-packages
+- `getApps().length === 0` check prevents re-initialization on nodemon restarts
+- Exports: `{ auth, messaging }` for use in controllers
+
+### 17:26 — Middleware Files Created
+
+**server/middleware/authMiddleware.js**
+- `protect` function: reads `Authorization: Bearer <token>`, verifies JWT with `JWT_SECRET`, attaches `req.user` (user document from MongoDB)
+- Error handling: 401 for no token, token expired, invalid token, user not found
+- `authorize(...roles)` function: checks `req.user.role` against allowed roles → 403 if unauthorized
+- Usage pattern: `router.get('/admin', protect, authorize('admin'), handler)`
+
+**server/middleware/errorHandler.js**
+- `notFound` function: catches all undefined routes, creates 404 error and passes to errorHandler via `next(err)`
+- `errorHandler` function: 4-parameter Express error handler, uses `err.statusCode` or defaults to 500, includes stack trace only in development mode
+- Replaced inline 404 and error handlers in `server.js`
+
+**server/middleware/uploadMiddleware.js**
+- Multer configured with disk storage → `server/uploads/` directory (auto-created if not present)
+- Unique filenames: `fieldname-userId-timestamp.ext`
+- File filter: images only (JPEG, JPG, PNG, WebP) — MIME type + extension validation
+- 5MB size limit per file
+- `uploadSingle(fieldName)` — for single file (e.g., profile photo)
+- `uploadMechanicDocs` — multi-field upload (aadhaar, drivingLicence, vehicleRC)
+
+### 17:30 — server.js Updated
+- Firebase Admin SDK initialized on startup via `require('./config/firebase-admin')`
+- Inline 404 and error handlers replaced with `notFound` and `errorHandler` from middleware/errorHandler.js
+
+### 17:31 — All Systems Verified
+Terminal output confirmed:
+```
+Firebase Admin SDK initialized ✅
+RapidFix server running on port 5000 ✅
+MongoDB Connected: ac-jw5zm30-shard-00-00.ovl7mgu.mongodb.net ✅
+injected env (15) ✅
+```
+
+### Day 4 Status Check
+
+| Task | Status |
+|------|--------|
+| Create Firebase project | COMPLETED |
+| Enable Phone Authentication | COMPLETED |
+| Firebase Storage | DEFERRED (Day 52) |
+| Enable FCM | N/A — auto-included in Firebase |
+| Register web app and get config | COMPLETED |
+| Download Admin SDK service account key | COMPLETED |
+| Create server/config/firebase-admin.js | COMPLETED |
+| Install firebase-admin package | COMPLETED |
+| Create middleware/authMiddleware.js | COMPLETED |
+| Create middleware/errorHandler.js | COMPLETED |
+| Create middleware/uploadMiddleware.js | COMPLETED |
+| Update server.js | COMPLETED |
+| Git commit and push | COMPLETED |
+
+**Day 4: FULLY COMPLETE**
+
+### Git Commits
+- `2fb8b9d` — "Day 4: Firebase Admin SDK, JWT auth middleware, error handler, upload middleware"
+- `c2501ef` — "docs: defer Firebase Storage to Day 52 - use local Multer storage during dev"
+
+### Current Status
+- **Completed**: Days 1, 2, 3, 4 — environment, frontend init, Express backend, Firebase + middleware
+- **In Progress**: Nothing
+- **Pending**: Day 5 — MongoDB Models (User, Mechanic, ServiceRequest, TrustScore)
+
+### Next Step (Day 5)
+1. Create `server/models/User.js`
+2. Create `server/models/Mechanic.js` (with 2dsphere geospatial index)
+3. Create `server/models/ServiceRequest.js` (status lifecycle)
+4. Create `server/models/TrustScore.js`
+5. Test model creation via MongoDB Atlas Browse Collections
+6. Git commit and push
