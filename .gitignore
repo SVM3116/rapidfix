@@ -28,3 +28,27 @@ npm-debug.log*
 # Documentation files (reports, plans, diary - not source code)
 *.docx
 *.pdf
+
+# Firebase service account key (CRITICAL - contains private key, never commit)
+serviceAccountKey.json
+*serviceAccount*.json
+firebase-adminsdk*.json
+
+# Python utility scripts (used temporarily, not part of source code)
+*.py
+
+# Server uploads directory (mechanic documents - user data, not source code)
+server/uploads/
+
+# Test coverage reports
+coverage/
+.nyc_output/
+
+# Package manager debug logs
+yarn-error.log
+pnpm-debug.log
+
+# Runtime data
+pids/
+*.pid
+*.seed
