@@ -1,0 +1,66 @@
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+
+// ─── Local Storage Configuration ──────────────────────────────────────────────
+// Files are stored in server/uploads/ during development
+// NOTE: At deployment (Day 52), this will be replaced with Firebase Storage upload
+// server/uploads/ is excluded from Git via .gitignore
+
+const uploadDir = path.resolve(__dirname, '../uploads');
+
+// Create uploads directory if it doesn't exist
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+// Multer disk storage: defines where and how to name uploaded files
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadDir); // Save all uploads to server/uploads/
+  },
+  filename: (req, file, cb) => {
+    // Generate unique filename: fieldname-userId-timestamp.ext
+    // e.g., aadhaar-64a3b2c1-1723456789012.jpg
+    const userId = req.user ? req.user._id : 'unknown';
+    const ext = path.extname(file.originalname).toLowerCase();
+    const uniqueName = `${file.fieldname}-${userId}-${Date.now()}${ext}`;
+    cb(null, uniqueName);
+  },
+});
+
+// ─── File Filter: Images Only ─────────────────────────────────────────────────
+const imageFilter = (req, file, cb) => {
+  const allowedTypes = /jpeg|jpg|png|webp/;
+  const isValidMime = allowedTypes.test(file.mimetype);
+  const isValidExt = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+
+  if (isValidMime && isValidExt) {
+    cb(null, true); // Accept file
+  } else {
+    cb(new Error('Only image files (JPEG, JPG, PNG, WebP) are allowed'), false);
+  }
+};
+
+// ─── Upload Instances ─────────────────────────────────────────────────────────
+
+// Single file upload (e.g., profile photo)
+const uploadSingle = (fieldName) =>
+  multer({
+    storage,
+    fileFilter: imageFilter,
+    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
+  }).single(fieldName);
+
+// Multiple fields upload (e.g., mechanic registration — Aadhaar + Driving Licence)
+const uploadMechanicDocs = multer({
+  storage,
+  fileFilter: imageFilter,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB per file
+}).fields([
+  { name: 'aadhaar', maxCount: 1 },
+  { name: 'drivingLicence', maxCount: 1 },
+  { name: 'vehicleRC', maxCount: 1 }, // Optional
+]);
+
+module.exports = { uploadSingle, uploadMechanicDocs };

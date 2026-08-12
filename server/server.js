@@ -10,6 +10,9 @@ const morgan = require('morgan');
 const { Server } = require('socket.io');
 
 const connectDB = require('./config/db');
+const { errorHandler, notFound } = require('./middleware/errorHandler');
+// Initialize Firebase Admin SDK on server start
+require('./config/firebase-admin');
 
 // ─── Initialize Express App ───────────────────────────────────────────────────
 const app = express();
@@ -77,18 +80,9 @@ app.get('/api/health', (req, res) => {
 // app.use('/api/requests', require('./routes/requestRoutes'));
 // app.use('/api/admin', require('./routes/adminRoutes'));
 
-// ─── 404 Handler ─────────────────────────────────────────────────────────────
-app.use((req, res) => {
-  res.status(404).json({ message: 'Route not found' });
-});
-
-// ─── Global Error Handler ────────────────────────────────────────────────────
-app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(err.status || 500).json({
-    message: err.message || 'Internal Server Error',
-  });
-});
+// ─── 404 & Error Handlers (must be last) ────────────────────────────────────
+app.use(notFound);       // Catches any undefined route
+app.use(errorHandler);   // Handles all errors passed via next(err)
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000;
