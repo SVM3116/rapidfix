@@ -372,3 +372,179 @@ injected env (15) ✅
 4. Create `server/models/TrustScore.js`
 5. Test model creation via MongoDB Atlas Browse Collections
 6. Git commit and push
+
+---
+
+## 12 August 2026 — Project Diary Website (Parallel Work)
+
+> **Note**: This is a separate companion website for tracking and presenting the RapidFix project diary.
+> Repository: `github.com/SVM3116/rapidfix-diary`
+> Live URL: `https://rapidfix-diary.vercel.app/`
+
+### Overview
+A dedicated Next.js website was created to serve as the digital project diary for BCB685 Major Project Phase-II. The website is separate from the main RapidFix codebase and serves as a submission-ready, shareable log for the guide and team.
+
+---
+
+### Tech Stack Chosen
+
+| Technology | Purpose |
+|------------|---------|
+| Next.js 16 (App Router) | Frontend framework |
+| Supabase | PostgreSQL database + Storage backend |
+| Vercel | Hosting and deployment |
+| jsPDF | Client-side PDF generation |
+| Inter (Google Fonts) | Typography |
+
+**Why Next.js over plain React**: Server-side rendering for SEO, built-in routing, App Router for clean page structure.
+**Why Supabase over Firebase**: PostgreSQL is better structured for diary entries (rows per day), free tier includes 500MB, no billing plan required for storage of documents.
+
+---
+
+### Database Schema (Supabase)
+
+Two tables created in Supabase dashboard:
+
+**`diary_entries`** — one row per day
+- `id` (uuid, primary key)
+- `day_number` (int, unique)
+- `date` (date)
+- `sprint` (text)
+- `focus` (text)
+- `summary` (text)
+- `outcome` (text)
+- `problems` (text)
+- `understanding` (text) — "Notes for Understanding" section
+- `git_commits` (text array)
+- `author` (text)
+- `created_at` (timestamptz)
+
+**`tasks`** — one row per task
+- `id` (uuid, primary key)
+- `day_number` (int)
+- `sprint` (int)
+- `task_text` (text)
+- `is_done` (boolean, default false)
+
+**`notes`** — team communication
+- `id` (uuid, primary key)
+- `author` (text)
+- `content` (text)
+- `is_resolved` (boolean)
+- `created_at` (timestamptz)
+
+Row Level Security (RLS) enabled on all tables with public read/write policies (no login required — internal team tool).
+
+---
+
+### Pages Built
+
+| Route | Purpose |
+|-------|---------|
+| `/` | Dashboard — overview stats, recent entries, sprint progress |
+| `/diary` | Diary index — all 61 days listed by sprint |
+| `/diary/[day]` | Individual day view — full entry content + PDF download |
+| `/diary/write` | Write/edit a diary entry (admin form) |
+| `/tasks` | Task tracker — sprint-wise accordion with checkboxes |
+| `/notes` | Team notes — post and resolve notes |
+| `/team` | Team info — members, guide, tech stack, project info |
+
+---
+
+### Key Features Implemented
+
+**PDF Export (jsPDF)**
+- Generates professional PDF matching the `RapidFix_Project_Diary.docx` format exactly
+- Times New Roman font throughout
+- Bold labels inline with normal body text (e.g., `MongoDB Atlas Account:` followed by description)
+- Fully justified text — custom word-spacing algorithm distributes space evenly between words per line
+- Red headings for `Outcome:` and `Problems Encountered and Resolved:`
+- Dark blue bold italic heading for `Notes for Understanding — Why We Did Each Step`
+- Double-line separator between diary entry and notes section
+- Guide signature line at bottom of each entry
+- Page numbers in footer on every page
+- File named: `RapidFix_Diary_Day{N}_{Focus}.pdf`
+
+**Task Tracker**
+- All 61 days seeded from `TASK_SHEET.md` exactly (every sub-task preserved)
+- Sprint accordion — click to expand/collapse each sprint
+- Checkboxes update `is_done` in Supabase in real time
+- Progress bar per sprint and total progress bar
+
+**Responsive Layout**
+- Desktop: fixed sidebar (220px) + full-width main content
+- Mobile (≤768px): sidebar hidden, fixed bottom navigation bar with 5 tabs (Dashboard, Diary, Tasks, Notes, Team)
+- All grids collapse to single column on mobile
+
+---
+
+### Supabase Configuration
+
+- Project URL: `https://eliztpiitumqygrkehgs.supabase.co`
+- Region: (auto-assigned)
+- Anon key stored in `.env.local` as `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- No login/auth required (public anon access)
+
+**Keep-alive strategy**: GitHub Actions workflow (`.github/workflows/keep-supabase-alive.yml`) pings the Supabase REST API every 3 days to prevent the free-tier project from pausing due to inactivity.
+
+---
+
+### Data Seeded
+
+**Diary entries**: Days 1–4 seeded from `RapidFix_Project_Diary.docx` content via `seed-days-1-4.sql`
+
+**Tasks**: All 61 days seeded from `TASK_SHEET.md` exactly via `seed-tasks.sql`
+- Days 1–4: `is_done = true`
+- Days 5–61: `is_done = false`
+
+---
+
+### Deployment
+
+- Platform: Vercel (connected to `github.com/SVM3116/rapidfix-diary`)
+- Environment variables set in Vercel dashboard:
+  - `NEXT_PUBLIC_SUPABASE_URL`
+  - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- Auto-deploys on every push to `main` branch
+- Live at: `https://rapidfix-diary.vercel.app/`
+
+---
+
+### Git Commits (rapidfix-diary repo)
+
+| Hash | Message |
+|------|---------|
+| `2620c7e` | Initial Next.js scaffolding + Supabase client |
+| (various) | Schema, pages, sidebar, diary CRUD |
+| (various) | PDF export with jsPDF — DOCX format matching |
+| `0268743` | Responsive layout: full-width desktop, mobile bottom nav |
+| `c9ad432` | GitHub Actions workflow — keep Supabase active |
+| `a527d9a` | Reseed tasks from exact TASK_SHEET.md — all 61 days |
+
+---
+
+### Issues Encountered and Resolved
+
+**1. Next.js 16 `params` must be awaited**
+- Error: `params.day` used synchronously in server component
+- Fix: Changed `const { day } = params` to `const { day } = await params`
+
+**2. PDF text overlapping**
+- Cause: Absolute Y-position calculations were not accounting for page breaks correctly
+- Fix: Strict `Y` tracking variable + `ensureSpace(h)` check before every draw call that adds a new page if needed
+
+**3. PDF text not justified**
+- Cause: jsPDF does not natively support justified text
+- Fix: Custom `justifyLine()` function — measures total word width, calculates gap = `(lineWidth - totalWordWidth) / (words.length - 1)`, draws each word at incrementing X positions
+
+**4. Bullet body text wrapping too narrow**
+- Cause: Body text split at first-line available width (`TW - labelWidth`) but wrapped lines also used that narrow width
+- Fix: Word-by-word loop fills first line to exact capacity, then remaining text split and wrapped at full column width (`TW - 5`)
+
+**5. Right-side white space on desktop**
+- Cause: `max-width: 1100px` on `.main-content` with sidebar offset left space unused
+- Fix: Changed to `width: calc(100% - var(--sidebar-w))` — fills all available space
+
+**6. Hydration warning from browser extension**
+- Cause: Lenovo Vantage Chrome extension injects `crxlauncher=""` attribute into `<html>` before React loads
+- Status: Not a code bug — can be safely ignored in dev mode, disappears in production
