@@ -159,3 +159,101 @@
 ### Security Actions Pending
 - [ ] Rotate MongoDB Atlas password before production deployment
 - [ ] Regenerate MSG91 Auth Key before production deployment
+
+---
+
+## 12 August 2026 — Day 3
+
+### 14:07 — Backend Initialized
+- `npm init -y` run inside `server/`
+- `package.json` created: name=rapidfix, author=MANOJ KUMAR V
+- Scripts added: `"start": "node server.js"`, `"dev": "nodemon server.js"`
+
+### 14:10 — Backend Dependencies Installed
+All 10 packages installed successfully:
+
+| Package | Purpose |
+|---------|---------|
+| express | HTTP server framework |
+| mongoose | MongoDB ODM (Object Document Mapper) |
+| cors | Allow frontend (port 5173) to talk to backend (port 5000) |
+| dotenv | Load .env variables into process.env |
+| bcryptjs | Password hashing |
+| jsonwebtoken | JWT creation and verification |
+| socket.io | Real-time WebSocket engine |
+| multer | File upload handling |
+| helmet | HTTP security headers |
+| morgan | HTTP request logger |
+| nodemon (devDep) | Auto-restart server on file save |
+
+### 14:17 — Folder Structure Created
+Created inside `server/`:
+- `config/` — DB and Firebase config
+- `models/` — Mongoose schemas
+- `routes/` — API route definitions
+- `controllers/` — Route handler logic
+- `middleware/` — JWT auth, error handling, file upload
+
+### 14:19 — config/db.js Created
+- Mongoose connection function with try/catch
+- Reads `MONGODB_URI` from `.env`
+- Logs host on success, calls `process.exit(1)` on failure
+- Added `require('dns').setDefaultResultOrder('ipv4first')` fix for Node.js v18+ SRV DNS issue on Windows
+
+### 14:20 — server.js Created
+- Express app created and wrapped in `http.createServer` (for Socket.IO)
+- Middleware: CORS (allows localhost:5173), express.json(), express.urlencoded(), helmet, morgan
+- Socket.IO initialized with CORS config
+- `req.io` attached to every request for use in route controllers
+- Health check route: `GET /api/health` → returns status, message, timestamp
+- 404 handler for unknown routes
+- Global error handler
+- Server listens on `PORT` from `.env` (default: 5000)
+
+### 14:28 — MongoDB Connection Issue and Fix
+- **Error**: `querySrv ECONNREFUSED _mongodb._tcp.rapidfix.ovl7mgu.mongodb.net`
+- **Root cause**: Node.js v18+ changed DNS resolution order, breaking `mongodb+srv://` SRV lookups on Windows
+- **Fix 1 attempted**: `require('dns').setDefaultResultOrder('ipv4first')` — did not resolve the issue
+- **Fix 2 (successful)**: Switched from SRV connection string (`mongodb+srv://`) to standard connection string (`mongodb://` with explicit shard host list + port 27017)
+- New URI obtained from Atlas dashboard → Connect → Drivers → Toggle SRV OFF
+- `.env` updated with standard connection string (3 shard hosts, ssl=true, replicaSet, authSource)
+
+### 14:40 — Server Fully Operational
+- `npm run dev` → nodemon started
+- `.env` variables loaded (7 injected)
+- Server running on port 5000
+- **MongoDB Connected**: `ac-jw5zm30-shard-00-00.ovl7mgu.mongodb.net` ✅
+- Health check verified: `GET http://localhost:5000/api/health` → 200 OK ✅
+
+### Day 3 Status Check (against Implementation Plan)
+| Task | Status |
+|------|--------|
+| Initialize Node.js project in server/ | COMPLETED |
+| Install backend dependencies | COMPLETED |
+| Create backend folder structure | COMPLETED |
+| Create config/db.js (MongoDB connection) | COMPLETED |
+| Create server.js (Express + Socket.IO + middleware) | COMPLETED |
+| Connect to MongoDB Atlas | COMPLETED |
+| Verify health check endpoint | COMPLETED |
+| Git commit | COMPLETED |
+
+**Day 3: FULLY COMPLETE**
+
+### Git Commit
+- Hash: `be85225`
+- Message: "Day 3: Express server setup, MongoDB Atlas connected, health check route"
+- Files: server/server.js, server/config/db.js, server/package.json, server/package-lock.json
+
+### Current Status
+- **Completed**: Days 1, 2, 3 — all foundation work done
+- **In Progress**: Nothing
+- **Pending**: Day 4 — Firebase project setup, backend folder structure completion, middleware files
+
+### Next Step (Day 4)
+1. Create Firebase project and enable Phone Auth + FCM + Storage
+2. Download Firebase Admin SDK service account key
+3. Create `server/config/firebase-admin.js`
+4. Create `middleware/authMiddleware.js` (JWT verification)
+5. Create `middleware/errorHandler.js`
+6. Update SESSION_NOTES.md
+
