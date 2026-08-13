@@ -548,3 +548,231 @@ Row Level Security (RLS) enabled on all tables with public read/write policies (
 **6. Hydration warning from browser extension**
 - Cause: Lenovo Vantage Chrome extension injects `crxlauncher=""` attribute into `<html>` before React loads
 - Status: Not a code bug — can be safely ignored in dev mode, disappears in production
+
+---
+
+## 13 August 2026 — Day 5
+
+### Focus: User & Mechanic MongoDB Models (all 4 models)
+
+> **Date**: Wednesday, 13 August 2026
+> **Day Type**: Regular working day (Independence Day 15 Aug is optional per plan)
+> **Commit**: `4f69e56` — "Day 5: All 4 MongoDB models — User, Mechanic, ServiceRequest, TrustScore with full comments and geospatial indexes"
+
+---
+
+### Pre-work: Model Design Discussion
+
+Before writing code, a detailed field-by-field design discussion was done comparing RapidFix data needs against Uber, Swiggy, and Zomato. Key design decisions made:
+
+| Decision | Rationale |
+|----------|-----------|
+| User has `vehicles[]` array | One user may own a car AND a bike |
+| Mechanic has `skills[]` array | Matching algorithm filters `issueType` vs `mechanic.skills[]` |
+| ServiceRequest has `vehicleSnapshot` embedded | Freezes vehicle details at request time — if user edits later, old requests still show correct vehicle |
+| Mechanic has `trustScore` embedded summary | Avoids collection JOIN on every nearby-mechanic geo query |
+| TrustScore is a separate collection | Full audit trail of every rating — can recalculate from raw data, flag fraud |
+| `arrivalOtp` in ServiceRequest | Physical verification — mechanic cannot fake "I've Arrived" |
+| `broadcastedTo[]` in ServiceRequest | Track which mechanics got the request — fairness audit trail |
+| All locations use GeoJSON `[lng, lat]` format | Required by MongoDB `$near` and `$geoWithin` geospatial queries |
+
+---
+
+### 16:15 — server/models/User.js Created
+
+**Fields**: 18 total schema paths
+
+**Sub-schemas**:
+- `VehicleSchema` — make, model, year, color, registrationNo, fuelType, isDefault
+- `SavedLocationSchema` — label, address, GeoJSON coordinates (home/work saved places)
+
+**Main UserSchema sections**:
+1. **Identity**: name, phone (unique, Firebase OTP login), email (optional), profilePhoto, firebaseUID (unique), role (enum: user/mechanic/admin)
+2. **Vehicles**: `vehicles: [VehicleSchema]` — array, user may have multiple
+3. **Saved Locations**: `savedLocations: [SavedLocationSchema]` — like Uber's Home/Work
+4. **Account Status**: isActive, isPhoneVerified, lastLoginAt
+5. **Usage Stats**: totalRequests, cancelCount, averageRatingGiven (denormalized for speed)
+
+**Indexes**: phone, firebaseUID
+
+**Key design notes**:
+- Phone is primary login — `unique: true`
+- `role` field on User enables single collection for all user types (users + admins)
+- Mechanics have their own `Mechanic` model — they don't use User.role = 'mechanic'
+- `timestamps: true` auto-adds `createdAt` + `updatedAt` to every document
+
+---
+
+### 16:35 — server/models/Mechanic.js Created
+
+**Fields**: 41 total schema paths (largest model)
+
+**Sub-schemas**:
+- `DocumentSchema` — type, fileUrl, uploadedAt, status (pending/approved/rejected), verifiedAt, rejectionNote
+- `GeoPointSchema` — GeoJSON Point with coordinates validation (lng: -180→180, lat: -90→90)
+- `TrustScoreSummarySchema` — overall, totalRatings, responseRate, completionRate, onTimeRate, trustLevel (Bronze/Silver/Gold/Platinum), lastUpdated
+- `BankAccountSchema` — accountNumber, ifscCode, bankName, accountHolderName, isVerified
+
+**Main MechanicSchema sections**:
+1. **Identity**: name, phone, email, profilePhoto, firebaseUID, role (fixed: 'mechanic')
+2. **Professional**: `skills: [String]` (10 skill types), experienceYears, languagesSpoken, shopName, shopAddress
+3. **Documents**: `documents: [DocumentSchema]`, aadharNumber, panNumber, drivingLicenceNo
+4. **Verification**: verificationStatus (pending/approved/rejected/suspended), isVerified (quick flag), verifiedBy (admin ObjectId ref), verifiedAt
+5. **Location & Availability**: currentLocation (GeoJSON), lastLocationAt, serviceRadius (km), serviceCity, isOnline, isOnDuty, fcmToken
+6. **Own Vehicle**: ownVehicleType, ownVehicleNumber, ownVehicleModel
+7. **Earnings**: totalEarnings, withdrawableBalance, bankAccount (BankAccountSchema), upiId
+8. **Trust Score**: `trustScore: TrustScoreSummarySchema` (embedded summary for fast queries)
+9. **Job Stats**: totalJobsDone, totalJobsCancelled, avgResponseTimeSeconds
+
+**Indexes**:
+- `currentLocation: '2dsphere'` — **CRITICAL**: enables MongoDB `$near` geospatial queries for "find mechanics within Xkm"
+- phone, firebaseUID — for fast login
+- `{ isVerified: 1, isOnline: 1, isOnDuty: 1 }` — compound index for the main "available mechanics" filter
+- serviceCity — for city-level pre-filter before geo query
+
+**Skill types supported**:
+`puncture_repair`, `battery_jumpstart`, `battery_replacement`, `fuel_delivery`, `engine_repair`, `towing`, `overheating`, `key_unlock`, `electrical_repair`, `general`
+
+---
+
+### 16:45 — server/models/ServiceRequest.js Created
+
+**Fields**: 38 total schema paths
+
+**Sub-schemas**:
+- `UserLocationSchema` — GeoJSON Point + text address + landmark field
+- `VehicleSnapshotSchema` — copy of user's vehicle at request time (make, model, year, color, registrationNo, fuelType)
+- `FareSchema` — estimatedFare, finalFare, fareBreakdown (labor/parts/convenienceFee/discount), paymentMethod, paymentStatus, paymentCollectedAt
+- `RatingSchema` — overallRating, punctuality, professionalism, workQuality, fairPricing, comment, ratedAt
+
+**Status lifecycle** (most critical concept in the whole app):
+```
+pending → accepted → en_route → arrived → in_progress → completed
+   ↓          ↓                                               ↓
+expired    cancelled                                    (rating phase)
+```
+
+**Main ServiceRequestSchema sections**:
+1. **References**: userId (→ User), mechanicId (→ Mechanic, null until accepted)
+2. **Status**: enum of 8 states (see lifecycle above)
+3. **Issue Details**: issueType (10 types), issueDescription, issuePhotos (URL array), urgencyLevel
+4. **Vehicle Snapshot**: embedded copy at request time
+5. **Location**: userLocation (GeoJSON), mechanicLocationAtAccept, distanceKm, estimatedArrivalMin
+6. **Arrival OTP**: arrivalOtp (4-digit), arrivalOtpVerified, arrivalOtpAt — anti-fraud system (mechanic must be physically present to proceed)
+7. **Fare**: `fare: FareSchema`
+8. **Timestamps**: requestedAt, acceptedAt, enRouteAt, arrivedAt, inProgressAt, completedAt, cancelledAt (8 timestamps for full timeline)
+9. **Cancellation**: cancelledBy, cancellationReason, cancellationFee
+10. **Ratings**: `userRating: RatingSchema` (user rates mechanic), `mechanicRating: RatingSchema`
+11. **Mechanic Notes**: mechanicWorkNotes, workPhotos
+12. **Broadcast Tracking**: broadcastedTo (array of Mechanic IDs), rejectedBy (with reason and timestamp)
+13. **Real-time**: socketRoomId (Socket.IO room for this specific job)
+
+**Indexes**: userLocation (2dsphere), userId, mechanicId, status, `{ status:1, requestedAt:-1 }` (compound)
+
+**Arrival OTP flow**:
+1. Mechanic presses "I've Arrived" in app
+2. Server generates 4-digit OTP, sends via MSG91 SMS to user's phone
+3. User reads OTP to mechanic (or mechanic types it)
+4. Server verifies OTP → sets `arrivalOtpVerified: true` → status → `in_progress`
+5. Prevents mechanic from faking arrival without being physically present
+
+---
+
+### 16:50 — server/models/TrustScore.js Created
+
+**Fields**: 22 total schema paths
+
+**What it stores**: One document per completed service rating (full audit trail)
+
+**Main TrustScoreSchema sections**:
+1. **References**: mechanicId, serviceRequestId (unique — prevents duplicate ratings), userId
+2. **User Ratings** (given by user after job):
+   - overallRating (1–5, required)
+   - punctuality (1–5) — arrived on time?
+   - professionalism (1–5) — polite and communicative?
+   - workQuality (1–5) — vehicle actually fixed?
+   - fairPricing (1–5) — charge was reasonable?
+   - review (text, max 500 chars), isReviewPublic
+3. **System Metrics** (auto-calculated, not user-given):
+   - responseTimeSeconds — time from request to acceptance
+   - arrivedOnTime (boolean) — derived from timestamps
+   - jobCompletedSuccessfully (boolean)
+4. **Mechanic Response**: mechanicResponse text, mechanicRespondedAt
+5. **Admin Flags**: isFlagged, flagReason, isVerified (false = excluded from calculations)
+
+**Indexes**: `{ mechanicId:1, createdAt:-1 }`, `{ serviceRequestId:1 }` (unique), `{ isFlagged:1 }`
+
+**Static Method: `TrustScore.recalculateForMechanic(mechanicId)`**
+- Fetches all verified ratings for a mechanic using MongoDB `$aggregate` pipeline
+- `$match` — filter by mechanicId + isVerified: true
+- `$group` — calculate averages for all 4 sub-scores + on-time count + completion count
+- Weighted formula: `punctuality(25%) + professionalism(25%) + workQuality(35%) + fairPricing(15%)`
+- Determines trust level: Bronze (0–50 jobs) → Silver (51–200, ≥3.5) → Gold (201–500, ≥4.0) → Platinum (500+, ≥4.5)
+- Updates `mechanic.trustScore.*` embedded summary fields
+- Called automatically after every new rating submission (will be wired in Day 10 rating API)
+
+---
+
+### Verification Test
+
+All 4 models loaded and verified against live MongoDB Atlas connection:
+
+```bash
+node -e "...load all 4 models..."
+```
+
+Output:
+```
+Connected ✅
+User: 18 fields
+Mechanic: 41 fields
+ServiceRequest: 38 fields
+TrustScore: 22 fields
+All 4 models loaded successfully ✅
+```
+
+No validation errors. All indexes created. MongoDB connection stable.
+
+---
+
+### Day 5 Status Check
+
+| Task | Status |
+|------|--------|
+| Create server/models/User.js | COMPLETED |
+| Create server/models/Mechanic.js | COMPLETED |
+| Create server/models/ServiceRequest.js | COMPLETED |
+| Create server/models/TrustScore.js | COMPLETED |
+| Add 2dsphere index to Mechanic (currentLocation) | COMPLETED |
+| Add 2dsphere index to ServiceRequest (userLocation) | COMPLETED |
+| Test all models load with MongoDB connection | COMPLETED — 18/41/38/22 fields ✅ |
+| Commit and push to GitHub | COMPLETED |
+| Update TASK_SHEET.md | COMPLETED |
+| Update SESSION_NOTES.md | COMPLETED |
+
+**Day 5: FULLY COMPLETE**
+
+---
+
+### Git Commit
+
+- Hash: `4f69e56`
+- Message: "Day 5: All 4 MongoDB models — User, Mechanic, ServiceRequest, TrustScore with full comments and geospatial indexes"
+- Files changed: 5 (TASK_SHEET.md + 4 model files)
+- Insertions: 1,998 lines added
+
+---
+
+### Current Status
+
+- **Completed**: Days 1, 2, 3, 4, 5 — Sprint 1 Foundation complete
+- **In Progress**: Nothing
+- **Pending**: Day 6 — Authentication Routes (Firebase OTP verify → issue JWT)
+
+### Next Step (Day 6 — Monday, 18 August 2026)
+1. Create `server/controllers/authController.js`
+2. Create `server/routes/authRoutes.js`
+3. Implement `POST /api/auth/verify-otp` (verify Firebase ID token → issue RapidFix JWT)
+4. Implement `POST /api/auth/refresh-token`
+5. Implement `GET /api/auth/me` (get current user profile)
+6. Test with Postman
