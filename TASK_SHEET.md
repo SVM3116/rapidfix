@@ -100,14 +100,15 @@
 
 ### Day 5 — Friday, 15 August 2026 *(Independence Day — Optional)*
 **Focus: User & Mechanic MongoDB Models**
-- [ ] Create server/models/User.js (phone, role, location, firebaseUID)
-- [ ] Create server/models/Mechanic.js (documents, verification, trustScore, fcmToken)
-- [ ] Create server/models/ServiceRequest.js (status lifecycle, location, fare, rating)
-- [ ] Create server/models/TrustScore.js (rating, responseTime, jobCompletion)
-- [ ] Add geospatial index to Mechanic model (2dsphere for $near queries)
-- [ ] Test model creation in MongoDB Atlas (browse collections)
-- [ ] Commit and push to GitHub
-- [ ] Update Session Notes and append to Diary
+- [x] Create server/models/User.js (phone, role, vehicles[], savedLocations[], firebaseUID)
+- [x] Create server/models/Mechanic.js (skills[], documents[], verification, trustScore, fcmToken, earnings)
+- [x] Create server/models/ServiceRequest.js (status lifecycle, arrivalOTP, fareBreakdown, vehicleSnapshot, broadcast tracking)
+- [x] Create server/models/TrustScore.js (5-dimension rating, system metrics, static recalculate method)
+- [x] Add geospatial 2dsphere index to Mechanic model (currentLocation)
+- [x] Add 2dsphere index to ServiceRequest model (userLocation)
+- [x] Test model creation — all 4 models load, MongoDB connected (18/41/38/22 fields)
+- [x] Commit and push to GitHub
+- [x] Update Session Notes and append to Diary
 
 ---
 
