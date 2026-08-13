@@ -259,7 +259,7 @@ Created inside `server/`:
 
 ---
 
-## 12 August 2026 — Day 4
+## 13 August 2026 — Day 4
 
 ### 17:09 — Firebase Project Created
 - Firebase project `rapidfix` created on console.firebase.google.com
@@ -551,7 +551,7 @@ Row Level Security (RLS) enabled on all tables with public read/write policies (
 
 ---
 
-## 13 August 2026 — Day 5
+## 14 August 2026 — Day 5
 
 ### Focus: User & Mechanic MongoDB Models (all 4 models)
 
