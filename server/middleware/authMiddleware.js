@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const User     = require('../models/User');
+const Mechanic = require('../models/Mechanic');
 
 // ─── Protect Route (Verify JWT) ───────────────────────────────────────────────
 // Usage: router.get('/profile', protect, handler)
@@ -22,12 +23,28 @@ const protect = async (req, res, next) => {
     // 3. Verify the token signature and expiry using our JWT_SECRET
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // 4. Attach the user to req (minus the password) so controllers can access req.user
-    req.user = await User.findById(decoded.userId).select('-password');
+    // 4. Look up the user in the correct collection based on role
+    //    Our JWT payload is: { id, role, phone } (set in authController.generateToken)
+    let account;
 
-    if (!req.user) {
+    if (decoded.role === 'mechanic') {
+      account = await Mechanic.findById(decoded.id).select('-fcmToken');
+    } else {
+      account = await User.findById(decoded.id).select('-firebaseUID');
+    }
+
+    if (!account) {
       return res.status(401).json({ message: 'Not authorized — user not found' });
     }
+
+    // 5. Attach decoded JWT info to req.user so controllers can use it
+    //    We attach the decoded token data (id, role, phone) — lightweight
+    //    Controllers that need full profile should fetch from MongoDB themselves
+    req.user = {
+      id:    decoded.id,
+      role:  decoded.role,
+      phone: decoded.phone,
+    };
 
     next(); // Proceed to the next middleware/controller
   } catch (error) {

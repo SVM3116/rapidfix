@@ -279,7 +279,8 @@ const MechanicSchema = new mongoose.Schema(
     // ── SECTION 1: IDENTITY (same base as User) ───────────────────────────────
     name: {
       type: String,
-      required: [true, 'Name is required'],
+      // NOT required at OTP login — mechanic fills this during registration form
+      default: '',
       trim: true,
     },
 
@@ -343,11 +344,9 @@ const MechanicSchema = new mongoose.Schema(
         'electrical_repair',   // Wiring, alternator, fuse issues
         'general',             // General minor repairs
       ],
-      validate: {
-        validator: (v) => v.length > 0,
-        message: 'Mechanic must have at least one skill',
-      },
-      // At least one skill is required — can't be a mechanic with no skills
+      default: [],
+      // Skills are empty at OTP login — filled during registration (Day 7)
+      // Validation (at least 1 skill) is done in mechanicController.register
     },
 
     experienceYears: {
@@ -628,9 +627,9 @@ const MechanicSchema = new mongoose.Schema(
  */
 MechanicSchema.index({ currentLocation: '2dsphere' });
 
-// Fast lookup by phone and firebaseUID (used on every login)
-MechanicSchema.index({ phone: 1 });
-MechanicSchema.index({ firebaseUID: 1 });
+// NOTE: phone and firebaseUID are NOT re-indexed here because
+// they have 'unique: true' in the schema — that already creates indexes.
+// Only define .index() for fields that are NOT marked unique.
 
 // Filter: only show verified + online mechanics
 MechanicSchema.index({ isVerified: 1, isOnline: 1, isOnDuty: 1 });

@@ -153,9 +153,11 @@ const UserSchema = new mongoose.Schema(
 
     name: {
       type: String,
-      required: [true, 'Name is required'], // Custom error message
+      // NOT required at registration — user only has phone number at OTP login.
+      // Name is collected during onboarding (profile completion screen).
+      // required: false (default) — user fills this in later.
+      default: '',
       trim: true,
-      minlength: [2, 'Name must be at least 2 characters'],
       maxlength: [50, 'Name cannot exceed 50 characters'],
       // Example: "Manoj Kumar V."
     },
@@ -304,20 +306,15 @@ const UserSchema = new mongoose.Schema(
 // INDEXES
 // ─────────────────────────────────────────────────────────────────────────────
 /**
- * WHAT IS AN INDEX?
- * An index makes search queries FASTER.
- * Without an index, MongoDB reads EVERY document to find a match (slow).
- * With an index, MongoDB jumps directly to matching documents (fast).
+ * NOTE: phone and firebaseUID already have implicit indexes because
+ * they are declared with 'unique: true' in the schema above.
+ * 'unique: true' automatically creates a unique index in MongoDB.
+ * We do NOT call UserSchema.index() for them again — that causes
+ * Mongoose to warn about duplicate index definitions.
  *
- * Think of it like a book's index: instead of reading every page to find
- * "Firebase", you look at the index which says "Firebase — pages 12, 45, 78".
+ * Additional indexes for fields NOT marked unique:
+ * (none needed for User — phone and firebaseUID cover all query patterns)
  */
-
-// Fast lookup by phone number (used on every login)
-UserSchema.index({ phone: 1 }); // 1 = ascending order
-
-// Fast lookup by Firebase UID (used on every authenticated API call)
-UserSchema.index({ firebaseUID: 1 });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EXPORT

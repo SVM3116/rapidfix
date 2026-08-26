@@ -52,3 +52,8 @@ pnpm-debug.log
 pids/
 *.pid
 *.seed
+
+# Dev test pages — local only
+test-auth.html
+test-auth.js
+

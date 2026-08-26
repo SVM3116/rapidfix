@@ -116,24 +116,28 @@
 
 ### Day 6 — Monday, 18 August 2026
 **Focus: Authentication Routes (Firebase OTP + JWT)**
-- [ ] Create server/controllers/authController.js
-- [ ] Create server/routes/authRoutes.js
-- [ ] Implement POST /api/auth/verify-otp (verify Firebase token → issue JWT)
-- [ ] Implement GET /api/auth/me (return current user profile)
-- [ ] Register auth routes in server.js
-- [ ] Test with Postman
-- [ ] Commit and push
+- [x] Create server/controllers/authController.js (verifyOtp, getMe, refreshToken, logout)
+- [x] Create server/routes/authRoutes.js (1 public + 3 protected routes)
+- [x] Implement POST /api/auth/verify-otp (verify Firebase token → issue JWT)
+- [x] Implement GET /api/auth/me (return current user profile)
+- [x] Implement POST /api/auth/refresh (refresh JWT)
+- [x] Implement POST /api/auth/logout (clear FCM token)
+- [x] Register auth routes in server.js
+- [x] Fix duplicate index warnings in User.js and Mechanic.js (unique:true already creates index)
+- [x] Test routes — GET /api/auth/me returns 401, POST /api/auth/verify-otp returns 400 (correct)
+- [x] Commit and push
 
 ---
 
 ### Day 7 — Tuesday, 19 August 2026
 **Focus: Mechanic Registration API**
-- [ ] Create server/controllers/mechanicController.js
-- [ ] Create server/routes/mechanicRoutes.js
-- [ ] Implement POST /api/mechanics/register (with Multer file upload)
-- [ ] Upload documents to Firebase Storage
-- [ ] Save mechanic record to MongoDB (verificationStatus: pending)
-- [ ] Test with Postman (multipart/form-data)
+- [x] Create server/controllers/mechanicController.js (register function)
+- [x] Create server/routes/mechanicRoutes.js (POST /register with protect + uploadMechanicDocs middleware)
+- [x] Implement POST /api/mechanics/register (with Multer file upload)
+- [x] Save documents locally via Multer to server/uploads/ (Firebase Storage deferred to Day 52)
+- [x] Save mechanic record to MongoDB (verificationStatus: pending)
+- [x] Register mechanic routes in server.js
+- [x] Test route — returns 401 without JWT (correct)
 - [ ] Commit and push
 
 ---

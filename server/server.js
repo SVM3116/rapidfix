@@ -74,11 +74,20 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// TODO: Register route files here as we build them
-// app.use('/api/auth', require('./routes/authRoutes'));
-// app.use('/api/mechanics', require('./routes/mechanicRoutes'));
-// app.use('/api/requests', require('./routes/requestRoutes'));
-// app.use('/api/admin', require('./routes/adminRoutes'));
+
+// ── Auth Routes (Day 6) ──────────────────────────────────────────────────────
+// All routes inside authRoutes.js are prefixed with /api/auth
+// Example: router.post('/verify-otp') → becomes POST /api/auth/verify-otp
+app.use('/api/auth', require('./routes/authRoutes'));
+
+// ── Mechanic Routes (Day 7) ──────────────────────────────────────────────────
+// All routes inside mechanicRoutes.js are prefixed with /api/mechanics
+// Example: router.post('/register') → becomes POST /api/mechanics/register
+app.use('/api/mechanics', require('./routes/mechanicRoutes'));
+
+// TODO: Register more route files as we build them (Days 8–12)
+// app.use('/api/requests',  require('./routes/requestRoutes'));
+// app.use('/api/admin',     require('./routes/adminRoutes'));
 
 // ─── 404 & Error Handlers (must be last) ────────────────────────────────────
 app.use(notFound);       // Catches any undefined route
