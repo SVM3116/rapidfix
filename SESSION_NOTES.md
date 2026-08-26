@@ -1070,9 +1070,144 @@ Test page and temp route were deleted after testing — no trace in codebase.
 - **In Progress**: Nothing
 - **Pending**: Day 8 — Mechanic Nearby Search API
 
-### Next Step (Day 8)
-1. Implement `GET /api/mechanics/nearby` (MongoDB `$near` geospatial query)
-2. Filter by: radius 5km, verificationStatus approved, isActive true
-3. Sort results by distance and trustScore
-4. Return mechanic list with distance and ETA placeholder
-5. Test with Postman (send lat/lng in query params)
+---
+
+## 26 August 2026 — Day 8
+
+### Focus: Mechanic Nearby Search API
+
+> **Date**: Tuesday, 26 August 2026 (scheduled for 20 Aug, done on 26 Aug)
+> **Sprint**: 2 — Authentication & Core APIs
+> **Day Type**: Regular working day (same session as Day 7)
+
+---
+
+### What We Built
+
+One new API endpoint added to the existing `mechanicController.js` and `mechanicRoutes.js`:
+
+**`GET /api/mechanics/nearby?lat=12.9352&lng=77.6245&radius=5&skill=puncture_repair`**
+
+This is the **most important query in the app** — it powers the map feature. When a user's vehicle breaks down, the app sends their GPS location and asks: "Who is nearby, verified, online, and can fix my problem?"
+
+**New function: `getNearbyMechanics`** — added to `mechanicController.js`
+
+What it does step by step:
+1. Reads user's GPS coordinates from query params (`lat`, `lng`, `radius`, optional `skill`)
+2. Validates input — lat/lng required, must be valid numbers, within coordinate ranges
+3. Runs MongoDB `$near` geospatial query using the `2dsphere` index on `currentLocation` (created in Day 5)
+4. Filters only mechanics that are: `verificationStatus: approved`, `isVerified: true`, `isOnline: true`, `isOnDuty: false`
+5. Optional skill filter — e.g., only show mechanics who can do puncture repair
+6. Calculates distance using Haversine formula (straight-line km between two GPS points)
+7. Returns clean list with name, phone, skills, distance, trustScore, vehicle type
+
+**New helper: `calculateDistance(lat1, lng1, lat2, lng2)`** — Haversine formula
+
+Calculates "as-the-crow-flies" distance between two GPS points on Earth's surface. Returns km, rounded to 1 decimal. Google Distance Matrix API (driving distance) will replace this on Day 27.
+
+**New route added to `mechanicRoutes.js`:**
+```
+router.get('/nearby', protect, getNearbyMechanics);
+```
+
+**Important — Coordinate Order:**
+- Google Maps uses: `(lat, lng)` — latitude first
+- MongoDB GeoJSON uses: `[lng, lat]` — longitude first
+- We accept lat/lng from the user (Google Maps style) and flip internally to `[lng, lat]` for MongoDB
+
+---
+
+### MongoDB Query Used
+
+```js
+Mechanic.find({
+  currentLocation: {
+    $near: {
+      $geometry: { type: 'Point', coordinates: [longitude, latitude] },
+      $maxDistance: radius * 1000  // km → meters
+    }
+  },
+  verificationStatus: 'approved',
+  isVerified: true,
+  isOnline: true,
+  isOnDuty: false,
+})
+.select('name phone skills experienceYears trustScore ...')
+.limit(20);
+```
+
+- `$near` automatically sorts by distance (closest first) — no manual sort needed
+- `$maxDistance` is in meters (not km) — so we multiply by 1000
+- `.select()` returns only map-display fields, not sensitive data
+- `.limit(20)` caps results to prevent massive responses
+
+---
+
+### Testing Approach
+
+1. Updated test mechanic to `approved + online + GPS location (Koramangala, Bengaluru)`
+2. Created temporary `test-nearby.html` page with:
+   - OTP login as user
+   - GPS coordinate input (pre-filled + "Use My Real GPS" button)
+   - Search button that calls `GET /api/mechanics/nearby`
+   - Nice mechanic cards showing results
+3. Tested 4 scenarios:
+
+| Test | Expected | Got |
+|------|----------|-----|
+| No JWT | 401 | ✅ 401 |
+| No lat/lng params | 400 with message | ✅ 400 |
+| Valid query (no approved mechanics) | 200, count: 0 | ✅ 200, empty array |
+| Valid query (approved mechanic nearby) | 200, count: 1 | ✅ Found "Test Mechanic Raju", 0.5 km away |
+
+**User's real GPS location used:** 12.9786, 77.3640
+
+4. Reset test mechanic back to `pending/offline` after testing
+5. Deleted `test-nearby.html` and removed temp route from `server.js`
+
+---
+
+### Files Changed (Day 8)
+
+| File | Action | Details |
+|------|--------|---------|
+| `server/controllers/mechanicController.js` | MODIFIED | Added `getNearbyMechanics` function + `calculateDistance` helper |
+| `server/routes/mechanicRoutes.js` | MODIFIED | Added `router.get('/nearby', protect, getNearbyMechanics)` |
+| `TASK_SHEET.md` | MODIFIED | Day 8 tasks marked complete |
+
+**No new files created** — only added to existing controller and routes from Day 7.
+
+---
+
+### Day 8 Status Check
+
+| Task | Status |
+|------|--------|
+| Implement GET /api/mechanics/nearby (MongoDB $near geospatial query) | COMPLETED |
+| Filter by: verificationStatus approved, isVerified, isOnline, isOnDuty | COMPLETED |
+| Sort results by distance (automatic with $near) | COMPLETED |
+| Return mechanic list with distance (Haversine formula) | COMPLETED |
+| Optional skill filter via query param | COMPLETED |
+| Input validation (lat/lng required, ranges, radius cap 50km) | COMPLETED |
+| Graceful error handling for missing index | COMPLETED |
+| Test: no JWT → 401, no params → 400, valid → 200 | COMPLETED ✅ |
+| Test with real approved mechanic + real GPS | COMPLETED — 0.5km found ✅ |
+| Clean up test files | COMPLETED |
+
+**Day 8: FULLY COMPLETE**
+
+---
+
+### Current Status
+
+- **Completed**: Days 1, 2, 3, 4, 5, 6, 7, 8 — Sprint 1 complete + Sprint 2 in progress
+- **In Progress**: Nothing
+- **Pending**: Day 9 — Service Request APIs
+
+### Next Step (Day 9)
+1. Create `server/controllers/requestController.js`
+2. Create `server/routes/requestRoutes.js`
+3. Implement `POST /api/requests` (create new service request)
+4. Trigger SMS via MSG91 to top 3 nearby mechanics on new request
+5. Implement `GET /api/requests/:id` (get request details)
+6. Implement `PATCH /api/requests/:id/status` (update status)

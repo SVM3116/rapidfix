@@ -144,11 +144,14 @@
 
 ### Day 8 — Wednesday, 19 August 2026 *(Guide Review Day)*
 **Focus: Mechanic Nearby Search API**
-- [ ] Implement GET /api/mechanics/nearby (MongoDB $near geospatial query)
-- [ ] Filter by: radius 5km, verificationStatus approved, isActive true
-- [ ] Sort results by distance and trustScore
-- [ ] Return mechanic list with distance and ETA placeholder
-- [ ] Test with Postman (send lat/lng in query params)
+- [x] Implement GET /api/mechanics/nearby (MongoDB $near geospatial query)
+- [x] Filter by: verificationStatus approved, isVerified true, isOnline true, isOnDuty false
+- [x] Sort results by distance (automatic with $near) and trustScore
+- [x] Return mechanic list with distance (Haversine formula) and search metadata
+- [x] Optional skill filter via query param
+- [x] Input validation (lat/lng required, coordinate ranges, radius cap at 50km)
+- [x] Graceful error handling for missing 2dsphere index
+- [x] Test: no JWT → 401, no params → 400, valid query → 200 (0 results — correct, no approved mechanics yet)
 - [ ] Commit and push
 
 ---

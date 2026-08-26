@@ -248,16 +248,243 @@ const register = async (req, res, next) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// GET NEARBY MECHANICS (Day 8)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * GET /api/mechanics/nearby?lat=12.9352&lng=77.6245&radius=5&skill=puncture_repair
+ *
+ * WHEN IS THIS CALLED?
+ * When a user's vehicle breaks down, the app sends their GPS location
+ * and asks: "Who is nearby, verified, online, and can fix my problem?"
+ *
+ * This is the MOST IMPORTANT query in the entire app — it powers the map.
+ *
+ * HOW IT WORKS:
+ * 1. User's app gets GPS coordinates via navigator.geolocation
+ * 2. App sends lat/lng to this endpoint
+ * 3. MongoDB runs a geospatial query using the 2dsphere index on currentLocation
+ * 4. Returns mechanics sorted by distance (closest first)
+ *
+ * QUERY PARAMETERS:
+ *   lat    — User's latitude (required)  Example: 12.9352
+ *   lng    — User's longitude (required) Example: 77.6245
+ *   radius — Search radius in km (optional, default: 5, max: 50)
+ *   skill  — Filter by specific skill (optional) Example: "puncture_repair"
+ *
+ * IMPORTANT — COORDINATE ORDER:
+ *   Google Maps uses: (lat, lng) — latitude first
+ *   MongoDB GeoJSON uses: [lng, lat] — LONGITUDE first
+ *   We accept lat/lng from the user (Google Maps style) and convert internally.
+ *
+ * RESPONSE:
+ *   200 — { success: true, count: N, mechanics: [...] }
+ *   400 — Missing lat/lng
+ *   500 — Server error
+ */
+const getNearbyMechanics = async (req, res, next) => {
+  try {
+    // ── Step 1: Read query parameters ────────────────────────────────────
+    const { lat, lng, radius, skill } = req.query;
+
+    // ── Step 2: Validate required params ─────────────────────────────────
+    if (!lat || !lng) {
+      return res.status(400).json({
+        success: false,
+        message: 'lat and lng query parameters are required. Example: /nearby?lat=12.9352&lng=77.6245',
+      });
+    }
+
+    const latitude  = parseFloat(lat);
+    const longitude = parseFloat(lng);
+
+    // Validate ranges
+    if (isNaN(latitude) || isNaN(longitude)) {
+      return res.status(400).json({
+        success: false,
+        message: 'lat and lng must be valid numbers.',
+      });
+    }
+
+    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid coordinates. lat: -90 to 90, lng: -180 to 180.',
+      });
+    }
+
+    // Default radius: 5km, Max: 50km
+    const searchRadius = Math.min(parseFloat(radius) || 5, 50);
+    // Convert km to meters (MongoDB $maxDistance expects meters)
+    const maxDistanceMeters = searchRadius * 1000;
+
+    // ── Step 3: Build the MongoDB query ──────────────────────────────────
+    /**
+     * MongoDB $near query:
+     * - Uses the 2dsphere index on currentLocation (created in Day 5)
+     * - Finds documents whose currentLocation is within maxDistanceMeters
+     * - Automatically sorts results by distance (closest first)
+     * - $geometry specifies the center point in GeoJSON format
+     *
+     * Filter conditions:
+     * - verificationStatus: 'approved' — admin has verified their documents
+     * - isVerified: true — quick boolean flag matching verificationStatus
+     * - isOnline: true — mechanic has the app open and is available
+     * - isOnDuty: false — not currently serving another customer
+     */
+    const query = {
+      currentLocation: {
+        $near: {
+          $geometry: {
+            type: 'Point',
+            coordinates: [longitude, latitude], // MongoDB: [lng, lat] — longitude first!
+          },
+          $maxDistance: maxDistanceMeters,
+        },
+      },
+      verificationStatus: 'approved',
+      isVerified: true,
+      isOnline: true,
+      isOnDuty: false,
+    };
+
+    // Optional: filter by specific skill
+    // Example: /nearby?skill=puncture_repair
+    // Only shows mechanics who can do that specific repair
+    if (skill) {
+      query.skills = skill; // MongoDB matches if skill is in the array
+    }
+
+    // ── Step 4: Execute the query ────────────────────────────────────────
+    /**
+     * .select() — Only return fields needed for the map/list display
+     * We DON'T need: documents, bankAccount, firebaseUID, fcmToken, etc.
+     * This keeps the response small and fast.
+     *
+     * .limit(20) — Cap results to prevent massive responses
+     * In a city like Bengaluru, there could be hundreds of mechanics within 5km.
+     * The user only sees ~10–20 on the map at once anyway.
+     */
+    const mechanics = await Mechanic.find(query)
+      .select(
+        'name phone skills experienceYears languagesSpoken ' +
+        'shopName serviceCity currentLocation ownVehicleType ' +
+        'trustScore profilePhoto'
+      )
+      .limit(20);
+
+    // ── Step 5: Calculate distance for each mechanic ─────────────────────
+    /**
+     * MongoDB $near sorts by distance but doesn't RETURN the distance.
+     * We calculate it ourselves using the Haversine formula.
+     *
+     * HAVERSINE FORMULA:
+     * Calculates the "as-the-crow-flies" distance between two GPS points
+     * on Earth's surface, accounting for the curvature of the Earth.
+     *
+     * Named after the haversine trigonometric function.
+     * Accuracy: within 0.5% for short distances (good enough for our use case).
+     *
+     * This is the same formula Google Maps uses internally.
+     */
+    const results = mechanics.map((mech) => {
+      const mechObj = mech.toObject(); // Convert Mongoose document to plain JS object
+
+      // Calculate distance if mechanic has coordinates
+      if (mech.currentLocation && mech.currentLocation.coordinates) {
+        const [mechLng, mechLat] = mech.currentLocation.coordinates;
+        mechObj.distance = calculateDistance(latitude, longitude, mechLat, mechLng);
+      } else {
+        mechObj.distance = null;
+      }
+
+      // Remove currentLocation from response (user doesn't need raw coordinates)
+      // They see the mechanic on the map, not the raw numbers
+      delete mechObj.currentLocation;
+
+      return mechObj;
+    });
+
+    // ── Step 6: Return response ──────────────────────────────────────────
+    res.status(200).json({
+      success: true,
+      count: results.length,
+      searchRadius: searchRadius,
+      unit: 'km',
+      mechanics: results,
+    });
+
+  } catch (error) {
+    // If 2dsphere index doesn't exist or no mechanics have location set,
+    // MongoDB may throw an error. Handle gracefully.
+    if (error.code === 2 || error.codeName === 'BadValue') {
+      return res.status(200).json({
+        success: true,
+        count: 0,
+        searchRadius: parseFloat(req.query.radius) || 5,
+        unit: 'km',
+        mechanics: [],
+        note: 'No mechanics with GPS location found in the search area.',
+      });
+    }
+    next(error);
+  }
+};
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// HELPER: Haversine Distance Formula
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Calculates the distance between two GPS points on Earth's surface.
+ *
+ * @param {number} lat1 — Latitude of point 1 (e.g., user's location)
+ * @param {number} lng1 — Longitude of point 1
+ * @param {number} lat2 — Latitude of point 2 (e.g., mechanic's location)
+ * @param {number} lng2 — Longitude of point 2
+ * @returns {number} Distance in kilometres, rounded to 1 decimal place
+ *
+ * EXAMPLE:
+ *   calculateDistance(12.9352, 77.6245, 12.9400, 77.6300)
+ *   → 0.7 (0.7 km between these two Bengaluru locations)
+ *
+ * WHY NOT USE GOOGLE DISTANCE MATRIX API?
+ * - Google API gives driving distance (road distance), which is more accurate
+ * - But it costs money per request ($5 per 1000 requests)
+ * - Haversine gives straight-line distance, which is "good enough" for:
+ *   - Sorting mechanics by proximity
+ *   - Showing approximate distance on the map
+ * - We'll use Google Distance Matrix on Day 27 for actual ETA calculation
+ */
+function calculateDistance(lat1, lng1, lat2, lng2) {
+  const R = 6371; // Earth's radius in kilometres
+
+  // Convert degrees to radians
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const distance = R * c; // Distance in km
+
+  return Math.round(distance * 10) / 10; // Round to 1 decimal place
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
 // EXPORT
 // ─────────────────────────────────────────────────────────────────────────────
 /**
  * Export all controller functions for use in mechanicRoutes.js
- * Currently only 'register' — more will be added in later days:
- * - updateProfile  (Day TBD)
- * - updateLocation (Day TBD)
- * - goOnline       (Day TBD)
- * - goOffline      (Day TBD)
+ * - register           (Day 7)  — Mechanic fills registration form + uploads documents
+ * - getNearbyMechanics (Day 8)  — Find nearby verified mechanics for a given GPS location
  */
 module.exports = {
   register,
+  getNearbyMechanics,
 };

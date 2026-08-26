@@ -43,7 +43,7 @@ const { protect } = require('../middleware/authMiddleware');
 const { uploadMechanicDocs } = require('../middleware/uploadMiddleware');
 
 // Import controller functions
-const { register } = require('../controllers/mechanicController');
+const { register, getNearbyMechanics } = require('../controllers/mechanicController');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ROUTE: POST /api/mechanics/register
@@ -78,12 +78,36 @@ const { register } = require('../controllers/mechanicController');
 router.post('/register', protect, uploadMechanicDocs, register);
 
 // ─────────────────────────────────────────────────────────────────────────────
+// ROUTE: GET /api/mechanics/nearby (Day 8)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Find Nearby Mechanics
+ *
+ * Flow:
+ *   1. User's vehicle breaks down → app gets GPS coordinates
+ *   2. App sends lat/lng to this endpoint
+ *   3. MongoDB geospatial query finds nearby verified mechanics
+ *   4. Returns list sorted by distance (closest first)
+ *
+ * Auth: JWT required (user must be logged in)
+ *
+ * Query Parameters:
+ *   lat    — User's latitude (required)
+ *   lng    — User's longitude (required)
+ *   radius — Search radius in km (optional, default: 5, max: 50)
+ *   skill  — Filter by skill type (optional, e.g. "puncture_repair")
+ *
+ * Example: GET /api/mechanics/nearby?lat=12.9352&lng=77.6245&radius=5
+ */
+router.get('/nearby', protect, getNearbyMechanics);
+
+// ─────────────────────────────────────────────────────────────────────────────
 // FUTURE ROUTES (will be added in later days)
 // ─────────────────────────────────────────────────────────────────────────────
-// router.put('/profile',   protect, updateProfile);     // Update profile info
-// router.put('/location',  protect, updateLocation);    // Send GPS coordinates
-// router.put('/online',    protect, goOnline);           // Toggle online status
-// router.get('/nearby',    getNearbyMechanics);          // Day 8: Find nearby mechanics
+// router.get('/:id',       protect, getMechanicProfile);   // Get mechanic by ID
+// router.put('/profile',   protect, updateProfile);        // Update profile info
+// router.patch('/location', protect, updateLocation);      // Send GPS coordinates
+// router.patch('/status',  protect, toggleOnlineStatus);   // Toggle online/offline
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EXPORT
@@ -93,5 +117,6 @@ router.post('/register', protect, uploadMechanicDocs, register);
  *   app.use('/api/mechanics', require('./routes/mechanicRoutes'));
  *
  * So router.post('/register') becomes: POST /api/mechanics/register
+ *    router.get('/nearby')    becomes: GET  /api/mechanics/nearby
  */
 module.exports = router;

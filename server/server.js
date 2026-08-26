@@ -75,6 +75,8 @@ app.get('/api/health', (req, res) => {
 });
 
 
+
+
 // ── Auth Routes (Day 6) ──────────────────────────────────────────────────────
 // All routes inside authRoutes.js are prefixed with /api/auth
 // Example: router.post('/verify-otp') → becomes POST /api/auth/verify-otp
