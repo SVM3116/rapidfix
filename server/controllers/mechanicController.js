@@ -389,18 +389,18 @@ const getNearbyMechanics = async (req, res, next) => {
     const results = mechanics.map((mech) => {
       const mechObj = mech.toObject(); // Convert Mongoose document to plain JS object
 
-      // Calculate distance if mechanic has coordinates
+      // Calculate distance and extract map coordinates if mechanic has coordinates
       if (mech.currentLocation && mech.currentLocation.coordinates) {
         const [mechLng, mechLat] = mech.currentLocation.coordinates;
         mechObj.distance = calculateDistance(latitude, longitude, mechLat, mechLng);
+        // Expose explicit { lat, lng } coordinates for Google Maps marker rendering
+        mechObj.coordinates = { lat: mechLat, lng: mechLng };
       } else {
         mechObj.distance = null;
+        mechObj.coordinates = null;
       }
 
-      // Remove currentLocation from response (user doesn't need raw coordinates)
-      // They see the mechanic on the map, not the raw numbers
-      delete mechObj.currentLocation;
-
+      // Retain currentLocation (GeoJSON) and coordinates ({lat, lng}) for map rendering
       return mechObj;
     });
 

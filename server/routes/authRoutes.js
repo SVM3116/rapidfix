@@ -40,7 +40,7 @@ const {
 } = require('../controllers/authController');
 
 // Auth middleware — verifies JWT before allowing access to protected routes
-const { protect } = require('../middleware/authMiddleware');
+const { protect, protectRefresh } = require('../middleware/authMiddleware');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PUBLIC ROUTES (no JWT required)
@@ -85,7 +85,7 @@ router.get('/me', protect, getMe);
  * Request: Authorization: Bearer <JWT>
  * Response: { success, token }
  */
-router.post('/refresh', protect, refreshToken);
+router.post('/refresh', protectRefresh, refreshToken);
 
 /**
  * POST /api/auth/logout

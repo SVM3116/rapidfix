@@ -35,8 +35,14 @@ app.use(express.json());
 // Parse URL-encoded bodies (for form submissions)
 app.use(express.urlencoded({ extended: true }));
 
+// Serve uploaded KYC documents & images statically
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
 // Security: Add standard HTTP security headers to every response
-app.use(helmet());
+// Allow cross-origin resource access so client on localhost:5173 can load uploaded documents
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
 
 // Logging: Log every request to the terminal (method, path, status, time)
 app.use(morgan('dev'));

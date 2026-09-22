@@ -22,7 +22,7 @@ const storage = multer.diskStorage({
   filename: (req, file, cb) => {
     // Generate unique filename: fieldname-userId-timestamp.ext
     // e.g., aadhaar-64a3b2c1-1723456789012.jpg
-    const userId = req.user ? req.user._id : 'unknown';
+    const userId = req.user ? (req.user.id || req.user._id) : 'unknown';
     const ext = path.extname(file.originalname).toLowerCase();
     const uniqueName = `${file.fieldname}-${userId}-${Date.now()}${ext}`;
     cb(null, uniqueName);

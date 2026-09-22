@@ -57,3 +57,7 @@ pids/
 test-auth.html
 test-auth.js
 
+
+# Forensic and audit reports (internal documentation)
+RAPIDFIX_FORENSIC_ANALYSIS_REPORT.md
+*FORENSIC*.md

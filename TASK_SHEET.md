@@ -138,7 +138,7 @@
 - [x] Save mechanic record to MongoDB (verificationStatus: pending)
 - [x] Register mechanic routes in server.js
 - [x] Test route — returns 401 without JWT (correct)
-- [ ] Commit and push
+- [x] Commit and push
 
 ---
 
@@ -152,7 +152,7 @@
 - [x] Input validation (lat/lng required, coordinate ranges, radius cap at 50km)
 - [x] Graceful error handling for missing 2dsphere index
 - [x] Test: no JWT → 401, no params → 400, valid query → 200 (0 results — correct, no approved mechanics yet)
-- [ ] Commit and push
+- [x] Commit and push
 
 ---
 
