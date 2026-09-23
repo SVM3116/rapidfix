@@ -1456,14 +1456,81 @@ app.use('/api/requests', require('./routes/requestRoutes'));
 
 ### Current Status
 
-- **Completed**: Days 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 — Sprint 1 complete + Sprint 2 near completion
+- **Completed**: Days 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 — Sprint 1 complete + Sprint 2 on track
 - **In Progress**: Nothing
-- **Pending**: Day 11 — Admin Routes
+- **Pending**: Day 12 — API Testing & Bug Fixes
 
-### Next Step (Day 11)
-1. Create `server/controllers/adminController.js`
-2. Create `server/routes/adminRoutes.js`
-3. Implement `GET /api/admin/mechanics/pending` (list pending mechanic verifications)
-4. Implement `PATCH /api/admin/mechanics/:id/verify` (approve/reject mechanic with document review)
-5. Implement `GET /api/admin/analytics` (platform KPIs: total users, active requests, total revenue)
-6. Protect all admin routes with role middleware (`role: 'admin'`)
+---
+
+## Day 11 — Monday, 25 August 2026
+
+**Focus: Admin Routes & Platform Oversight Gateway**
+
+### What Was Built Today
+
+1. **Admin Controller (`server/controllers/adminController.js`):**
+   - **`getPendingMechanics` (`GET /api/admin/mechanics/pending`):**
+     - Paginated retrieval of mechanics with `verificationStatus: 'pending'`.
+     - Supports optional query parameters (`page`, `limit`, `skill`, `search`).
+     - Projects KYC credentials (`aadharNumber`, `drivingLicenceNo`, `panNumber`, `workshopName`, `skills`, `experienceYears`).
+   - **`verifyMechanic` (`PATCH /api/admin/mechanics/:id/verify`):**
+     - State machine transition for mechanic clearance: `'approved'`, `'rejected'`, or `'suspended'`.
+     - When approved: `verificationStatus = 'approved'`, `isVerified = true`, `verifiedBy = req.user.id`, `verifiedAt = new Date()`.
+     - When rejected or suspended: `isVerified = false`, `isOnline = false`, `isOnDuty = false` (security cutoff).
+   - **`getPlatformAnalytics` (`GET /api/admin/analytics`):**
+     - High-performance parallel aggregation (`Promise.all`) across all MongoDB collections.
+     - User Metrics: Total users, active, blocked.
+     - Mechanic Metrics: Total, approved, pending, rejected, suspended, online, on-duty.
+     - Request Metrics: Total volume, completed, cancelled, active in-progress, completion percentage.
+     - Financials: Gross Merchandise Value (GMV), labor fees, parts fees, platform convenience fees, average fare.
+     - Platform Quality Index: Total verified ratings, platform-wide average rating, dimension breakdown (punctuality, professionalism, quality, pricing), and GPS on-time arrival rate.
+
+2. **Admin Routes (`server/routes/adminRoutes.js`):**
+   - Mounted at `/api/admin` in `server/server.js`.
+   - Dual-layer global middleware: `protect` (JWT validation) + `authorize('admin')` (Role-based Access Control).
+   - Blocks unauthorized users or mechanics with HTTP 403 Forbidden.
+
+3. **Automated Integration Test Suite (8/8 Passed):**
+   - Test 1: Unauthenticated request to pending mechanics $\rightarrow$ 401 Unauthorized
+   - Test 2: Request with user JWT (`role: 'user'`) $\rightarrow$ 403 Forbidden (`Access denied — role 'user' is not allowed`)
+   - Test 3: Request with mechanic JWT (`role: 'mechanic'`) $\rightarrow$ 403 Forbidden (`Access denied — role 'mechanic' is not allowed`)
+   - Test 4: Request with admin JWT (`role: 'admin'`) $\rightarrow$ 200 OK, returned real pending mechanic `Test Mechanic Raju`
+   - Test 5: Status update with invalid status $\rightarrow$ 400 Bad Request
+   - Test 6: Status update to `'approved'` $\rightarrow$ 200 OK, `verificationStatus: 'approved'`, `isVerified: true`
+   - Test 7: Pending list re-check $\rightarrow$ 200 OK, count 0 (verified mechanic excluded from pending queue)
+   - Test 8: Platform Analytics query $\rightarrow$ 200 OK, verified live aggregations (GMV: ₹1,500, Platform Fees: ₹100, Quality Index: 5.0)
+
+---
+
+### Files Changed (Day 11)
+
+| File | Action | Details |
+|------|--------|---------|
+| `server/controllers/adminController.js` | **CREATED** | 300 lines, 3 controller functions, RBAC, KYC verification & analytics aggregation |
+| `server/routes/adminRoutes.js` | **CREATED** | Mounted admin endpoints protected by `protect` & `authorize('admin')` |
+| `server/server.js` | MODIFIED | Registered `/api/admin` routes |
+| `TASK_SHEET.md` | MODIFIED | Day 11 tasks checked complete |
+| `SESSION_NOTES.md` | MODIFIED | Appended Day 11 implementation & integration test results |
+
+---
+
+### Day 11 Status Check
+
+| Task | Status |
+|------|--------|
+| Create server/controllers/adminController.js | COMPLETED |
+| Create server/routes/adminRoutes.js | COMPLETED |
+| Implement GET /api/admin/mechanics/pending (list pending verifications) | COMPLETED |
+| Implement PATCH /api/admin/mechanics/:id/verify (approve/reject mechanic) | COMPLETED |
+| Implement GET /api/admin/analytics (basic platform stats) | COMPLETED |
+| Protect all admin routes with role middleware (role: admin) | COMPLETED |
+| Commit and push | COMPLETED |
+
+**Day 11: FULLY COMPLETE**
+
+---
+
+### Next Step (Day 12)
+1. Create Postman collection / automated endpoint test runner for all API modules.
+2. Test all routes: Auth, Mechanics, Requests, Admin.
+3. Validate edge cases, input formats, and error responses.

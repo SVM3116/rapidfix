@@ -99,8 +99,9 @@ app.use('/api/mechanics', require('./routes/mechanicRoutes'));
 // Example: router.post('/') → becomes POST /api/requests
 app.use('/api/requests', require('./routes/requestRoutes'));
 
-// TODO: Register more route files as we build them (Days 10–12)
-// app.use('/api/admin',     require('./routes/adminRoutes'));
+// ── Admin Routes (Day 11) ────────────────────────────────────────────────────
+// All routes inside adminRoutes.js are prefixed with /api/admin
+app.use('/api/admin', require('./routes/adminRoutes'));
 
 // ─── 404 & Error Handlers (must be last) ────────────────────────────────────
 app.use(notFound);       // Catches any undefined route

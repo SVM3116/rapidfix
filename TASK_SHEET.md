@@ -184,13 +184,13 @@
 
 ### Day 11 — Monday, 25 August 2026
 **Focus: Admin Routes**
-- [ ] Create server/controllers/adminController.js
-- [ ] Create server/routes/adminRoutes.js
-- [ ] Implement GET /api/admin/mechanics/pending (list pending verifications)
-- [ ] Implement PATCH /api/admin/mechanics/:id/verify (approve/reject mechanic)
-- [ ] Implement GET /api/admin/analytics (basic platform stats)
-- [ ] Protect all admin routes with role middleware (role: admin)
-- [ ] Commit and push
+- [x] Create server/controllers/adminController.js
+- [x] Create server/routes/adminRoutes.js
+- [x] Implement GET /api/admin/mechanics/pending (list pending verifications)
+- [x] Implement PATCH /api/admin/mechanics/:id/verify (approve/reject mechanic)
+- [x] Implement GET /api/admin/analytics (basic platform stats)
+- [x] Protect all admin routes with role middleware (role: admin)
+- [x] Commit and push
 
 ---
 
