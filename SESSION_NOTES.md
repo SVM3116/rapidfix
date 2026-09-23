@@ -1270,8 +1270,10 @@ app.use('/api/requests', require('./routes/requestRoutes'));
    - `server/controllers/requestController.js` (OK)
    - `server/routes/requestRoutes.js` (OK)
    - `server/server.js` (OK)
+
 2. **Module Execution Check:**
    - In-process dry run confirmed all 4 controller functions export correctly and router mounts cleanly.
+
 3. **Unit Validation Suite:**
    - Missing coordinates $\rightarrow$ HTTP 400 `"GPS coordinates (latitude and longitude) are required."` (PASSED)
    - Invalid coordinates ($>90^{\circ}$) $\rightarrow$ HTTP 400 `"Invalid GPS coordinates provided."` (PASSED)
@@ -1279,17 +1281,53 @@ app.use('/api/requests', require('./routes/requestRoutes'));
    - Invalid MongoDB ID format $\rightarrow$ HTTP 400 `"Invalid Service Request ID format."` (PASSED)
    - Invalid lifecycle status $\rightarrow$ HTTP 400 `"Invalid status. Allowed values: accepted, en_route, arrived, in_progress, completed, cancelled"` (PASSED)
 
+4. **End-to-End Automated Integration Test Suite (15/15 Passed):**
+   - Test 1: `GET /api/health` $\rightarrow$ 200 OK (`status: 'OK'`)
+   - Test 2: Customer JWT generation $\rightarrow$ 200 OK (`role: 'user'`)
+   - Test 3: Mechanic JWT generation $\rightarrow$ 200 OK (`role: 'mechanic'`)
+   - Test 4: `POST /api/requests` unauthorized access $\rightarrow$ 401 Unauthorized
+   - Test 5: `POST /api/requests` validation error handling $\rightarrow$ 400 Bad Request
+   - Test 6: `POST /api/requests` valid request creation $\rightarrow$ 201 Created (`estimatedFare: 250`, `status: 'pending'`)
+   - Test 7: `GET /api/requests/:id` $\rightarrow$ 200 OK with complete request details
+   - Test 8: `GET /api/requests/active` $\rightarrow$ 200 OK with active request object
+   - Test 9: `PATCH /status` (`accepted`) $\rightarrow$ 200 OK, mechanic assigned and marked `isOnDuty: true`
+   - Test 10: `PATCH /status` (`en_route`) $\rightarrow$ 200 OK, mechanic en route
+   - Test 11: `PATCH /status` (`arrived`) $\rightarrow$ 200 OK, 4-digit physical arrival OTP generated
+   - Test 12: `PATCH /status` (`in_progress`) with invalid OTP (`9999`) $\rightarrow$ 400 Bad Request (anti-fraud protection confirmed)
+   - Test 13: `PATCH /status` (`in_progress`) with correct OTP $\rightarrow$ 200 OK (`arrivalOtpVerified: true`)
+   - Test 14: `PATCH /status` (`completed`) with final fare $\rightarrow$ 200 OK (`finalFare: 300`, labor: 250, parts: 50, fee: 20)
+   - Test 15: `GET /api/requests/active` post-completion $\rightarrow$ 200 OK (`hasActiveRequest: false, request: null`)
+
+5. **Manual Browser Verification (`http://localhost:5000/test`):**
+   - Resolved Helmet Content Security Policy blocking inline event handlers (`script-src-attr`).
+   - Customer created breakdown request (`KA-01-AB-1234`, flat tyre) $\rightarrow$ Active Request ID generated (`6ab3cf504bd01ab084138f3f`).
+   - Duplicate prevention verified: second `POST /api/requests` returned HTTP 400 `"You already have an active service request in progress."`.
+   - Switched active JWT context to Mechanic (`Test Mechanic Raju`).
+   - Executed state machine: `pending` $\rightarrow$ `accepted` $\rightarrow$ `en_route` $\rightarrow$ `arrived`.
+   - Verified physical arrival OTP generation in browser (`8298`).
+   - Verified OTP submission, transitioned to `in_progress`, then marked `completed` with final fare ₹300.
+   - Cleaned up test harness files and dev routes from codebase prior to push.
+
 ---
 
 ### Files Changed (Day 9)
 
 | File | Action | Details |
 |------|--------|---------|
-| `server/controllers/requestController.js` | **CREATED** | 506 lines, 4 controller functions, fare estimates, arrival OTP engine |
+| `server/controllers/requestController.js` | **CREATED** | 500+ lines, 4 controller functions, fare estimates, arrival OTP engine, MSG91 SMS dispatch |
 | `server/routes/requestRoutes.js` | **CREATED** | 68 lines, 4 protected endpoints |
-| `server/server.js` | MODIFIED | Registered `/api/requests` routes |
+| `server/server.js` | MODIFIED | Registered `/api/requests` routes, favicon handler, Helmet CSP configuration |
 | `TASK_SHEET.md` | MODIFIED | Day 9 tasks checked complete |
-| `SESSION_NOTES.md` | MODIFIED | Appended Day 9 implementation & verification notes |
+| `SESSION_NOTES.md` | MODIFIED | Appended Day 9 implementation, automated test suite, browser verification & git details |
+| `.gitignore` | MODIFIED | Added test HTML files and internal analysis reports to ignore list |
+
+---
+
+### Git Commit & Push (Day 9)
+
+- **Commit Hash:** `1ac71ec`
+- **Commit Message:** `feat(server): Day 9 - Service Request APIs with arrival OTP, lifecycle state machine, and active tracking`
+- **Branch:** `origin/main` (Pushed and up to date)
 
 ---
 
@@ -1305,7 +1343,9 @@ app.use('/api/requests', require('./routes/requestRoutes'));
 | Implement PATCH /api/requests/:id/status (update status & arrival OTP) | COMPLETED |
 | Implement GET /api/requests/active (restore tracking screen on reload) | COMPLETED |
 | Register request routes in server.js | COMPLETED |
-| Daily verification testing (syntax + validation tests) | COMPLETED (All 5 passed) |
+| Automated integration testing (15/15 passed) | COMPLETED |
+| Manual browser verification on live server | COMPLETED |
+| Clean test artifacts and push to GitHub | COMPLETED (`1ac71ec`) |
 
 **Day 9: FULLY COMPLETE**
 
