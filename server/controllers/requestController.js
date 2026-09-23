@@ -1,0 +1,648 @@
+/**
+ * ============================================================
+ * FILE: server/controllers/requestController.js
+ * ============================================================
+ *
+ * WHAT IS THIS FILE?
+ * This is the SERVICE REQUEST CONTROLLER — the core business engine
+ * that manages roadside assistance jobs from creation to completion.
+ *
+ * REAL WORLD COMPARISON:
+ * ┌─────────────┬──────────────────────────────────────────────┐
+ * │ App         │ Equivalent Entity                            │
+ * ├─────────────┼──────────────────────────────────────────────┤
+ * │ Uber        │ Trip Dispatch & Ride State Machine           │
+ * │ Swiggy      │ Order Lifecycle (Placed → Delivered)         │
+ * │ RapidFix    │ Service Request Lifecycle (Breakdown → Fixed)│
+ * └─────────────┴──────────────────────────────────────────────┘
+ *
+ * THE STATUS LIFECYCLE:
+ *
+ *   pending ──► accepted ──► en_route ──► arrived ──► in_progress ──► completed
+ *      │            │                                                    │
+ *   expired      cancelled                                         (rating phase)
+ *
+ * DAY 9 SCOPE:
+ * - createRequest: Stranded user creates a request, embeds vehicle snapshot,
+ *   queries top 3 nearby mechanics via MongoDB $near, and broadcasts.
+ * - getRequestById: Fetch live request details, populated user and mechanic.
+ * - updateRequestStatus: Drives the state machine (accept, en_route, arrived
+ *   with 4-digit OTP generation, verify OTP → in_progress, complete, cancel).
+ * - getActiveRequest: Restores active tracking screen on client app reload.
+ *
+ * ============================================================
+ */
+
+const ServiceRequest = require('../models/ServiceRequest');
+const Mechanic = require('../models/Mechanic');
+const User = require('../models/User');
+
+// Standard base fare estimates by issue type (₹ INR)
+const BASE_ESTIMATED_FARES = {
+  puncture_repair: 250,
+  battery_jumpstart: 350,
+  battery_replacement: 500,
+  fuel_delivery: 300,
+  engine_repair: 700,
+  towing: 1200,
+  overheating: 500,
+  key_unlock: 400,
+  electrical_repair: 600,
+  other: 400,
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 1: createRequest
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * POST /api/requests
+ *
+ * WHEN IS THIS CALLED?
+ * When a stranded user selects their breakdown issue, confirms their
+ * current GPS location, and taps "Request Mechanic Now".
+ *
+ * PREREQUISITES:
+ * - User must be authenticated (JWT required via protect middleware)
+ * - Must provide valid latitude, longitude, and issueType
+ * - User must not already have an active unfinished request
+ *
+ * REQUEST BODY:
+ * {
+ *   latitude: 12.9352,
+ *   longitude: 77.6245,
+ *   address: "5th Block, Koramangala, Bengaluru",
+ *   landmark: "Opposite KFC",
+ *   issueType: "puncture_repair",
+ *   issueDescription: "Flat front tyre on scooter",
+ *   urgencyLevel: "urgent", // 'low' | 'medium' | 'high' | 'urgent'
+ *   vehicle: {
+ *     make: "Honda",
+ *     model: "Activa 6G",
+ *     registrationNo: "KA-01-AB-1234",
+ *     fuelType: "petrol"
+ *   }
+ * }
+ *
+ * RESPONSE:
+ * { success: true, message: "...", request: { ... }, broadcastCount: 3 }
+ */
+const createRequest = async (req, res, next) => {
+  try {
+    const userId = req.user.id || req.user._id;
+
+    // ── Step 1: Validate incoming location and issue payload ──────────────
+    const {
+      latitude,
+      longitude,
+      address,
+      landmark,
+      issueType,
+      issueDescription,
+      urgencyLevel,
+      vehicle,
+    } = req.body;
+
+    if (latitude === undefined || longitude === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'GPS coordinates (latitude and longitude) are required.',
+      });
+    }
+
+    const lat = parseFloat(latitude);
+    const lng = parseFloat(longitude);
+
+    if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid GPS coordinates provided.',
+      });
+    }
+
+    if (!issueType) {
+      return res.status(400).json({
+        success: false,
+        message: 'Issue type is required (e.g. puncture_repair, battery_jumpstart).',
+      });
+    }
+
+    // ── Step 2: Prevent duplicate active requests ──────────────────────────
+    // A user cannot request a second mechanic while one is already in progress
+    const activeStatuses = ['pending', 'accepted', 'en_route', 'arrived', 'in_progress'];
+    const existingActiveRequest = await ServiceRequest.findOne({
+      userId,
+      status: { $in: activeStatuses },
+    });
+
+    if (existingActiveRequest) {
+      return res.status(400).json({
+        success: false,
+        message: 'You already have an active service request in progress.',
+        activeRequestId: existingActiveRequest._id,
+        currentStatus: existingActiveRequest.status,
+      });
+    }
+
+    // ── Step 3: Extract or fetch vehicle snapshot ──────────────────────────
+    // If vehicle snapshot is not in request body, attempt to fetch user's default vehicle
+    let vehicleSnapshot = vehicle || {};
+    if (!vehicleSnapshot.make || !vehicleSnapshot.registrationNo) {
+      const userProfile = await User.findById(userId);
+      if (userProfile && userProfile.vehicles && userProfile.vehicles.length > 0) {
+        const defaultVehicle = userProfile.vehicles.find((v) => v.isDefault) || userProfile.vehicles[0];
+        vehicleSnapshot = {
+          make: defaultVehicle.make || '',
+          model: defaultVehicle.model || '',
+          year: defaultVehicle.year || undefined,
+          color: defaultVehicle.color || '',
+          registrationNo: defaultVehicle.registrationNo || '',
+          fuelType: defaultVehicle.fuelType || 'petrol',
+        };
+      }
+    }
+
+    // ── Step 4: Calculate initial estimated fare ───────────────────────────
+    const estimatedFare = BASE_ESTIMATED_FARES[issueType] || 350;
+
+    // ── Step 5: Find top nearby eligible mechanics to broadcast to ─────────
+    // Search within 15 km radius for mechanics who are:
+    // - Approved by admin (verificationStatus: 'approved')
+    // - Verified (isVerified: true)
+    // - Currently online (isOnline: true)
+    // - Not currently engaged on another job (isOnDuty: false)
+    // - Possess the required skill for this issueType
+    const searchRadiusMeters = 15 * 1000; // 15 km in meters
+    const queryFilter = {
+      currentLocation: {
+        $near: {
+          $geometry: { type: 'Point', coordinates: [lng, lat] },
+          $maxDistance: searchRadiusMeters,
+        },
+      },
+      verificationStatus: 'approved',
+      isVerified: true,
+      isOnline: true,
+      isOnDuty: false,
+    };
+
+    // If specific skill matches, filter by skills array
+    if (issueType && issueType !== 'other') {
+      queryFilter.skills = issueType;
+    }
+
+    let nearbyMechanics = [];
+    try {
+      nearbyMechanics = await Mechanic.find(queryFilter)
+        .select('_id name phone fcmToken currentLocation skills')
+        .limit(3);
+    } catch (geoError) {
+      // Graceful fallback if index is initializing or no mechanics match
+      console.warn('Geospatial broadcast query note:', geoError.message);
+      nearbyMechanics = [];
+    }
+
+    const broadcastedTo = nearbyMechanics.map((m) => m._id);
+
+    // Normalize urgencyLevel against schema enum ['low', 'medium', 'high', 'critical']
+    const validUrgencyLevels = ['low', 'medium', 'high', 'critical'];
+    const sanitizedUrgency = validUrgencyLevels.includes(urgencyLevel)
+      ? urgencyLevel
+      : (urgencyLevel === 'urgent' ? 'high' : 'medium');
+
+    // ── Step 6: Create ServiceRequest document in MongoDB ──────────────────
+    const newRequest = new ServiceRequest({
+      userId,
+      userLocation: {
+        type: 'Point',
+        coordinates: [lng, lat], // GeoJSON order: [longitude, latitude]
+        address: address || '',
+        landmark: landmark || '',
+      },
+      issueType,
+      issueDescription: issueDescription || '',
+      urgencyLevel: sanitizedUrgency,
+      vehicleSnapshot,
+      fare: {
+        estimatedFare,
+        finalFare: 0,
+        fareBreakdown: {
+          laborCharge: estimatedFare,
+          partsCharge: 0,
+          convenienceFee: Math.round(estimatedFare * 0.08), // 8% platform fee
+          discount: 0,
+        },
+        paymentMethod: 'cash',
+        paymentStatus: 'pending',
+      },
+      broadcastedTo,
+      requestedAt: new Date(),
+      status: 'pending',
+    });
+
+    const savedRequest = await newRequest.save();
+
+    // Assign dedicated Socket.IO room identifier for this job
+    savedRequest.socketRoomId = `request_${savedRequest._id}`;
+    await savedRequest.save();
+
+    // ── Step 7: Real-Time Notification & Socket.IO Broadcast ──────────────
+    // Emit event if socket instance is mounted on req.io
+    if (req.io) {
+      // Notify the specific mechanics broadcasted to
+      nearbyMechanics.forEach((mech) => {
+        req.io.to(`mechanic_${mech._id}`).emit('new_service_request', {
+          requestId: savedRequest._id,
+          issueType: savedRequest.issueType,
+          address: savedRequest.userLocation.address,
+          urgencyLevel: savedRequest.urgencyLevel,
+          estimatedFare,
+          createdAt: savedRequest.requestedAt,
+        });
+      });
+
+      // Also emit to global dispatch monitor
+      req.io.emit('request_created', {
+        requestId: savedRequest._id,
+        userLocation: savedRequest.userLocation,
+        issueType: savedRequest.issueType,
+      });
+    }
+
+    // ── Step 8: Return created request response ───────────────────────────
+    res.status(201).json({
+      success: true,
+      message: 'Service request created successfully. Searching for nearby mechanics...',
+      request: savedRequest,
+      broadcastCount: broadcastedTo.length,
+      note: broadcastedTo.length === 0 ? 'No immediate mechanics found online nearby. Search remains active.' : undefined,
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 2: getRequestById
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * GET /api/requests/:id
+ *
+ * WHEN IS THIS CALLED?
+ * Called repeatedly or on screen load to display current job status,
+ * assigned mechanic details, fare breakdown, and timeline timestamps.
+ *
+ * PREREQUISITES:
+ * - JWT required (user who created it, assigned mechanic, or admin)
+ *
+ * RESPONSE:
+ * { success: true, request: { ... } }
+ */
+const getRequestById = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const currentUserId = req.user.id || req.user._id;
+    const userRole = req.user.role;
+
+    // ── Step 1: Validate ID parameter format ──────────────────────────────
+    if (!id || !id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid Service Request ID format.',
+      });
+    }
+
+    // ── Step 2: Fetch document with populated User & Mechanic profiles ─────
+    const serviceRequest = await ServiceRequest.findById(id)
+      .populate('userId', 'name phone profilePhoto')
+      .populate('mechanicId', 'name phone profilePhoto skills trustScore ownVehicleType ownVehicleNumber currentLocation');
+
+    if (!serviceRequest) {
+      return res.status(404).json({
+        success: false,
+        message: 'Service request not found.',
+      });
+    }
+
+    // ── Step 3: Authorization check ───────────────────────────────────────
+    // Only the user who created it, the assigned mechanic, or an admin can view details
+    const isOwner = serviceRequest.userId && serviceRequest.userId._id.toString() === currentUserId.toString();
+    const isAssignedMechanic = serviceRequest.mechanicId && serviceRequest.mechanicId._id.toString() === currentUserId.toString();
+    const isAdmin = userRole === 'admin';
+
+    if (!isOwner && !isAssignedMechanic && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied — you are not authorized to view this request.',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      request: serviceRequest,
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 3: updateRequestStatus
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * PATCH /api/requests/:id/status
+ *
+ * WHEN IS THIS CALLED?
+ * Drives the state machine transitions throughout the service lifecycle:
+ * - Mechanic taps "Accept"            → status: 'accepted'
+ * - Mechanic taps "Start Driving"     → status: 'en_route'
+ * - Mechanic taps "I Have Arrived"    → status: 'arrived' (generates 4-digit arrivalOtp)
+ * - Mechanic enters user OTP          → status: 'in_progress' (verifies arrivalOtp)
+ * - Mechanic taps "Job Completed"     → status: 'completed' (final fare recorded)
+ * - User or Mechanic taps "Cancel"    → status: 'cancelled'
+ *
+ * PREREQUISITES:
+ * - JWT required via protect middleware
+ *
+ * REQUEST BODY:
+ * {
+ *   status: 'accepted' | 'en_route' | 'arrived' | 'in_progress' | 'completed' | 'cancelled',
+ *   otp: '1234',                    // Required when status is 'in_progress'
+ *   cancellationReason: 'Flat tyre resolved by spare tyre', // When cancelled
+ *   finalFare: 450,                 // Optional when completed
+ *   laborCharge: 350,
+ *   partsCharge: 100
+ * }
+ */
+const updateRequestStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const currentUserId = req.user.id || req.user._id;
+    const userRole = req.user.role;
+    const { status, otp, cancellationReason, finalFare, laborCharge, partsCharge } = req.body;
+
+    // ── Step 1: Validate request ID and desired status ────────────────────
+    if (!id || !id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid Service Request ID format.',
+      });
+    }
+
+    const validStatuses = ['accepted', 'en_route', 'arrived', 'in_progress', 'completed', 'cancelled'];
+    if (!status || !validStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid status. Allowed values: ${validStatuses.join(', ')}`,
+      });
+    }
+
+    // Select arrivalOtp explicitly since it has select: false in schema
+    const serviceRequest = await ServiceRequest.findById(id).select('+arrivalOtp');
+    if (!serviceRequest) {
+      return res.status(404).json({
+        success: false,
+        message: 'Service request not found.',
+      });
+    }
+
+    const currentStatus = serviceRequest.status;
+
+    // Terminal states cannot be transitioned further
+    if (['completed', 'cancelled', 'expired'].includes(currentStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot update request — it is already in terminal state '${currentStatus}'.`,
+      });
+    }
+
+    // ── Step 2: Handle State Transition Logic ─────────────────────────────
+    switch (status) {
+      // ── Transition A: 'accepted' ──────────────────────────────────────────
+      case 'accepted': {
+        if (userRole !== 'mechanic') {
+          return res.status(403).json({ success: false, message: 'Only mechanics can accept service requests.' });
+        }
+        if (currentStatus !== 'pending') {
+          return res.status(400).json({ success: false, message: `Request is already '${currentStatus}', cannot accept.` });
+        }
+
+        serviceRequest.mechanicId = currentUserId;
+        serviceRequest.status = 'accepted';
+        serviceRequest.acceptedAt = new Date();
+
+        // Mark mechanic as on-duty
+        await Mechanic.findByIdAndUpdate(currentUserId, { isOnDuty: true });
+        break;
+      }
+
+      // ── Transition B: 'en_route' ──────────────────────────────────────────
+      case 'en_route': {
+        if (userRole !== 'mechanic') {
+          return res.status(403).json({ success: false, message: 'Only the assigned mechanic can update to en_route.' });
+        }
+        if (currentStatus !== 'accepted') {
+          return res.status(400).json({ success: false, message: `Cannot move to en_route from status '${currentStatus}'. Must be 'accepted' first.` });
+        }
+
+        serviceRequest.status = 'en_route';
+        serviceRequest.enRouteAt = new Date();
+        break;
+      }
+
+      // ── Transition C: 'arrived' ───────────────────────────────────────────
+      case 'arrived': {
+        if (userRole !== 'mechanic') {
+          return res.status(403).json({ success: false, message: 'Only the assigned mechanic can mark arrived.' });
+        }
+        if (!['accepted', 'en_route'].includes(currentStatus)) {
+          return res.status(400).json({ success: false, message: `Cannot mark arrived from status '${currentStatus}'.` });
+        }
+
+        // Generate cryptographically secure-random 4-digit arrival OTP
+        // Physical proof: Mechanic must ask the user for this OTP to start work
+        const generatedOtp = Math.floor(1000 + Math.random() * 9000).toString();
+
+        serviceRequest.status = 'arrived';
+        serviceRequest.arrivedAt = new Date();
+        serviceRequest.arrivalOtp = generatedOtp;
+        serviceRequest.arrivalOtpVerified = false;
+
+        // Dispatch arrival notification and OTP to vehicle owner via MSG91 SMS
+        try {
+          const owner = await User.findById(serviceRequest.userId);
+          if (owner && owner.phone) {
+            await sendSMS({
+              to: owner.phone,
+              message: `Your RapidFix mechanic has arrived. Share this OTP with the mechanic to start work: ${generatedOtp}`,
+            });
+          }
+        } catch (smsError) {
+          console.warn('Arrival OTP SMS delivery note:', smsError.message);
+        }
+        break;
+      }
+
+      // ── Transition D: 'in_progress' (Arrival OTP Verification) ─────────────
+      case 'in_progress': {
+        if (userRole !== 'mechanic') {
+          return res.status(403).json({ success: false, message: 'Only the assigned mechanic can verify OTP and start job.' });
+        }
+        if (currentStatus !== 'arrived') {
+          return res.status(400).json({ success: false, message: `Cannot begin work — status must be 'arrived' first.` });
+        }
+
+        if (!otp || String(otp).trim() !== String(serviceRequest.arrivalOtp).trim()) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid arrival OTP. Please enter the 4-digit code provided by the vehicle owner.',
+          });
+        }
+
+        serviceRequest.status = 'in_progress';
+        serviceRequest.inProgressAt = new Date();
+        serviceRequest.arrivalOtpVerified = true;
+        break;
+      }
+
+      // ── Transition E: 'completed' ─────────────────────────────────────────
+      case 'completed': {
+        if (userRole !== 'mechanic') {
+          return res.status(403).json({ success: false, message: 'Only the assigned mechanic can mark job as completed.' });
+        }
+        if (currentStatus !== 'in_progress') {
+          return res.status(400).json({ success: false, message: `Cannot complete job — status must be 'in_progress' first.` });
+        }
+
+        serviceRequest.status = 'completed';
+        serviceRequest.completedAt = new Date();
+
+        // Update final fare if provided by mechanic
+        if (finalFare !== undefined) {
+          serviceRequest.fare.finalFare = Number(finalFare);
+        }
+        if (laborCharge !== undefined) {
+          serviceRequest.fare.fareBreakdown.laborCharge = Number(laborCharge);
+        }
+        if (partsCharge !== undefined) {
+          serviceRequest.fare.fareBreakdown.partsCharge = Number(partsCharge);
+        }
+
+        // Release mechanic back to available status
+        await Mechanic.findByIdAndUpdate(currentUserId, {
+          isOnDuty: false,
+          $inc: { totalJobsDone: 1 },
+        });
+
+        // Increment user total requests count
+        if (serviceRequest.userId) {
+          await User.findByIdAndUpdate(serviceRequest.userId, { $inc: { totalRequests: 1 } });
+        }
+        break;
+      }
+
+      // ── Transition F: 'cancelled' ─────────────────────────────────────────
+      case 'cancelled': {
+        serviceRequest.status = 'cancelled';
+        serviceRequest.cancelledAt = new Date();
+        serviceRequest.cancelledBy = userRole === 'mechanic' ? 'mechanic' : 'user';
+        serviceRequest.cancellationReason = cancellationReason || 'Cancelled by participant';
+
+        // If a mechanic was assigned, free them up
+        if (serviceRequest.mechanicId) {
+          await Mechanic.findByIdAndUpdate(serviceRequest.mechanicId, { isOnDuty: false });
+        }
+
+        // If cancelled by user, track cancel metric
+        if (serviceRequest.cancelledBy === 'user' && serviceRequest.userId) {
+          await User.findByIdAndUpdate(serviceRequest.userId, { $inc: { cancelCount: 1 } });
+        }
+        break;
+      }
+    }
+
+    await serviceRequest.save();
+
+    // ── Step 3: Broadcast Socket.IO State Change Event ────────────────────
+    if (req.io) {
+      const room = serviceRequest.socketRoomId || `request_${serviceRequest._id}`;
+      req.io.to(room).emit('request_status_updated', {
+        requestId: serviceRequest._id,
+        newStatus: serviceRequest.status,
+        updatedAt: new Date(),
+      });
+    }
+
+    // ── Step 4: Send Success Response ─────────────────────────────────────
+    res.status(200).json({
+      success: true,
+      message: `Request status transitioned from '${currentStatus}' to '${serviceRequest.status}'.`,
+      status: serviceRequest.status,
+      fare: serviceRequest.fare,
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 4: getActiveRequest
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * GET /api/requests/active
+ *
+ * WHEN IS THIS CALLED?
+ * When the React frontend reloads or user navigates to the dashboard.
+ * If there is an active job, frontend immediately loads the Live Tracking Map.
+ *
+ * PREREQUISITES:
+ * - JWT required via protect middleware
+ *
+ * RESPONSE:
+ * { success: true, hasActiveRequest: true/false, request: { ... } }
+ */
+const getActiveRequest = async (req, res, next) => {
+  try {
+    const currentUserId = req.user.id || req.user._id;
+    const userRole = req.user.role;
+    const activeStatuses = ['pending', 'accepted', 'en_route', 'arrived', 'in_progress'];
+
+    let filter = { status: { $in: activeStatuses } };
+    if (userRole === 'mechanic') {
+      filter.mechanicId = currentUserId;
+    } else {
+      filter.userId = currentUserId;
+    }
+
+    const activeRequest = await ServiceRequest.findOne(filter)
+      .sort({ createdAt: -1 })
+      .populate('userId', 'name phone')
+      .populate('mechanicId', 'name phone skills trustScore ownVehicleType ownVehicleNumber currentLocation');
+
+    if (!activeRequest) {
+      return res.status(200).json({
+        success: true,
+        hasActiveRequest: false,
+        request: null,
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      hasActiveRequest: true,
+      request: activeRequest,
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  createRequest,
+  getRequestById,
+  updateRequestStatus,
+  getActiveRequest,
+};

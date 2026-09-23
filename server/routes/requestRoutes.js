@@ -1,0 +1,76 @@
+/**
+ * ============================================================
+ * FILE: server/routes/requestRoutes.js
+ * ============================================================
+ *
+ * WHAT IS THIS FILE?
+ * This file defines all the URL endpoints for Service Requests
+ * (roadside assistance dispatch, tracking, and status lifecycle).
+ *
+ * HOW ROUTES WORK WITH server.js:
+ * In server.js we register:
+ *   app.use('/api/requests', require('./routes/requestRoutes'));
+ *
+ * URL → Controller function mapping:
+ *   POST  /api/requests           → requestController.createRequest
+ *   GET   /api/requests/active    → requestController.getActiveRequest
+ *   GET   /api/requests/:id       → requestController.getRequestById
+ *   PATCH /api/requests/:id/status→ requestController.updateRequestStatus
+ *
+ * ROUTE ORDER MATTERS:
+ * /api/requests/active MUST be registered before /api/requests/:id,
+ * otherwise Express would treat "active" as an :id parameter.
+ *
+ * AUTHENTICATION:
+ * All service request routes are protected — they require a valid JWT
+ * verified by the 'protect' middleware before the controller runs.
+ *
+ * ============================================================
+ */
+
+const express = require('express');
+const router = express.Router();
+
+// Auth middleware — verifies JWT before allowing access
+const { protect } = require('../middleware/authMiddleware');
+
+// Controller functions — the actual dispatch & lifecycle logic
+const {
+  createRequest,
+  getRequestById,
+  updateRequestStatus,
+  getActiveRequest,
+} = require('../controllers/requestController');
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SERVICE REQUEST ROUTES (All Protected by JWT)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * POST /api/requests
+ * Creates a new roadside assistance request with user GPS coordinates,
+ * issue description, and vehicle snapshot.
+ */
+router.post('/', protect, createRequest);
+
+/**
+ * GET /api/requests/active
+ * Fetches the currently ongoing job for the logged-in user or mechanic.
+ * Used by frontend on page reload to immediately restore live tracking.
+ */
+router.get('/active', protect, getActiveRequest);
+
+/**
+ * GET /api/requests/:id
+ * Returns the full details, timestamps, and populated profiles for a request.
+ */
+router.get('/:id', protect, getRequestById);
+
+/**
+ * PATCH /api/requests/:id/status
+ * Transitions request status (accepted, en_route, arrived, in_progress, completed, cancelled)
+ * and validates the 4-digit physical arrival OTP.
+ */
+router.patch('/:id/status', protect, updateRequestStatus);
+
+module.exports = router;

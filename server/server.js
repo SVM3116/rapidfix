@@ -39,9 +39,10 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Security: Add standard HTTP security headers to every response
-// Allow cross-origin resource access so client on localhost:5173 can load uploaded documents
+// Allow cross-origin resource access and disable strict CSP for dev test console
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: false,
 }));
 
 // Logging: Log every request to the terminal (method, path, status, time)
@@ -80,8 +81,8 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-
-
+// Favicon handler to avoid 404 noise in development logs
+app.get('/favicon.ico', (req, res) => res.status(204).end());
 
 // ── Auth Routes (Day 6) ──────────────────────────────────────────────────────
 // All routes inside authRoutes.js are prefixed with /api/auth
@@ -93,8 +94,12 @@ app.use('/api/auth', require('./routes/authRoutes'));
 // Example: router.post('/register') → becomes POST /api/mechanics/register
 app.use('/api/mechanics', require('./routes/mechanicRoutes'));
 
-// TODO: Register more route files as we build them (Days 8–12)
-// app.use('/api/requests',  require('./routes/requestRoutes'));
+// ── Service Request Routes (Day 9) ───────────────────────────────────────────
+// All routes inside requestRoutes.js are prefixed with /api/requests
+// Example: router.post('/') → becomes POST /api/requests
+app.use('/api/requests', require('./routes/requestRoutes'));
+
+// TODO: Register more route files as we build them (Days 10–12)
 // app.use('/api/admin',     require('./routes/adminRoutes'));
 
 // ─── 404 & Error Handlers (must be last) ────────────────────────────────────

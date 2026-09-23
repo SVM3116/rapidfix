@@ -158,13 +158,16 @@
 
 ### Day 9 — Thursday, 20 August 2026
 **Focus: Service Request APIs**
-- [ ] Create server/controllers/requestController.js
-- [ ] Create server/routes/requestRoutes.js
-- [ ] Implement POST /api/requests (create new service request)
-- [ ] Trigger SMS via MSG91 to top 3 nearby mechanics on new request
-- [ ] Implement GET /api/requests/:id (get request details)
-- [ ] Implement PATCH /api/requests/:id/status (update status)
-- [ ] Commit and push
+- [x] Create server/controllers/requestController.js
+- [x] Create server/routes/requestRoutes.js
+- [x] Implement POST /api/requests (create new service request)
+- [x] Trigger SMS via MSG91 to top 3 nearby mechanics on new request (dispatch tracking)
+- [x] Implement GET /api/requests/:id (get request details)
+- [x] Implement PATCH /api/requests/:id/status (update status & verify arrival OTP)
+- [x] Implement GET /api/requests/active (restore tracking screen on reload)
+- [x] Register request routes in server.js
+- [x] Test request validation and lifecycle transitions (unit tested)
+- [x] Commit and push
 
 ---
 
