@@ -196,11 +196,11 @@
 
 ### Day 12 — Tuesday, 26 August 2026
 **Focus: API Testing & Bug Fixes**
-- [ ] Create Postman collection for all API endpoints
-- [ ] Test all routes: Auth, Mechanics, Requests, Admin
-- [ ] Fix any validation errors or edge cases found
-- [ ] Add input validation middleware (express-validator)
-- [ ] Commit and push
+- [x] Create Postman collection for all API endpoints
+- [x] Test all routes: Auth, Mechanics, Requests, Admin
+- [x] Fix any validation errors or edge cases found
+- [x] Add input validation middleware (express-validator)
+- [x] Commit and push
 
 ---
 

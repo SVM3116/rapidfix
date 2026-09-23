@@ -26,6 +26,7 @@ const express = require('express');
 const router = express.Router();
 
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { validateVerifyMechanic } = require('../middleware/validationMiddleware');
 const {
   getPendingMechanics,
   verifyMechanic,
@@ -39,7 +40,7 @@ router.use(authorize('admin'));
 
 // ── Admin Verification & Oversight Endpoints ─────────────────────────────────
 router.get('/mechanics/pending', getPendingMechanics);
-router.patch('/mechanics/:id/verify', verifyMechanic);
+router.patch('/mechanics/:id/verify', validateVerifyMechanic, verifyMechanic);
 router.get('/analytics', getPlatformAnalytics);
 
 module.exports = router;

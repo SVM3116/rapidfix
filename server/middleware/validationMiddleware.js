@@ -1,0 +1,263 @@
+/**
+ * ============================================================
+ * FILE: server/middleware/validationMiddleware.js
+ * ============================================================
+ *
+ * WHAT IS THIS FILE?
+ * This is the CENTRAL INPUT VALIDATION & SANITIZATION ENGINE for RapidFix.
+ * Built using express-validator to intercept, sanitize, and validate
+ * incoming HTTP request bodies, query parameters, and route parameters.
+ *
+ * MODEL ALIGNMENT:
+ * Every validation constraint in this file directly mirrors the Mongoose
+ * schemas defined in server/models:
+ * - User.js:           roles ['user', 'mechanic', 'admin']
+ * - Mechanic.js:       skills enum, experience (0-50), radius (1-50 km), verification enums
+ * - ServiceRequest.js: issueType enum, urgencyLevel enum, status lifecycle enum, OTP 4-digits
+ * - TrustScore.js:     1-5 scale for 5D ratings, 500-char review cap
+ *
+ * HOW IT WORKS:
+ * 1. Specific validation chain array runs (e.g. validateCreateRequest)
+ * 2. express-validator checks every field and collects errors
+ * 3. The `validate` interceptor checks `validationResult(req)`:
+ *    - If errors exist -> stops immediately, returns 400 with clean error list
+ *    - If no errors    -> calls next() to pass sanitized data to controller
+ * ============================================================
+ */
+
+const { body, query, param, validationResult } = require('express-validator');
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CORE INTERCEPTOR: validate
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Intercepts express-validator results.
+ * Formats errors into a consistent, user-friendly JSON structure.
+ */
+const validate = (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({
+      success: false,
+      message: 'Validation failed. Please correct the specified fields.',
+      errors: errors.array().map((err) => ({
+        field: err.path || err.param,
+        message: err.msg,
+      })),
+    });
+  }
+  next();
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODULE 1: AUTH VALIDATORS
+// ─────────────────────────────────────────────────────────────────────────────
+const validateVerifyOtp = [
+  body('firebaseToken')
+    .trim()
+    .notEmpty()
+    .withMessage('Firebase ID token is required for authentication'),
+  body('role')
+    .optional()
+    .isIn(['user', 'mechanic'])
+    .withMessage("Role must be either 'user' or 'mechanic'"),
+  body('fcmToken')
+    .optional()
+    .isString()
+    .trim(),
+  validate,
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODULE 2: MECHANIC VALIDATORS
+// ─────────────────────────────────────────────────────────────────────────────
+const validateNearbyQuery = [
+  query('lat')
+    .notEmpty()
+    .withMessage('Latitude (lat) query parameter is required')
+    .isFloat({ min: -90, max: 90 })
+    .withMessage('Latitude must be a valid float between -90 and 90 degrees'),
+  query('lng')
+    .notEmpty()
+    .withMessage('Longitude (lng) query parameter is required')
+    .isFloat({ min: -180, max: 180 })
+    .withMessage('Longitude must be a valid float between -180 and 180 degrees'),
+  query('radius')
+    .optional()
+    .isFloat({ min: 1, max: 50 })
+    .withMessage('Search radius must be between 1 and 50 kilometers'),
+  query('skill')
+    .optional()
+    .trim()
+    .isString(),
+  validate,
+];
+
+const validateMechanicRegister = [
+  body('name')
+    .trim()
+    .notEmpty()
+    .withMessage('Mechanic full name is required')
+    .isLength({ max: 50 })
+    .withMessage('Name cannot exceed 50 characters'),
+  body('skills')
+    .notEmpty()
+    .withMessage('At least one mechanical skill is required'),
+  body('experienceYears')
+    .optional()
+    .isInt({ min: 0, max: 50 })
+    .withMessage('Experience years must be an integer between 0 and 50'),
+  body('serviceRadius')
+    .optional()
+    .isInt({ min: 1, max: 50 })
+    .withMessage('Service radius must be an integer between 1 and 50 km'),
+  body('aadharNumber')
+    .optional()
+    .trim()
+    .matches(/^\d{12}$/)
+    .withMessage('Aadhaar number must be a 12-digit number'),
+  body('panNumber')
+    .optional()
+    .trim()
+    .toUpperCase()
+    .matches(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/)
+    .withMessage('PAN must follow the standard 10-character Indian format (e.g. ABCDE1234F)'),
+  validate,
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODULE 3: SERVICE REQUEST VALIDATORS
+// ─────────────────────────────────────────────────────────────────────────────
+const SUPPORTED_ISSUE_TYPES = [
+  'puncture_repair',
+  'battery_jumpstart',
+  'battery_replacement',
+  'fuel_delivery',
+  'engine_repair',
+  'towing',
+  'overheating',
+  'key_unlock',
+  'electrical_repair',
+  'other',
+];
+
+const validateCreateRequest = [
+  body('latitude')
+    .notEmpty()
+    .withMessage('Latitude is required')
+    .isFloat({ min: -90, max: 90 })
+    .withMessage('Latitude must be a valid number between -90 and 90'),
+  body('longitude')
+    .notEmpty()
+    .withMessage('Longitude is required')
+    .isFloat({ min: -180, max: 180 })
+    .withMessage('Longitude must be a valid number between -180 and 180'),
+  body('issueType')
+    .trim()
+    .notEmpty()
+    .withMessage('Issue type is required')
+    .isIn(SUPPORTED_ISSUE_TYPES)
+    .withMessage(`Invalid issue type. Must be one of: ${SUPPORTED_ISSUE_TYPES.join(', ')}`),
+  body('urgencyLevel')
+    .optional()
+    .isIn(['low', 'medium', 'high', 'critical', 'urgent'])
+    .withMessage("Urgency level must be 'low', 'medium', 'high', 'critical', or 'urgent'"),
+  body('issueDescription')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ max: 500 })
+    .withMessage('Issue description cannot exceed 500 characters'),
+  body('address')
+    .optional()
+    .isString()
+    .trim(),
+  body('landmark')
+    .optional()
+    .isString()
+    .trim(),
+  validate,
+];
+
+const validateUpdateStatus = [
+  param('id')
+    .isMongoId()
+    .withMessage('Invalid service request ID format'),
+  body('status')
+    .trim()
+    .notEmpty()
+    .withMessage('Status is required')
+    .isIn(['accepted', 'en_route', 'arrived', 'in_progress', 'completed', 'cancelled'])
+    .withMessage("Status must be one of: 'accepted', 'en_route', 'arrived', 'in_progress', 'completed', 'cancelled'"),
+  body('otp')
+    .optional()
+    .isString()
+    .trim()
+    .matches(/^\d{4}$/)
+    .withMessage('Arrival OTP must be exactly 4 digits'),
+  validate,
+];
+
+const validateRateRequest = [
+  param('id')
+    .isMongoId()
+    .withMessage('Invalid service request ID format'),
+  body('rating')
+    .custom((value, { req }) => {
+      const target = Number(value || req.body.overallRating);
+      if (!target || isNaN(target) || target < 1 || target > 5 || !Number.isInteger(target)) {
+        throw new Error('Overall rating is required and must be an integer between 1 and 5');
+      }
+      return true;
+    }),
+  body('punctuality')
+    .optional()
+    .isInt({ min: 1, max: 5 })
+    .withMessage('Punctuality rating must be an integer between 1 and 5'),
+  body('professionalism')
+    .optional()
+    .isInt({ min: 1, max: 5 })
+    .withMessage('Professionalism rating must be an integer between 1 and 5'),
+  body('workQuality')
+    .optional()
+    .isInt({ min: 1, max: 5 })
+    .withMessage('Work quality rating must be an integer between 1 and 5'),
+  body('fairPricing')
+    .optional()
+    .isInt({ min: 1, max: 5 })
+    .withMessage('Fair pricing rating must be an integer between 1 and 5'),
+  body('comment')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ max: 500 })
+    .withMessage('Review comment cannot exceed 500 characters'),
+  validate,
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODULE 4: ADMIN VALIDATORS
+// ─────────────────────────────────────────────────────────────────────────────
+const validateVerifyMechanic = [
+  param('id')
+    .isMongoId()
+    .withMessage('Invalid mechanic ID format'),
+  body('status')
+    .trim()
+    .notEmpty()
+    .withMessage('Status is required')
+    .isIn(['approved', 'rejected', 'suspended'])
+    .withMessage("Status must be one of: 'approved', 'rejected', 'suspended'"),
+  validate,
+];
+
+module.exports = {
+  validate,
+  validateVerifyOtp,
+  validateNearbyQuery,
+  validateMechanicRegister,
+  validateCreateRequest,
+  validateUpdateStatus,
+  validateRateRequest,
+  validateVerifyMechanic,
+};

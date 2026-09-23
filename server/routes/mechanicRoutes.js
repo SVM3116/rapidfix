@@ -41,6 +41,10 @@ const router = express.Router();
 // Import middleware
 const { protect } = require('../middleware/authMiddleware');
 const { uploadMechanicDocs } = require('../middleware/uploadMiddleware');
+const {
+  validateNearbyQuery,
+  validateMechanicRegister,
+} = require('../middleware/validationMiddleware');
 
 // Import controller functions
 const { register, getNearbyMechanics } = require('../controllers/mechanicController');
@@ -63,7 +67,7 @@ const { register, getNearbyMechanics } = require('../controllers/mechanicControl
  *
  * Auth: JWT required (must be logged in)
  *
- * Middleware chain: protect → uploadMechanicDocs → register
+ * Middleware chain: protect → uploadMechanicDocs → validateMechanicRegister → register
  *
  * Body (text fields):
  *   name, skills, experienceYears, languagesSpoken, serviceCity,
@@ -75,7 +79,7 @@ const { register, getNearbyMechanics } = require('../controllers/mechanicControl
  *   drivingLicence — Driving licence photo (required)
  *   vehicleRC      — Vehicle RC photo (optional)
  */
-router.post('/register', protect, uploadMechanicDocs, register);
+router.post('/register', protect, uploadMechanicDocs, validateMechanicRegister, register);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ROUTE: GET /api/mechanics/nearby (Day 8)
@@ -99,7 +103,7 @@ router.post('/register', protect, uploadMechanicDocs, register);
  *
  * Example: GET /api/mechanics/nearby?lat=12.9352&lng=77.6245&radius=5
  */
-router.get('/nearby', protect, getNearbyMechanics);
+router.get('/nearby', protect, validateNearbyQuery, getNearbyMechanics);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FUTURE ROUTES (will be added in later days)

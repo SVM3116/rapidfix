@@ -33,6 +33,11 @@ const router = express.Router();
 
 // Auth middleware — verifies JWT before allowing access
 const { protect } = require('../middleware/authMiddleware');
+const {
+  validateCreateRequest,
+  validateUpdateStatus,
+  validateRateRequest,
+} = require('../middleware/validationMiddleware');
 
 // Controller functions — the actual dispatch & lifecycle logic
 const {
@@ -52,7 +57,7 @@ const {
  * Creates a new roadside assistance request with user GPS coordinates,
  * issue description, and vehicle snapshot.
  */
-router.post('/', protect, createRequest);
+router.post('/', protect, validateCreateRequest, createRequest);
 
 /**
  * GET /api/requests/active
@@ -72,13 +77,13 @@ router.get('/:id', protect, getRequestById);
  * Transitions request status (accepted, en_route, arrived, in_progress, completed, cancelled)
  * and validates the 4-digit physical arrival OTP.
  */
-router.patch('/:id/status', protect, updateRequestStatus);
+router.patch('/:id/status', protect, validateUpdateStatus, updateRequestStatus);
 
 /**
  * POST /api/requests/:id/rate (Day 10)
  * Submits multi-dimensional customer rating and review for a completed job.
  * Automatically recalculates the mechanic's lifetime trust score and badge tier.
  */
-router.post('/:id/rate', protect, rateRequest);
+router.post('/:id/rate', protect, validateRateRequest, rateRequest);
 
 module.exports = router;

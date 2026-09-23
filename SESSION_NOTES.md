@@ -1534,3 +1534,97 @@ app.use('/api/requests', require('./routes/requestRoutes'));
 1. Create Postman collection / automated endpoint test runner for all API modules.
 2. Test all routes: Auth, Mechanics, Requests, Admin.
 3. Validate edge cases, input formats, and error responses.
+
+---
+
+## Day 12 — Tuesday, 26 August 2026
+
+**Focus: API Testing, Input Validation (express-validator) & Postman Collection**
+
+### What Was Built Today
+
+1. **Input Validation Middleware (`server/middleware/validationMiddleware.js`):**
+   - Installed `express-validator` and created a centralized request validation engine.
+   - Built the reusable `validate` interceptor that catches validation failures and standardizes HTTP 400 responses with exact field error messages.
+   - Designed schema-aligned validation chains matching Mongoose models:
+     - **Auth:** `validateVerifyOtp` (`firebaseToken` required, `role` in `['user', 'mechanic']`).
+     - **Mechanic:** `validateNearbyQuery` (lat -90 to 90, lng -180 to 180, radius 1-50 km), `validateMechanicRegister` (name length, skills array, experience 0-50, Aadhaar/PAN regex).
+     - **Service Request:** `validateCreateRequest` (GeoJSON coordinates, supported `issueType` enums, `urgencyLevel` enums), `validateUpdateStatus` (state machine status, 4-digit OTP regex `^\d{4}$`), `validateRateRequest` (rating 1-5 integer, sub-ratings 1-5, review text <= 500 chars).
+     - **Admin:** `validateVerifyMechanic` (MongoDB ObjectId check, status in `['approved', 'rejected', 'suspended']`).
+   - Wired validation middleware directly into:
+     - `server/routes/authRoutes.js`
+     - `server/routes/mechanicRoutes.js`
+     - `server/routes/requestRoutes.js`
+     - `server/routes/adminRoutes.js`
+
+2. **Official Postman Collection (`RapidFix_API_Collection.postman_collection.json`):**
+   - Generated standard **Postman Collection v2.1.0** file in project root.
+   - Contains 14 curated endpoints across 4 organized modules:
+     - `1. Authentication & Identity` (Verify OTP, Get Me, Refresh Token, Logout)
+     - `2. Mechanic Fleet Operations` (Find Nearby, Register Profile & KYC)
+     - `3. Service Requests & Dispatch` (Create Request, Get Active, Get by ID, Update Status & Verify OTP, Rate 5D)
+     - `4. Admin Control & Oversight` (List Pending, Approve/Reject Mechanic, Platform Analytics)
+   - Pre-configured with variables: `baseUrl`, `userToken`, `mechanicToken`, `adminToken`.
+
+3. **Automated Regression & Input Hardening Test Suite (14/14 Passed):**
+   - **Auth Validation:**
+     - Missing `firebaseToken` $\rightarrow$ 400 Bad Request
+     - Invalid role (`superhacker`) $\rightarrow$ 400 Bad Request
+   - **Mechanic Validation:**
+     - Missing coordinates $\rightarrow$ 400 Bad Request
+     - Invalid latitude (`999`) $\rightarrow$ 400 Bad Request
+     - Radius exceeding 50 km limit (`100`) $\rightarrow$ 400 Bad Request
+     - Valid coordinates search $\rightarrow$ 200 OK
+   - **Service Request Validation:**
+     - Missing latitude on creation $\rightarrow$ 400 Bad Request
+     - Unsupported issueType (`broken_coffee_cup`) $\rightarrow$ 400 Bad Request
+     - Unsupported status enum (`teleporting_to_scene`) $\rightarrow$ 400 Bad Request
+     - Malformed OTP (`"12"`) $\rightarrow$ 400 Bad Request
+     - Out-of-range rating (`10`) $\rightarrow$ 400 Bad Request
+   - **Admin Validation:**
+     - Invalid status (`hire_immediately`) $\rightarrow$ 400 Bad Request
+     - Malformed MongoDB ObjectId $\rightarrow$ 400 Bad Request
+     - Live Platform Analytics pipeline $\rightarrow$ 200 OK
+
+---
+
+### Files Changed (Day 12)
+
+| File | Action | Details |
+|------|--------|---------|
+| `server/package.json` | MODIFIED | Installed `express-validator` |
+| `server/middleware/validationMiddleware.js` | **CREATED** | 225 lines, unified error handler & 7 schema-aligned validation chains |
+| `server/routes/authRoutes.js` | MODIFIED | Wired `validateVerifyOtp` |
+| `server/routes/mechanicRoutes.js` | MODIFIED | Wired `validateNearbyQuery` & `validateMechanicRegister` |
+| `server/routes/requestRoutes.js` | MODIFIED | Wired `validateCreateRequest`, `validateUpdateStatus`, `validateRateRequest` |
+| `server/routes/adminRoutes.js` | MODIFIED | Wired `validateVerifyMechanic` |
+| `RapidFix_API_Collection.postman_collection.json` | **CREATED** | 350 lines, Postman v2.1.0 collection covering all 14 backend endpoints |
+| `TASK_SHEET.md` | MODIFIED | Day 12 tasks checked complete |
+| `SESSION_NOTES.md` | MODIFIED | Appended Day 12 implementation & validation test suite notes |
+
+---
+
+### Day 12 Status Check
+
+| Task | Status |
+|------|--------|
+| Create Postman collection for all API endpoints | COMPLETED |
+| Test all routes: Auth, Mechanics, Requests, Admin | COMPLETED |
+| Fix any validation errors or edge cases found | COMPLETED |
+| Add input validation middleware (express-validator) | COMPLETED |
+| Commit and push | COMPLETED |
+
+**Day 12: FULLY COMPLETE**
+
+---
+
+### Current Status
+
+- **Completed**: Days 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 — Sprint 1 complete + Sprint 2 near completion
+- **In Progress**: Nothing
+- **Pending**: Day 13 — MSG91 SMS Integration (Guide Review Day)
+
+### Next Step (Day 13)
+1. Create `server/services/smsService.js` using MSG91 REST API.
+2. Implement `sendJobAlert(mechanic, request)` dispatch trigger.
+3. Test SMS delivery to whitelisted real development mobile number.

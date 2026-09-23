@@ -41,6 +41,7 @@ const {
 
 // Auth middleware — verifies JWT before allowing access to protected routes
 const { protect, protectRefresh } = require('../middleware/authMiddleware');
+const { validateVerifyOtp } = require('../middleware/validationMiddleware');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PUBLIC ROUTES (no JWT required)
@@ -58,7 +59,7 @@ const { protect, protectRefresh } = require('../middleware/authMiddleware');
  * Body: { firebaseToken, role, fcmToken }
  * Response: { success, token, user }
  */
-router.post('/verify-otp', verifyOtp);
+router.post('/verify-otp', validateVerifyOtp, verifyOtp);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PROTECTED ROUTES (JWT required — protect middleware runs first)

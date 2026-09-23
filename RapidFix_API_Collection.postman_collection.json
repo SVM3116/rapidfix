@@ -1,0 +1,323 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "RapidFix Backend API (VTU Major Project Phase-II)",
+    "description": "Comprehensive Postman API Collection for RapidFix — Real-Time On-Demand Roadside Assistance and Mechanic Dispatch Platform.\nCovers Authentication, Mechanic Onboarding, Geospatial Matching, Emergency Dispatch, Arrival OTP Verification, 5D Trust Scoring, and Admin Oversight.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "userToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mechanicToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "activeRequestId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "pendingMechanicId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication & Identity",
+      "description": "Endpoints for phone OTP login, profile retrieval, token refresh, and logout.",
+      "item": [
+        {
+          "name": "Verify OTP & Issue JWT",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firebaseToken\": \"eyJhbGciOiJSUzI1NiIs...\",\n  \"role\": \"user\",\n  \"fcmToken\": \"fX_sample_device_push_token...\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "verify-otp"]
+            },
+            "description": "Verifies Google Firebase ID token and returns RapidFix JWT signed with JWT_SECRET."
+          }
+        },
+        {
+          "name": "Get Current Profile (Me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "me"]
+            },
+            "description": "Returns authenticated user or mechanic profile."
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "refresh"]
+            },
+            "description": "Issues a refreshed JWT within the 7-day grace window."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "logout"]
+            },
+            "description": "Revokes user session and clears device FCM push token."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Mechanic Fleet Operations",
+      "description": "Endpoints for mechanic onboarding and geospatial nearby search.",
+      "item": [
+        {
+          "name": "Find Nearby Verified Mechanics",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/mechanics/nearby?lat=12.9352&lng=77.6245&radius=10&skill=puncture_repair",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "mechanics", "nearby"],
+              "query": [
+                { "key": "lat", "value": "12.9352", "description": "Customer latitude" },
+                { "key": "lng", "value": "77.6245", "description": "Customer longitude" },
+                { "key": "radius", "value": "10", "description": "Search radius in km (1-50)" },
+                { "key": "skill", "value": "puncture_repair", "description": "Optional skill filter" }
+              ]
+            },
+            "description": "Executes MongoDB $near geospatial query on 2dsphere index."
+          }
+        },
+        {
+          "name": "Register Mechanic Profile & KYC",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{mechanicToken}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "name", "value": "Raju Kumar", "type": "text" },
+                { "key": "skills", "value": "puncture_repair,battery_jumpstart,engine_repair", "type": "text" },
+                { "key": "experienceYears", "value": "5", "type": "text" },
+                { "key": "workshopName", "value": "Raju Auto Garage", "type": "text" },
+                { "key": "address", "value": "Koramangala 5th Block, Bengaluru", "type": "text" },
+                { "key": "aadharNumber", "value": "123456789012", "type": "text" },
+                { "key": "drivingLicenceNo", "value": "KA0120200001234", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/mechanics/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "mechanics", "register"]
+            },
+            "description": "Uploads KYC verification documents and registers mechanic in pending state."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Service Requests & Dispatch",
+      "description": "Endpoints for roadside assistance dispatch, arrival OTP verification, and trust score rating.",
+      "item": [
+        {
+          "name": "Create Breakdown Service Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 12.9352,\n  \"longitude\": 77.6245,\n  \"address\": \"5th Block, Koramangala, Bengaluru\",\n  \"landmark\": \"Opposite Sony World Signal\",\n  \"issueType\": \"puncture_repair\",\n  \"issueDescription\": \"Front tyre punctured on scooter\",\n  \"urgencyLevel\": \"high\",\n  \"vehicle\": {\n    \"make\": \"Honda\",\n    \"model\": \"Activa 6G\",\n    \"registrationNo\": \"KA-01-AB-1234\",\n    \"fuelType\": \"petrol\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/requests",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "requests"]
+            },
+            "description": "Broadcasts emergency breakdown to top 3 nearby mechanics and generates 4-digit arrival OTP."
+          }
+        },
+        {
+          "name": "Get Active Service Request",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/active",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "requests", "active"]
+            },
+            "description": "Restores ongoing breakdown tracking screen on client app reload."
+          }
+        },
+        {
+          "name": "Get Service Request By ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{activeRequestId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "requests", "{{activeRequestId}}"]
+            },
+            "description": "Retrieves comprehensive details, timestamps, and populated profiles."
+          }
+        },
+        {
+          "name": "Update Status & Verify Arrival OTP",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{mechanicToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in_progress\",\n  \"otp\": \"5000\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{activeRequestId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "requests", "{{activeRequestId}}", "status"]
+            },
+            "description": "Transitions request status across state machine. Validates 4-digit arrival OTP when starting repair."
+          }
+        },
+        {
+          "name": "Rate Completed Request (5D Trust Score)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"punctuality\": 5,\n  \"professionalism\": 5,\n  \"workQuality\": 5,\n  \"fairPricing\": 4,\n  \"comment\": \"Quick arrival and professional puncture repair in 15 minutes!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{activeRequestId}}/rate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "requests", "{{activeRequestId}}", "rate"]
+            },
+            "description": "Submits multi-dimensional customer rating and updates mechanic's lifetime trust score & badge tier."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Admin Control & Oversight",
+      "description": "Administrative endpoints restricted to role: admin for KYC verification and platform analytics.",
+      "item": [
+        {
+          "name": "List Pending Mechanic Verifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/mechanics/pending?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "mechanics", "pending"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            },
+            "description": "Returns paginated list of mechanics awaiting admin credential review."
+          }
+        },
+        {
+          "name": "Approve / Reject Mechanic",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"approved\",\n  \"note\": \"Aadhaar, driving license, and garage location physically verified.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/mechanics/{{pendingMechanicId}}/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "mechanics", "{{pendingMechanicId}}", "verify"]
+            },
+            "description": "Approves, rejects, or suspends a mechanic account."
+          }
+        },
+        {
+          "name": "Get Platform Analytics Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/analytics",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "analytics"]
+            },
+            "description": "Calculates real-time platform KPIs across users, mechanics, GMV, platform fees, and trust score."
+          }
+        }
+      ]
+    }
+  ]
+}
