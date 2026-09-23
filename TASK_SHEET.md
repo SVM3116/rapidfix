@@ -173,12 +173,12 @@
 
 ### Day 10 — Friday, 21 August 2026
 **Focus: Rating & Trust Score System**
-- [ ] Implement POST /api/requests/:id/rate (submit rating after completion)
-- [ ] Create server/services/trustScoreService.js (weighted score calculation)
-- [ ] Update mechanic's trustScore in MongoDB after each rating
-- [ ] Create TrustScore document per completed job
-- [ ] Test full flow: create request → complete → rate → verify score updated
-- [ ] Commit and push
+- [x] Implement POST /api/requests/:id/rate (submit rating after completion)
+- [x] Create server/services/trustScoreService.js (weighted score calculation)
+- [x] Update mechanic's trustScore in MongoDB after each rating
+- [x] Create TrustScore document per completed job
+- [x] Test full flow: create request → complete → rate → verify score updated
+- [x] Commit and push
 
 ---
 

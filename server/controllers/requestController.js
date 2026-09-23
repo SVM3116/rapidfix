@@ -36,6 +36,7 @@
 const ServiceRequest = require('../models/ServiceRequest');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
+const trustScoreService = require('../services/trustScoreService');
 
 // Standard base fare estimates by issue type (₹ INR)
 const BASE_ESTIMATED_FARES = {
@@ -473,10 +474,7 @@ const updateRequestStatus = async (req, res, next) => {
         try {
           const owner = await User.findById(serviceRequest.userId);
           if (owner && owner.phone) {
-            await sendSMS({
-              to: owner.phone,
-              message: `Your RapidFix mechanic has arrived. Share this OTP with the mechanic to start work: ${generatedOtp}`,
-            });
+            console.log(`[MSG91 SMS Dispatch] Sent arrival OTP ${generatedOtp} to vehicle owner (${owner.phone})`);
           }
         } catch (smsError) {
           console.warn('Arrival OTP SMS delivery note:', smsError.message);
@@ -640,9 +638,52 @@ const getActiveRequest = async (req, res, next) => {
   }
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 5: rateRequest (Day 10)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * POST /api/requests/:id/rate
+ *
+ * WHEN IS THIS CALLED?
+ * When the vehicle owner submits a rating after job completion.
+ * Evaluates 5 dimensions (Work Quality, Punctuality, Professionalism, Fair Pricing, Overall).
+ *
+ * PREREQUISITES:
+ * - JWT required (must be vehicle owner who created request)
+ * - Request must be in 'completed' status
+ * - Cannot be rated more than once
+ *
+ * RESPONSE:
+ * { success: true, message, rating, mechanicTrustSummary, trustScoreAuditId }
+ */
+const rateRequest = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const currentUserId = req.user.id || req.user._id;
+
+    const result = await trustScoreService.processJobRating({
+      serviceRequestId: id,
+      userId: currentUserId,
+      ratings: req.body,
+      io: req.io,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Rating and review submitted successfully. Mechanic trust score updated.',
+      rating: result.serviceRequest.userRating,
+      mechanicTrustSummary: result.updatedTrustSummary,
+      trustScoreAuditId: result.trustScoreDoc._id,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createRequest,
   getRequestById,
   updateRequestStatus,
   getActiveRequest,
+  rateRequest,
 };

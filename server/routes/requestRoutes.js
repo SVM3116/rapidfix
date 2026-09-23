@@ -40,6 +40,7 @@ const {
   getRequestById,
   updateRequestStatus,
   getActiveRequest,
+  rateRequest,
 } = require('../controllers/requestController');
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,5 +73,12 @@ router.get('/:id', protect, getRequestById);
  * and validates the 4-digit physical arrival OTP.
  */
 router.patch('/:id/status', protect, updateRequestStatus);
+
+/**
+ * POST /api/requests/:id/rate (Day 10)
+ * Submits multi-dimensional customer rating and review for a completed job.
+ * Automatically recalculates the mechanic's lifetime trust score and badge tier.
+ */
+router.post('/:id/rate', protect, rateRequest);
 
 module.exports = router;

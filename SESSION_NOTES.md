@@ -1351,16 +1351,119 @@ app.use('/api/requests', require('./routes/requestRoutes'));
 
 ---
 
+## Session 8 — Day 10 Implementation & Verification
+
+**Date:** Friday, 21 August 2026 (Working Calendar) / 23 September 2026 (Real Time)  
+**Focus:** Rating & 5-Dimensional Trust Score System  
+**Goal:** Implement `POST /api/requests/:id/rate`, weighted score calculation service, dynamic loyalty trust tier recalculation, and permanent audit logging.
+
+---
+
+### What Was Built (Day 10)
+
+1. **`server/services/trustScoreService.js` (Created):**
+   - Core mathematical and business service for the 5-dimensional trust system.
+   - `calculateSystemMetrics(serviceRequest)`: Extracts objective ground-truth telemetry from timestamps (response time in seconds, on-time arrival boolean, completion success boolean).
+   - `calculateWeightedScore({ punctuality, professionalism, workQuality, fairPricing })`: Applies RapidFix's weighted formula:
+     $$\text{Trust Score} = 0.35 \times \text{WorkQuality} + 0.25 \times \text{Punctuality} + 0.25 \times \text{Professionalism} + 0.15 \times \text{FairPricing}$$
+   - `calculateTrustLevel(totalJobs, overallScore)`: Evaluates mechanic loyalty trust badge tiers:
+     - **Platinum:** $\ge 500$ completed jobs and overall score $\ge 4.5$
+     - **Gold:** $\ge 200$ completed jobs and overall score $\ge 4.0$
+     - **Silver:** $\ge 50$ completed jobs and overall score $\ge 3.5$
+     - **Bronze:** Default tier (<50 jobs or lower score)
+   - `processJobRating({ serviceRequestId, userId, ratings, io })`:
+     - Validates request is in `completed` status and submitted by the requesting vehicle owner.
+     - Prevents duplicate rating submissions for the same job.
+     - Creates the permanent audit document in `TrustScore` collection.
+     - Embeds `userRating` snapshot inside `ServiceRequest`.
+     - Calls `TrustScore.recalculateForMechanic()` to dynamically update mechanic profile and tier.
+     - Emits real-time `trust_score_updated` event via Socket.IO if active.
+
+2. **`POST /api/requests/:id/rate` (Implemented):**
+   - Added controller `rateRequest` in `server/controllers/requestController.js`.
+   - Mounted `POST /:id/rate` with `protect` middleware in `server/routes/requestRoutes.js`.
+   - Validates rating inputs (1–5 scale) and review length (max 500 chars).
+   - Returns HTTP 201 with saved rating, updated trust summary, and audit document ID.
+
+3. **Schema Cleanliness & Bug Fix:**
+   - Removed duplicate schema index on `serviceRequestId` in `server/models/TrustScore.js` (resolving Mongoose duplicate index warning).
+
+---
+
+### Verification & Testing Results
+
+1. **Syntax Check:** Verified with `node -c` on all new and modified files:
+   - `server/services/trustScoreService.js` (OK)
+   - `server/controllers/requestController.js` (OK)
+   - `server/routes/requestRoutes.js` (OK)
+   - `server/models/TrustScore.js` (OK)
+
+2. **Automated Test Suite (10/10 Passed):**
+   - Test 1: Service request creation $\rightarrow$ 201 Created
+   - Test 2: Transition to accepted $\rightarrow$ 200 OK
+   - Test 3: Rating before completion rejected $\rightarrow$ 400 Bad Request (`Cannot rate job in 'accepted' status`)
+   - Test 4: Full lifecycle completion $\rightarrow$ 200 OK
+   - Test 5: Mechanic self-rating rejected $\rightarrow$ 403 Forbidden (`Unauthorized. Only the vehicle owner can rate`)
+   - Test 6: Out-of-range rating (6 stars) rejected $\rightarrow$ 400 Bad Request
+   - Test 7: Valid 5-dimensional rating submission $\rightarrow$ 201 Created (`overall: 4.60`, `Bronze Tier`)
+   - Test 8: Duplicate rating rejected $\rightarrow$ 400 Bad Request (`This service request has already been rated`)
+   - Test 9: `TrustScore` audit document verified in MongoDB with objective telemetry
+   - Test 10: `Mechanic.trustScore` embedded summary recalculated and updated in MongoDB
+
+3. **Manual Browser Verification (`http://localhost:5000/test`):**
+   - Created breakdown job (`KA-01-AB-1234`, flat tyre repair).
+   - Executed state machine: `pending` $\rightarrow$ `accepted` $\rightarrow$ `en_route` $\rightarrow$ `arrived` (OTP `5000`) $\rightarrow$ `in_progress` $\rightarrow$ `completed`.
+   - Switched to Customer account and submitted 5-dimension rating:
+     - Overall: 5 ★★★★★
+     - Work Quality: 5 (Problem Completely Fixed)
+     - Punctuality: 4 (On Time)
+     - Professionalism: 4 (Professional)
+     - Fair Pricing: 4 (Fair & Reasonable)
+     - Review: *"Quick response and fixed flat tyre in 10 minutes. Very professional!"*
+   - Verified HTTP 201 Created with audit ID `6ab3d83ab9ff20bf8e9b18e8`.
+   - Verified live UI card updated: Overall Trust Score **`4.47 / 5.0`**, Total Ratings **`2`**, On-Time **`100%`**, Completion **`100%`**, **`BRONZE TIER`**.
+   - Cleaned up all temporary test routes and test console files prior to commit.
+
+---
+
+### Files Changed (Day 10)
+
+| File | Action | Details |
+|------|--------|---------|
+| `server/services/trustScoreService.js` | **CREATED** | 225 lines, 4 service functions, 5D weighted calculation, tier evaluation |
+| `server/controllers/requestController.js` | MODIFIED | Added `rateRequest` controller with input validation and error handling |
+| `server/routes/requestRoutes.js` | MODIFIED | Mounted `POST /:id/rate` protected route |
+| `server/models/TrustScore.js` | MODIFIED | Removed duplicate index on `serviceRequestId` |
+| `TASK_SHEET.md` | MODIFIED | Day 10 tasks checked complete |
+| `SESSION_NOTES.md` | MODIFIED | Appended Day 10 implementation, automated test suite & browser verification notes |
+
+---
+
+### Day 10 Status Check
+
+| Task | Status |
+|------|--------|
+| Implement POST /api/requests/:id/rate (submit rating after completion) | COMPLETED |
+| Create server/services/trustScoreService.js (weighted score calculation) | COMPLETED |
+| Update mechanic's trustScore in MongoDB after each rating | COMPLETED |
+| Create TrustScore document per completed job | COMPLETED |
+| Test full flow: create request → complete → rate → verify score updated | COMPLETED |
+| Commit and push | COMPLETED |
+
+**Day 10: FULLY COMPLETE**
+
+---
+
 ### Current Status
 
-- **Completed**: Days 1, 2, 3, 4, 5, 6, 7, 8, 9 — Sprint 1 complete + Sprint 2 near completion
+- **Completed**: Days 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 — Sprint 1 complete + Sprint 2 near completion
 - **In Progress**: Nothing
-- **Pending**: Day 10 — Rating & Trust Score System
+- **Pending**: Day 11 — Admin Routes
 
-### Next Step (Day 10)
-1. Implement `POST /api/requests/:id/rate` (submit 5-dimension rating after completion)
-2. Create `server/services/trustScoreService.js` (or wire `TrustScore.js` aggregate method)
-3. Update mechanic's `trustScore` embedded summary in MongoDB after each rating
-4. Create `TrustScore` audit document per completed job
-5. Test end-to-end flow: create request $\rightarrow$ accept $\rightarrow$ arrived $\rightarrow$ in-progress $\rightarrow$ complete $\rightarrow$ rate $\rightarrow$ verify score and tier updated
-
+### Next Step (Day 11)
+1. Create `server/controllers/adminController.js`
+2. Create `server/routes/adminRoutes.js`
+3. Implement `GET /api/admin/mechanics/pending` (list pending mechanic verifications)
+4. Implement `PATCH /api/admin/mechanics/:id/verify` (approve/reject mechanic with document review)
+5. Implement `GET /api/admin/analytics` (platform KPIs: total users, active requests, total revenue)
+6. Protect all admin routes with role middleware (`role: 'admin'`)

@@ -253,9 +253,6 @@ const TrustScoreSchema = new mongoose.Schema(
 // Most common query: "get all ratings for mechanic X" (sorted newest first)
 TrustScoreSchema.index({ mechanicId: 1, createdAt: -1 });
 
-// Prevent duplicate: one rating per service request (also enforced by unique above)
-TrustScoreSchema.index({ serviceRequestId: 1 }, { unique: true });
-
 // Admin view: show all flagged ratings for review
 TrustScoreSchema.index({ isFlagged: 1 });
 
