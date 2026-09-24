@@ -219,12 +219,12 @@
 
 ### Day 14 — Thursday, 28 August 2026
 **Focus: History & Profile Routes**
-- [ ] Implement GET /api/requests/user/history (user's past requests)
-- [ ] Implement GET /api/requests/mechanic/history (mechanic's job history)
-- [ ] Implement GET /api/mechanics/:id (mechanic public profile + trust score)
-- [ ] Implement PATCH /api/mechanics/location (update mechanic GPS location)
-- [ ] Implement PATCH /api/mechanics/status (toggle mechanic active/inactive)
-- [ ] Commit and push
+- [x] Implement GET /api/requests/user/history (user's past requests with pagination)
+- [x] Implement GET /api/requests/mechanic/history (mechanic's job history with earnings aggregation)
+- [x] Implement GET /api/mechanics/:id (mechanic public profile + trust score + security stripping)
+- [x] Implement PATCH /api/mechanics/location (update mechanic live GPS location via GeoJSON Point)
+- [x] Implement PATCH /api/mechanics/status (toggle mechanic online/offline duty status with admin verification gate)
+- [x] Commit and push
 
 ---
 

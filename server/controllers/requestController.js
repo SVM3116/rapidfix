@@ -722,10 +722,133 @@ const rateRequest = async (req, res, next) => {
   }
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 6: getUserHistory (Day 14)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * GET /api/requests/user/history
+ *
+ * Fetches paginated past breakdown requests for the authenticated customer.
+ * Supports status filtering (?status=completed, ?status=cancelled).
+ * Populates mechanic profile details (name, phone, shopName, trustScoreSummary).
+ *
+ * Query params:
+ *   page   - Page number (default: 1)
+ *   limit  - Results per page (default: 10, max: 50)
+ *   status - Filter by request lifecycle status
+ */
+const getUserHistory = async (req, res, next) => {
+  try {
+    const currentUserId = req.user.id || req.user._id;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const skip = (page - 1) * limit;
+
+    const filter = { userId: currentUserId };
+    if (req.query.status) {
+      filter.status = req.query.status;
+    }
+
+    const total = await ServiceRequest.countDocuments(filter);
+    const requests = await ServiceRequest.find(filter)
+      .populate('mechanicId', 'name phone shopName shopAddress trustScore profilePhoto ownVehicleType ownVehicleModel ownVehicleNumber')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    res.status(200).json({
+      success: true,
+      count: requests.length,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit) || 1,
+      data: requests,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 7: getMechanicHistory (Day 14)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * GET /api/requests/mechanic/history
+ *
+ * Fetches paginated past breakdown jobs for the authenticated mechanic.
+ * Aggregates lifetime performance stats: total completed jobs & earnings.
+ * Populates vehicle owner customer details (name, phone, email).
+ *
+ * Query params:
+ *   page   - Page number (default: 1)
+ *   limit  - Results per page (default: 10, max: 50)
+ *   status - Filter by request lifecycle status
+ */
+const getMechanicHistory = async (req, res, next) => {
+  try {
+    const currentUserId = req.user.id || req.user._id;
+
+    // Resolve mechanic document for the authenticated mechanic account
+    let mechanic = await Mechanic.findById(currentUserId);
+    if (!mechanic && req.user.phone) {
+      mechanic = await Mechanic.findOne({ phone: req.user.phone });
+    }
+
+    if (!mechanic) {
+      return res.status(404).json({
+        success: false,
+        message: 'Mechanic profile not found for this user account',
+      });
+    }
+
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const skip = (page - 1) * limit;
+
+    const filter = { mechanicId: mechanic._id };
+    if (req.query.status) {
+      filter.status = req.query.status;
+    }
+
+    const total = await ServiceRequest.countDocuments(filter);
+    const requests = await ServiceRequest.find(filter)
+      .populate('userId', 'name phone email avatar')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    // Compute earnings summary from completed requests
+    const completedFilter = { mechanicId: mechanic._id, status: 'completed' };
+    const completedRequests = await ServiceRequest.find(completedFilter).select('fare');
+    const completedJobs = completedRequests.length;
+    const totalEarnings = completedRequests.reduce((sum, r) => {
+      const fareAmount = (r.fare && (r.fare.finalFare !== undefined ? r.fare.finalFare : (r.fare.totalFare !== undefined ? r.fare.totalFare : r.fare.estimatedFare))) || 0;
+      return sum + Number(fareAmount);
+    }, 0);
+
+    res.status(200).json({
+      success: true,
+      count: requests.length,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit) || 1,
+      summary: {
+        completedJobs,
+        totalEarnings,
+      },
+      data: requests,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createRequest,
   getRequestById,
   updateRequestStatus,
   getActiveRequest,
   rateRequest,
+  getUserHistory,
+  getMechanicHistory,
 };

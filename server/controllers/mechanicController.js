@@ -473,16 +473,188 @@ function calculateDistance(lat1, lng1, lat2, lng2) {
   return Math.round(distance * 10) / 10; // Round to 1 decimal place
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// GET MECHANIC PUBLIC PROFILE (Day 14)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * GET /api/mechanics/:id
+ *
+ * Fetches public profile, specializations, and multi-dimensional trust score badge.
+ * Excludes sensitive personal & financial records (Aadhar, PAN, bank details, FCM token).
+ */
+const getMechanicById = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const mechanic = await Mechanic.findById(id)
+      .select('-aadharNumber -panNumber -drivingLicenceNo -documents -bankAccount -fcmToken -firebaseUID');
+
+    if (!mechanic) {
+      return res.status(404).json({
+        success: false,
+        message: 'Mechanic profile not found',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: mechanic,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UPDATE MECHANIC GPS LOCATION (Day 14)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * PATCH /api/mechanics/location
+ *
+ * Updates the mechanic's live GPS coordinates.
+ * Stored as GeoJSON Point [lng, lat] for accurate proximity queries ($near).
+ * Broadcasts location updates via Socket.IO if the mechanic is on active duty.
+ *
+ * Body:
+ *   lat - Latitude (-90 to +90)
+ *   lng - Longitude (-180 to +180)
+ */
+const updateLocation = async (req, res, next) => {
+  try {
+    const currentUserId = req.user.id || req.user._id;
+    const { lat, lng } = req.body;
+
+    if (lat === undefined || lng === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'Latitude (lat) and Longitude (lng) are required',
+      });
+    }
+
+    const latitude = parseFloat(lat);
+    const longitude = parseFloat(lng);
+
+    if (isNaN(latitude) || latitude < -90 || latitude > 90) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid latitude. Must be a number between -90 and 90.',
+      });
+    }
+
+    if (isNaN(longitude) || longitude < -180 || longitude > 180) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid longitude. Must be a number between -180 and 180.',
+      });
+    }
+
+    let mechanic = await Mechanic.findById(currentUserId);
+    if (!mechanic && req.user.phone) {
+      mechanic = await Mechanic.findOne({ phone: req.user.phone });
+    }
+
+    if (!mechanic) {
+      return res.status(404).json({
+        success: false,
+        message: 'Mechanic profile not found for this user account',
+      });
+    }
+
+    // Update GeoJSON Point coordinates in [longitude, latitude] order
+    mechanic.currentLocation = {
+      type: 'Point',
+      coordinates: [longitude, latitude],
+    };
+    mechanic.lastLocationAt = new Date();
+
+    await mechanic.save();
+
+    // Broadcast over Socket.IO if on active duty and io is available
+    if (req.io && mechanic.isOnDuty) {
+      req.io.emit('mechanic:location_updated', {
+        mechanicId: mechanic._id,
+        location: { lat: latitude, lng: longitude },
+        updatedAt: mechanic.lastLocationAt,
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Location updated successfully',
+      currentLocation: mechanic.currentLocation,
+      lastLocationAt: mechanic.lastLocationAt,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TOGGLE MECHANIC ONLINE / OFFLINE DUTY STATUS (Day 14)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * PATCH /api/mechanics/status
+ *
+ * Toggles mechanic duty status: Online (ready to receive jobs) vs Offline.
+ * Enforces admin verification gate: unverified mechanics cannot go online.
+ *
+ * Body:
+ *   isOnline - Boolean (true or false). If omitted, toggles current status.
+ */
+const updateStatus = async (req, res, next) => {
+  try {
+    const currentUserId = req.user.id || req.user._id;
+
+    let mechanic = await Mechanic.findById(currentUserId);
+    if (!mechanic && req.user.phone) {
+      mechanic = await Mechanic.findOne({ phone: req.user.phone });
+    }
+
+    if (!mechanic) {
+      return res.status(404).json({
+        success: false,
+        message: 'Mechanic profile not found for this user account',
+      });
+    }
+
+    let targetOnline;
+    if (req.body.isOnline !== undefined) {
+      targetOnline = typeof req.body.isOnline === 'string'
+        ? req.body.isOnline.toLowerCase() === 'true'
+        : Boolean(req.body.isOnline);
+    } else {
+      targetOnline = !mechanic.isOnline;
+    }
+
+    // Verification Safety Gate: unverified mechanics cannot go online
+    if (targetOnline && mechanic.verificationStatus !== 'approved') {
+      return res.status(403).json({
+        success: false,
+        message: `Cannot go online. Profile verification status is '${mechanic.verificationStatus}'. Documents must be approved by an administrator before accepting jobs.`,
+      });
+    }
+
+    mechanic.isOnline = targetOnline;
+    await mechanic.save();
+
+    res.status(200).json({
+      success: true,
+      message: `Mechanic is now ${mechanic.isOnline ? 'Online and available for jobs' : 'Offline'}`,
+      isOnline: mechanic.isOnline,
+      verificationStatus: mechanic.verificationStatus,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EXPORT
 // ─────────────────────────────────────────────────────────────────────────────
-/**
- * Export all controller functions for use in mechanicRoutes.js
- * - register           (Day 7)  — Mechanic fills registration form + uploads documents
- * - getNearbyMechanics (Day 8)  — Find nearby verified mechanics for a given GPS location
- */
 module.exports = {
   register,
   getNearbyMechanics,
+  getMechanicById,
+  updateLocation,
+  updateStatus,
 };

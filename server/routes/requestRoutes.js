@@ -46,6 +46,8 @@ const {
   updateRequestStatus,
   getActiveRequest,
   rateRequest,
+  getUserHistory,
+  getMechanicHistory,
 } = require('../controllers/requestController');
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -65,6 +67,18 @@ router.post('/', protect, validateCreateRequest, createRequest);
  * Used by frontend on page reload to immediately restore live tracking.
  */
 router.get('/active', protect, getActiveRequest);
+
+/**
+ * GET /api/requests/user/history (Day 14)
+ * Fetches paginated past breakdown requests for the authenticated customer.
+ */
+router.get('/user/history', protect, getUserHistory);
+
+/**
+ * GET /api/requests/mechanic/history (Day 14)
+ * Fetches paginated past breakdown jobs and earnings summary for the authenticated mechanic.
+ */
+router.get('/mechanic/history', protect, getMechanicHistory);
 
 /**
  * GET /api/requests/:id

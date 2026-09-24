@@ -251,6 +251,35 @@ const validateVerifyMechanic = [
   validate,
 ];
 
+// ─────────────────────────────────────────────────────────────────────────────
+// MODULE 5: MECHANIC PROFILE & LIVE TRACKING VALIDATORS (Day 14)
+// ─────────────────────────────────────────────────────────────────────────────
+const validateMechanicLocation = [
+  body('lat')
+    .notEmpty()
+    .withMessage('Latitude (lat) is required')
+    .isFloat({ min: -90, max: 90 })
+    .withMessage('Latitude must be a valid number between -90 and 90'),
+  body('lng')
+    .notEmpty()
+    .withMessage('Longitude (lng) is required')
+    .isFloat({ min: -180, max: 180 })
+    .withMessage('Longitude must be a valid number between -180 and 180'),
+  validate,
+];
+
+const validateMechanicStatus = [
+  body('isOnline')
+    .optional()
+    .custom((val) => {
+      if (typeof val === 'boolean' || val === 'true' || val === 'false') {
+        return true;
+      }
+      throw new Error('isOnline must be a boolean (true or false)');
+    }),
+  validate,
+];
+
 module.exports = {
   validate,
   validateVerifyOtp,
@@ -260,4 +289,6 @@ module.exports = {
   validateUpdateStatus,
   validateRateRequest,
   validateVerifyMechanic,
+  validateMechanicLocation,
+  validateMechanicStatus,
 };

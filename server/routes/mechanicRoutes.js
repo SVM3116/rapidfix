@@ -44,10 +44,18 @@ const { uploadMechanicDocs } = require('../middleware/uploadMiddleware');
 const {
   validateNearbyQuery,
   validateMechanicRegister,
+  validateMechanicLocation,
+  validateMechanicStatus,
 } = require('../middleware/validationMiddleware');
 
 // Import controller functions
-const { register, getNearbyMechanics } = require('../controllers/mechanicController');
+const {
+  register,
+  getNearbyMechanics,
+  getMechanicById,
+  updateLocation,
+  updateStatus,
+} = require('../controllers/mechanicController');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ROUTE: POST /api/mechanics/register
@@ -106,12 +114,34 @@ router.post('/register', protect, uploadMechanicDocs, validateMechanicRegister, 
 router.get('/nearby', protect, validateNearbyQuery, getNearbyMechanics);
 
 // ─────────────────────────────────────────────────────────────────────────────
-// FUTURE ROUTES (will be added in later days)
+// ROUTE: PATCH /api/mechanics/location (Day 14)
 // ─────────────────────────────────────────────────────────────────────────────
-// router.get('/:id',       protect, getMechanicProfile);   // Get mechanic by ID
-// router.put('/profile',   protect, updateProfile);        // Update profile info
-// router.patch('/location', protect, updateLocation);      // Send GPS coordinates
-// router.patch('/status',  protect, toggleOnlineStatus);   // Toggle online/offline
+/**
+ * Update Mechanic Real-Time GPS Location
+ * Updates coordinates as GeoJSON Point [lng, lat] and records timestamp.
+ * Broadcasts location updates via Socket.IO for live user map tracking.
+ */
+router.patch('/location', protect, validateMechanicLocation, updateLocation);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ROUTE: PATCH /api/mechanics/status (Day 14)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Toggle Mechanic Online / Offline Duty Status
+ * Controls whether mechanic is available to receive nearby breakdown alerts.
+ * Enforces admin verification check before allowing a mechanic to go online.
+ */
+router.patch('/status', protect, validateMechanicStatus, updateStatus);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ROUTE: GET /api/mechanics/:id (Day 14)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Get Public Mechanic Profile & Trust Score Badge
+ * Fetches mechanic's workshop details, ratings, reviews, and trust tier badge.
+ * Excludes sensitive personal identification and financial documents.
+ */
+router.get('/:id', protect, getMechanicById);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EXPORT

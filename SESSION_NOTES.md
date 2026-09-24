@@ -1716,15 +1716,190 @@ app.use('/api/requests', require('./routes/requestRoutes'));
 
 ---
 
+## Day 14 — Thursday, 28 August 2026
+
+### Focus: History & Profile Management Routes
+
+Today we completed the full implementation, security hardening, and test verification of all five Day 14 endpoints spanning customer request history, mechanic job history and earnings aggregation, sanitized public mechanic profiles with trust badges, live mechanic GPS telemetry updates, and verified duty status toggling.
+
+---
+
+### Core Real-World Analogy & Architecture
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        RAPIDFIX DAY 14 ARCHITECTURE                    │
+├────────────────────────────────┬───────────────────────────────────────┤
+│ Concept / Endpoint             │ Real-World Equivalent (Uber / Swiggy)  │
+├────────────────────────────────┼───────────────────────────────────────┤
+│ GET /api/requests/user/history │ Uber "Your Trips" / Swiggy "Past      │
+│                                │ Orders" — paginated list of past      │
+│                                │ breakdown repairs with populated tech │
+├────────────────────────────────┼───────────────────────────────────────┤
+│ GET /api/requests/mechanic/    │ Uber Driver "Earnings & Trip History" │
+│ history                        │ — paginated jobs + cumulative rupee   │
+│                                │ earnings & completed counter          │
+├────────────────────────────────┼───────────────────────────────────────┤
+│ GET /api/mechanics/:id         │ Urban Company Professional Profile    │
+│                                │ — public bio, workshop name, trust    │
+│                                │ tier badge; sensitive IDs stripped    │
+├────────────────────────────────┼───────────────────────────────────────┤
+│ PATCH /api/mechanics/location  │ Uber Driver Background GPS Beacon     │
+│                                │ — broadcasts GeoJSON Point [lng, lat] │
+│                                │ coordinates to MongoDB & Socket.IO    │
+├────────────────────────────────┼───────────────────────────────────────┤
+│ PATCH /api/mechanics/status    │ Uber Driver "Go Online / Offline"     │
+│                                │ — duty toggle with strict admin       │
+│                                │ document verification safety gate     │
+└────────────────────────────────┴───────────────────────────────────────┘
+```
+
+---
+
+### Harmonization with Models Across Every Day
+
+A core requirement was strictly adhering to and harmonizing with all Mongoose models developed across all sprints:
+
+1. **`User` Model (`server/models/User.js` - Days 2, 5, 6, 9, 14):**
+   - Populated in mechanic history with safe customer fields: `name`, `phone`, `email`, `avatar`.
+   - Used for authenticating customer tokens (`role: 'user'`).
+2. **`Mechanic` Model (`server/models/Mechanic.js` - Days 3, 7, 8, 9, 10, 11, 14):**
+   - Direct top-level account model (mechanic JWT payload `{ id: mechanic._id, role: 'mechanic', phone }`).
+   - GeoJSON `currentLocation` adheres to `{ type: 'Point', coordinates: [lng, lat] }` with active `2dsphere` geospatial indexing.
+   - Embedded trust profile field is named `trustScore` (from `TrustScoreSummarySchema`: `overall`, `totalRatings`, `onTimeRate`, `completionRate`, `trustLevel`).
+   - Strict security stripping excludes sensitive private records: `aadharNumber`, `panNumber`, `drivingLicenceNo`, `documents`, `bankAccount`, `fcmToken`, `firebaseUID`.
+3. **`ServiceRequest` Model (`server/models/ServiceRequest.js` - Days 4, 9, 10, 12, 14):**
+   - Foreign references (`userId` -> User, `mechanicId` -> Mechanic).
+   - Lifecycle state machine: `pending` → `accepted` → `en_route` → `arrived` → `in_progress` → `completed` / `cancelled`.
+   - Fare schema supports `estimatedFare`, `totalFare`, `finalFare`, and `fareBreakdown` (labor + parts).
+4. **`TrustScore` Model (`server/models/TrustScore.js` - Days 10, 14):**
+   - Stores 5-dimensional ratings per job; static `recalculateForMechanic()` updates the embedded `trustScore` summary on `Mechanic`.
+
+---
+
+### Endpoints Implemented & Verified
+
+#### 1. `GET /api/requests/user/history`
+- **Controller**: `getUserHistory` in `server/controllers/requestController.js`
+- **Route**: Mounted in `server/routes/requestRoutes.js` (ordered before `/:id` to avoid route hijacking).
+- **Features**:
+  - Pagination via `?page=1&limit=10` (capped at max 50 items per page).
+  - Optional status filter via `?status=completed`.
+  - Populates assigned mechanic profile details: `name`, `phone`, `shopName`, `shopAddress`, `trustScore`, `profilePhoto`, `ownVehicleType`, `ownVehicleModel`, `ownVehicleNumber`.
+
+#### 2. `GET /api/requests/mechanic/history`
+- **Controller**: `getMechanicHistory` in `server/controllers/requestController.js`
+- **Route**: Mounted in `server/routes/requestRoutes.js`.
+- **Features**:
+  - Automatically resolves mechanic profile from `req.user.id` (`Mechanic.findById()`).
+  - Returns paginated breakdown jobs with customer details populated (`name`, `phone`, `email`, `avatar`).
+  - Computes lifetime aggregate summary:
+    ```json
+    {
+      "summary": {
+        "completedJobs": 1,
+        "totalEarnings": 350
+      }
+    }
+    ```
+
+#### 3. `GET /api/mechanics/:id`
+- **Controller**: `getMechanicById` in `server/controllers/mechanicController.js`
+- **Route**: Mounted in `server/routes/mechanicRoutes.js`.
+- **Security Stripping**:
+  Excludes all sensitive compliance records from the public response:
+  `-aadharNumber -panNumber -drivingLicenceNo -documents -bankAccount -fcmToken -firebaseUID`.
+- **Exposes**:
+  Mechanic public name, phone, workshop name, address, verified skills, experience, service city, current coordinates, and trust tier badge (`Gold`, `Silver`, `Platinum`, `Bronze`).
+
+#### 4. `PATCH /api/mechanics/location`
+- **Controller**: `updateLocation` in `server/controllers/mechanicController.js`
+- **Validation**: `validateMechanicLocation` middleware in `server/middleware/validationMiddleware.js`.
+  Validates latitude (`-90 <= lat <= 90`) and longitude (`-180 <= lng <= 180`).
+- **GeoJSON Compliance**:
+  Saves coordinates as `[lng, lat]` to maintain compatibility with MongoDB `$near` 2dsphere queries.
+- **Real-Time Integration**:
+  Emits `mechanic:location_updated` over Socket.IO if mechanic is on active duty (`isOnDuty: true`).
+
+#### 5. `PATCH /api/mechanics/status`
+- **Controller**: `updateStatus` in `server/controllers/mechanicController.js`
+- **Validation**: `validateMechanicStatus` middleware validates boolean payload (`isOnline: true/false`).
+- **Safety Gate**:
+  Mechanics whose `verificationStatus !== 'approved'` are blocked with **HTTP 403 Forbidden**:
+  > *"Cannot go online. Profile verification status is 'pending'. Documents must be approved by an administrator before accepting jobs."*
+
+---
+
+### Verification & Automated Test Results
+
+Created and executed comprehensive integration test suite `scratch/test_day14_history_profile.js`:
+
+```
+════════════════════════════════════════════════════════════
+🧪 RAPIDFIX DAY 14: HISTORY & PROFILE API VERIFICATION
+════════════════════════════════════════════════════════════
+
+✅ Connected to MongoDB Atlas
+
+─── Test 1: GET /api/requests/user/history ───
+  ✅ PASS: HTTP 200 returned for user history
+  ✅ PASS: Response format contains success: true
+  ✅ PASS: Data is an array of service requests
+  ✅ PASS: Total count is at least 1
+  ✅ PASS: Current page is 1
+  ✅ PASS: Populates mechanic details in user history
+
+─── Test 2: GET /api/requests/mechanic/history ───
+  ✅ PASS: HTTP 200 returned for mechanic history
+  ✅ PASS: Response contains success: true
+  ✅ PASS: Mechanic history data is an array
+  ✅ PASS: Summary object is returned with earnings
+  ✅ PASS: Completed jobs metric is numeric
+  ✅ PASS: Total earnings metric is numeric
+   [Metrics]: Completed Jobs: 1, Total Earnings: Rs.350
+
+─── Test 3: GET /api/mechanics/:id ───
+  ✅ PASS: HTTP 200 returned for mechanic public profile
+  ✅ PASS: Response contains success: true
+  ✅ PASS: Public name matches mechanic name
+  ✅ PASS: Workshop name is visible
+  ✅ PASS: Trust tier Gold is visible
+  ✅ PASS: Security: Aadhar number is stripped from public profile
+  ✅ PASS: Security: PAN number is stripped from public profile
+  ✅ PASS: Security: Bank account is stripped from public profile
+
+─── Test 4: PATCH /api/mechanics/location ───
+  ✅ PASS: HTTP 200 returned for GPS location update
+  ✅ PASS: Response contains success: true
+  ✅ PASS: Current location is GeoJSON Point
+  ✅ PASS: Longitude [0] matches input
+  ✅ PASS: Latitude [1] matches input
+  ✅ PASS: Validation correctly rejects out-of-bounds latitude (HTTP 400)
+
+─── Test 5: PATCH /api/mechanics/status ───
+  ✅ PASS: HTTP 200 returned for going offline
+  ✅ PASS: Mechanic is now Offline (isOnline = false)
+  ✅ PASS: HTTP 200 returned for going online
+  ✅ PASS: Mechanic is now Online (isOnline = true)
+  ✅ PASS: Admin Safety Gate: Unverified mechanic rejected with HTTP 403
+   [Safety Gate Message]: Cannot go online. Profile verification status is 'pending'. Documents must be approved by an administrator before accepting jobs.
+
+────────────────────────────────────────────────────────────
+🏁 TEST SUMMARY: 31 PASSED | 0 FAILED
+────────────────────────────────────────────────────────────
+```
+
+---
+
 ### Current Status
 
-- **Completed**: Days 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 (code complete) — Sprint 1 complete + Sprint 2 near completion
-- **In Progress**: Awaiting MSG91 support background whitelisting of template `RapidFix_Dispatch`
-- **Pending**: Day 14 — History & Profile Routes
+- **Completed**: Days 1 through 14 (100% backend API coverage for Auth, Mechanics, Requests, Admin, Rating, SMS Gateway, History, Profiles, Telemetry, and Safety Controls).
+- **Sprint 2 Status**: 95% complete (only Day 15 Backend Review & Cleanup remains).
+- **External Dependency**: MSG91 template approval pending in vendor background for direct handset SMS delivery.
 
-### Next Step (Day 14)
-1. Implement `GET /api/requests/user/history` (user's past requests with pagination).
-2. Implement `GET /api/requests/mechanic/history` (mechanic's job history with earnings).
-3. Implement `GET /api/mechanics/:id` (public mechanic profile with trust score badge).
-4. Implement `PATCH /api/mechanics/location` (real-time mechanic GPS location update).
-5. Implement `PATCH /api/mechanics/status` (toggle mechanic online/offline duty status).
+### Next Step (Day 15)
+1. Implement global and route-specific rate limiting (`express-rate-limit`) to prevent API abuse.
+2. Standardize HTTP status codes and error responses across all controllers.
+3. Perform backend security & vulnerability review.
+4. Prepare for Sprint 3 (React UI Foundation).
+
