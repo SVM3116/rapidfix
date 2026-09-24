@@ -62,7 +62,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -70,8 +73,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/dev-token",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "dev-token"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "dev-token"
+              ]
             },
             "description": "Auto-generates a fresh JWT and sets userToken for all subsequent requests."
           }
@@ -81,12 +90,21 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/auth/me",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "me"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
             },
             "description": "Returns authenticated user or mechanic profile."
           }
@@ -96,13 +114,25 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/auth/refresh",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "refresh"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
             },
             "description": "Issues a refreshed JWT within the 7-day grace window."
           }
@@ -112,12 +142,21 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/auth/logout",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "logout"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
             },
             "description": "Revokes user session and clears device FCM push token."
           }
@@ -148,7 +187,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -156,8 +198,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/dev-token",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "dev-token"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "dev-token"
+              ]
             },
             "description": "Auto-generates a fresh JWT for mechanic and sets mechanicToken."
           }
@@ -167,17 +215,42 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/mechanics/nearby?lat=12.9352&lng=77.6245&radius=10&skill=puncture_repair",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "mechanics", "nearby"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "mechanics",
+                "nearby"
+              ],
               "query": [
-                { "key": "lat", "value": "12.9352", "description": "Customer latitude" },
-                { "key": "lng", "value": "77.6245", "description": "Customer longitude" },
-                { "key": "radius", "value": "10", "description": "Search radius in km (1-50)" },
-                { "key": "skill", "value": "puncture_repair", "description": "Optional skill filter" }
+                {
+                  "key": "lat",
+                  "value": "12.9352",
+                  "description": "Customer latitude"
+                },
+                {
+                  "key": "lng",
+                  "value": "77.6245",
+                  "description": "Customer longitude"
+                },
+                {
+                  "key": "radius",
+                  "value": "10",
+                  "description": "Search radius in km (1-50)"
+                },
+                {
+                  "key": "skill",
+                  "value": "puncture_repair",
+                  "description": "Optional skill filter"
+                }
               ]
             },
             "description": "Executes MongoDB $near geospatial query on 2dsphere index."
@@ -188,27 +261,79 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{mechanicToken}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              }
             ],
             "body": {
               "mode": "formdata",
               "formdata": [
-                { "key": "name", "value": "Raju Kumar", "type": "text" },
-                { "key": "skills", "value": "puncture_repair,battery_jumpstart,engine_repair", "type": "text" },
-                { "key": "experienceYears", "value": "5", "type": "text" },
-                { "key": "workshopName", "value": "Raju Auto Garage", "type": "text" },
-                { "key": "address", "value": "Koramangala 5th Block, Bengaluru", "type": "text" },
-                { "key": "aadharNumber", "value": "123456789012", "type": "text" },
-                { "key": "drivingLicenceNo", "value": "KA0120200001234", "type": "text" }
+                {
+                  "key": "name",
+                  "value": "Raju Kumar",
+                  "type": "text"
+                },
+                {
+                  "key": "skills",
+                  "value": "puncture_repair,battery_jumpstart,engine_repair",
+                  "type": "text"
+                },
+                {
+                  "key": "experienceYears",
+                  "value": "5",
+                  "type": "text"
+                },
+                {
+                  "key": "workshopName",
+                  "value": "Raju Auto Garage",
+                  "type": "text"
+                },
+                {
+                  "key": "address",
+                  "value": "Koramangala 5th Block, Bengaluru",
+                  "type": "text"
+                },
+                {
+                  "key": "aadharNumber",
+                  "value": "123456789012",
+                  "type": "text"
+                },
+                {
+                  "key": "drivingLicenceNo",
+                  "value": "KA0120200001234",
+                  "type": "text"
+                }
               ]
             },
             "url": {
               "raw": "{{baseUrl}}/api/mechanics/register",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "mechanics", "register"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "mechanics",
+                "register"
+              ]
             },
             "description": "Uploads KYC verification documents and registers mechanic in pending state."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.mechanic && res.mechanic._id) {",
+                  "    pm.environment.set(\"pendingMechanicId\", res.mechanic._id);",
+                  "    pm.collectionVariables.set(\"pendingMechanicId\", res.mechanic._id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         }
       ]
     },
@@ -221,8 +346,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -230,23 +361,52 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/requests",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "requests"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
             },
             "description": "Broadcasts emergency breakdown to top 3 nearby mechanics and generates 4-digit arrival OTP."
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.request && res.request._id) {",
+                  "    pm.environment.set(\"activeRequestId\", res.request._id);",
+                  "    pm.collectionVariables.set(\"activeRequestId\", res.request._id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
           "name": "Get Active Service Request",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/requests/active",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "requests", "active"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "active"
+              ]
             },
             "description": "Restores ongoing breakdown tracking screen on client app reload."
           }
@@ -256,12 +416,21 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/requests/{{activeRequestId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "requests", "{{activeRequestId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{activeRequestId}}"
+              ]
             },
             "description": "Retrieves comprehensive details, timestamps, and populated profiles."
           }
@@ -271,8 +440,14 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{mechanicToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -280,10 +455,50 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/requests/{{activeRequestId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "requests", "{{activeRequestId}}", "status"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{activeRequestId}}",
+                "status"
+              ]
             },
             "description": "Transitions request status across state machine. Validates 4-digit arrival OTP when starting repair."
+          }
+        },
+        {
+          "name": "Complete Breakdown Service Request",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"completed\",\n  \"finalFare\": 350,\n  \"laborCharge\": 300,\n  \"partsCharge\": 50\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{activeRequestId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{activeRequestId}}",
+                "status"
+              ]
+            },
+            "description": "Marks the roadside repair complete, records itemized final charges, and releases mechanic back to available status."
           }
         },
         {
@@ -291,8 +506,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -300,8 +521,15 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/requests/{{activeRequestId}}/rate",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "requests", "{{activeRequestId}}", "rate"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{activeRequestId}}",
+                "rate"
+              ]
             },
             "description": "Submits multi-dimensional customer rating and updates mechanic's lifetime trust score & badge tier."
           }
@@ -332,7 +560,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -340,8 +571,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/dev-token",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "dev-token"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "dev-token"
+              ]
             },
             "description": "Auto-generates a fresh JWT for admin and sets adminToken."
           }
@@ -351,15 +588,31 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/mechanics/pending?page=1&limit=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "mechanics", "pending"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "mechanics",
+                "pending"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "limit", "value": "10" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
               ]
             },
             "description": "Returns paginated list of mechanics awaiting admin credential review."
@@ -370,8 +623,14 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -379,8 +638,16 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/admin/mechanics/{{pendingMechanicId}}/verify",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "mechanics", "{{pendingMechanicId}}", "verify"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "mechanics",
+                "{{pendingMechanicId}}",
+                "verify"
+              ]
             },
             "description": "Approves, rejects, or suspends a mechanic account."
           }
@@ -390,12 +657,21 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/api/admin/analytics",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "analytics"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "analytics"
+              ]
             },
             "description": "Calculates real-time platform KPIs across users, mechanics, GMV, platform fees, and trust score."
           }
