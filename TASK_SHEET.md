@@ -691,15 +691,16 @@
 
 | Phase | Days | Status |
 |-------|------|--------|
-| Sprint 1 — Foundation | Days 1–5 | 3/5 Complete |
-| Sprint 2 — Auth & APIs | Days 6–15 | 0/10 Complete |
+| Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
+| Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
 | Sprint 3 — React UI | Days 16–27 | 0/12 Complete |
 | Sprint 4 — Maps & Tracking | Days 28–37 | 0/10 Complete |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **3/61 Complete** |
+| **Total** | **61 working days** | **15/61 Complete** |
 
 ---
 
-*Last updated: 12 August 2026 — after Day 3 completion*
-*Next session: Day 4 — Firebase Setup + JWT Middleware*
+*Last updated: 29 August 2026 — after Day 15 completion & Week 3 Diary update*
+*Next session: Sprint 3 / Day 16 — React Router & Frontend Project Structure*
+
