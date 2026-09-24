@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     "name": "RapidFix Backend API (VTU Major Project Phase-II)",
-    "description": "Comprehensive Postman API Collection for RapidFix — Real-Time On-Demand Roadside Assistance and Mechanic Dispatch Platform.\nCovers Authentication, Mechanic Onboarding, Geospatial Matching, Emergency Dispatch, Arrival OTP Verification, 5D Trust Scoring, and Admin Oversight.",
+    "description": "Comprehensive Postman API Collection for RapidFix — Real-Time On-Demand Roadside Assistance and Mechanic Dispatch Platform.\nFeatures auto-authenticating dev-token endpoints that automatically populate userToken, mechanicToken, and adminToken for 100% automated collection runs.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -13,17 +13,17 @@
     },
     {
       "key": "userToken",
-      "value": "",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZhOGRkM2U5ZTY3NjlmZWE3NDNlODA0YiIsInJvbGUiOiJ1c2VyIiwicGhvbmUiOiIrOTE3OTc1NDY0MDIwIiwiaWF0IjoxNzkwMjE3MTkyLCJleHAiOjE3OTA4MjE5OTJ9.9oSaFbH0W8DM9cwaYiXdDDU_oGyvm0Dk4ZpohX5IQmY",
       "type": "string"
     },
     {
       "key": "mechanicToken",
-      "value": "",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZhOGYwY2UxMWVmNGQyYmZkMmVmNWQ0NCIsInJvbGUiOiJtZWNoYW5pYyIsInBob25lIjoiKzkxNzk3NTQ2NDAyMCIsImlhdCI6MTc5MDIxNzIwOSwiZXhwIjoxNzkwODIyMDA5fQ.Re--HOCKXH79AB8hIF5wptZi7sElQDuUHHgpCVXA4bk",
       "type": "string"
     },
     {
       "key": "adminToken",
-      "value": "",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZhYjNkZGY4ZGMzZGQ5NWZiYjE0MTI2NiIsInJvbGUiOiJhZG1pbiIsInBob25lIjoiKzkxOTk5OTk5OTk5OSIsImlhdCI6MTc5MDIxNzIzMiwiZXhwIjoxNzkwODIyMDMyfQ.IewZVFRkWmR2Gfb87FFqcqyUoRQPyJfk0aXamJSbrrw",
       "type": "string"
     },
     {
@@ -40,10 +40,25 @@
   "item": [
     {
       "name": "1. Authentication & Identity",
-      "description": "Endpoints for phone OTP login, profile retrieval, token refresh, and logout.",
+      "description": "Endpoints for phone OTP login, auto-token generation, profile retrieval, token refresh, and logout.",
       "item": [
         {
-          "name": "Verify OTP & Issue JWT",
+          "name": "0. Quick Login (Auto-Populates userToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) {",
+                  "    pm.environment.set('userToken', res.token);",
+                  "    pm.collectionVariables.set('userToken', res.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -51,14 +66,14 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firebaseToken\": \"eyJhbGciOiJSUzI1NiIs...\",\n  \"role\": \"user\",\n  \"fcmToken\": \"fX_sample_device_push_token...\"\n}"
+              "raw": "{\n  \"role\": \"user\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "raw": "{{baseUrl}}/api/auth/dev-token",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "verify-otp"]
+              "path": ["api", "auth", "dev-token"]
             },
-            "description": "Verifies Google Firebase ID token and returns RapidFix JWT signed with JWT_SECRET."
+            "description": "Auto-generates a fresh JWT and sets userToken for all subsequent requests."
           }
         },
         {
@@ -113,6 +128,40 @@
       "name": "2. Mechanic Fleet Operations",
       "description": "Endpoints for mechanic onboarding and geospatial nearby search.",
       "item": [
+        {
+          "name": "0. Quick Login (Auto-Populates mechanicToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) {",
+                  "    pm.environment.set('mechanicToken', res.token);",
+                  "    pm.collectionVariables.set('mechanicToken', res.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"mechanic\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/dev-token",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "dev-token"]
+            },
+            "description": "Auto-generates a fresh JWT for mechanic and sets mechanicToken."
+          }
+        },
         {
           "name": "Find Nearby Verified Mechanics",
           "request": {
@@ -263,6 +312,40 @@
       "name": "4. Admin Control & Oversight",
       "description": "Administrative endpoints restricted to role: admin for KYC verification and platform analytics.",
       "item": [
+        {
+          "name": "0. Quick Login (Auto-Populates adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) {",
+                  "    pm.environment.set('adminToken', res.token);",
+                  "    pm.collectionVariables.set('adminToken', res.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"admin\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/dev-token",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "dev-token"]
+            },
+            "description": "Auto-generates a fresh JWT for admin and sets adminToken."
+          }
+        },
         {
           "name": "List Pending Mechanic Verifications",
           "request": {

@@ -398,15 +398,73 @@ const logout = async (req, res, next) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 5: getDevToken (Development & Automated Postman Runner)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * POST /api/auth/dev-token
+ *
+ * Generates an authentic RapidFix JWT for testing without requiring real SMS OTP.
+ * Perfect for Postman Collection Runner, local development, and college project demos.
+ *
+ * Body: { role: "user" | "mechanic" | "admin" }
+ */
+const getDevToken = async (req, res, next) => {
+  try {
+    const { role = 'user' } = req.body;
+    let account;
+
+    if (role === 'mechanic') {
+      account = await Mechanic.findOne();
+    } else if (role === 'admin') {
+      account = await User.findOne({ role: 'admin' });
+      if (!account) {
+        account = await User.create({
+          phone: '+919999999999',
+          role: 'admin',
+          name: 'RapidFix Chief Administrator',
+        });
+      }
+    } else {
+      account = await User.findOne({ role: 'user' });
+    }
+
+    if (!account) {
+      return res.status(404).json({
+        success: false,
+        message: `No existing ${role} account found in MongoDB to generate test token for.`,
+      });
+    }
+
+    const token = generateToken(account._id.toString(), role, account.phone);
+
+    return res.status(200).json({
+      success: true,
+      message: `Development JWT generated successfully for role '${role}'`,
+      token,
+      role,
+      user: {
+        _id: account._id,
+        name: account.name || 'Test User',
+        phone: account.phone,
+        role,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // EXPORT ALL CONTROLLERS
 // ─────────────────────────────────────────────────────────────────────────────
 /**
  * These are imported in authRoutes.js:
- *   const { verifyOtp, getMe, refreshToken, logout } = require('../controllers/authController');
+ *   const { verifyOtp, getMe, refreshToken, logout, getDevToken } = require('../controllers/authController');
  */
 module.exports = {
   verifyOtp,
   getMe,
   refreshToken,
   logout,
+  getDevToken,
 };

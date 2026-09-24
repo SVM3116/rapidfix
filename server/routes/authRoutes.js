@@ -37,6 +37,7 @@ const {
   getMe,
   refreshToken,
   logout,
+  getDevToken,
 } = require('../controllers/authController');
 
 // Auth middleware — verifies JWT before allowing access to protected routes
@@ -60,6 +61,15 @@ const { validateVerifyOtp } = require('../middleware/validationMiddleware');
  * Response: { success, token, user }
  */
 router.post('/verify-otp', validateVerifyOtp, verifyOtp);
+
+/**
+ * POST /api/auth/dev-token
+ *
+ * Development and Postman automation endpoint.
+ * Returns an authentic JWT token for testing without phone OTP.
+ * Body: { role: 'user' | 'mechanic' | 'admin' }
+ */
+router.post('/dev-token', getDevToken);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PROTECTED ROUTES (JWT required — protect middleware runs first)
