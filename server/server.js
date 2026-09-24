@@ -103,6 +103,10 @@ app.use('/api/requests', require('./routes/requestRoutes'));
 // All routes inside adminRoutes.js are prefixed with /api/admin
 app.use('/api/admin', require('./routes/adminRoutes'));
 
+// ── SMS Test Portal (Day 13) ──────────────────────────────────────────────────
+// Interactive browser UI for manual verification with real phone numbers
+app.use('/sms-test', require('./routes/smsTestRoutes'));
+
 // ─── 404 & Error Handlers (must be last) ────────────────────────────────────
 app.use(notFound);       // Catches any undefined route
 app.use(errorHandler);   // Handles all errors passed via next(err)

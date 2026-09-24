@@ -206,11 +206,14 @@
 
 ### Day 13 — Wednesday, 27 August 2026 *(Guide Review Day)*
 **Focus: MSG91 SMS Integration**
-- [ ] Create server/services/smsService.js
-- [ ] Implement sendJobAlert(mechanic, request) function via MSG91 REST API
-- [ ] Test SMS delivery to a real phone number (development whitelist)
-- [ ] Integrate SMS trigger into POST /api/requests flow
-- [ ] Commit and push
+- [x] Create server/services/smsService.js (E.164 phone sanitization, MSG91 REST & Flow API, smart mock safeguard)
+- [x] Implement sendJobAlert(mechanic, request) function via MSG91 Flow API with dynamic template variables (var1=issue, var2=location, var3=fare)
+- [x] Implement sendArrivalOtp(user, otp, serviceRequest) for customer verification on mechanic arrival
+- [x] Test SMS API gateway dispatch to real phone number (+91 79754 64020 — MSG91 gateway returns HTTP 200 with Request IDs)
+- [x] Integrate SMS trigger into POST /api/requests flow & PATCH /api/requests/:id/status
+- [x] Create interactive browser SMS testing dashboard at GET /sms-test
+- [x] Commit and push
+- [ ] *Pending Handset Delivery & Approval:* Physical SMS delivery to handset is not yet received; pending MSG91 template approval for `RapidFix_Dispatch` (ID: `6ab52c8a7b2d97cf9e0f96a2`) & TRAI DLT whitelisting by MSG91 support
 
 ---
 

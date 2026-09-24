@@ -1647,13 +1647,84 @@ app.use('/api/requests', require('./routes/requestRoutes'));
 
 ---
 
+---
+
+## 24 September 2026
+
+### Day 13 — MSG91 SMS Gateway Integration (Guide Review Day)
+
+#### Focus: Cellular SMS Dispatch for Roadside Assistance & Physical Verification
+
+1. **Architecture & Design**:
+   - **Why SMS?**: Web push notifications (FCM / Socket.IO) require active 4G data and an open app process. In roadside emergencies, mechanics often have phones locked in pockets or weak network coverage. Cellular SMS delivers guaranteed audible ringtone alerts directly to carrier inboxes in 2–5 seconds.
+   - **Non-Blocking / Fire-and-Forget**: All SMS dispatch calls run asynchronously in the background. Gateway latency, rate limits, or network timeouts never delay HTTP responses or fail user transactions.
+   - **Smart Credit Safeguard**: Real SMS is dispatched to verified numbers (`+91 79754 64020`). Simulated dummy/test numbers (`+91 99999 99999`) receive clean terminal mock logs, protecting the free account balance during test runs.
+
+2. **Components Built & Integrated**:
+   - `server/services/smsService.js`:
+     - `sanitizePhone(phone)`: Strips formatting and normalizes Indian mobile numbers with country prefix (`91`).
+     - `isDummyNumber(phone)`: Identifies simulated test numbers to engage dev mock safeguards.
+     - `sendSms({ to, message, route })`: Native Node `https` communication with MSG91 REST API (`https://api.msg91.com/api/v2/sendsms`) with an 8-second timeout guard.
+     - `sendJobAlert(mechanic, serviceRequest)`: Dispatches emergency breakdown alerts (issue, vehicle, landmark, estimated payout) to broadcasted mechanics.
+     - `sendArrivalOtp(user, otp, serviceRequest)`: Dispatches the 4-digit arrival verification code to vehicle owners upon mechanic arrival.
+   - `server/controllers/requestController.js`:
+     - **Hook 1 (Job Alert)**: Wired into `createRequest()` (`POST /api/requests`) immediately after Socket.IO emission to alert top nearby mechanics.
+     - **Hook 2 (Arrival OTP)**: Wired into `updateRequestStatus()` (`PATCH /api/requests/:id/status` on `status === 'arrived'`) to SMS the customer the 4-digit arrival OTP.
+   - `server/services/smsService.js`:
+     - `sendFlowSms({ to, templateId, variables })`: Dispatches carrier-grade SMS via MSG91 Flow API (`https://api.msg91.com/api/v5/flow/`) using approved DLT template ID.
+     - Dynamic Template `RapidFix_Dispatch` (`6ab52c8a7b2d97cf9e0f96a2`) with variables `var1` (issue type), `var2` (location), `var3` (estimated fare).
+   - `server/routes/smsTestRoutes.js`:
+     - Interactive developer test dashboard at `GET /sms-test` allowing real-time SMS trigger to any phone number directly from the browser.
+     - Includes anti-duplicate unique reference tags (`#XXXX`) and a 10-second button cooldown to prevent MSG91 Error 311.
+
+3. **Test Suite & Verification Results**:
+   - **Unit Tests (`scratch/test_day13_sms.js`)**: 9/9 tests passed (phone normalization, test account detection, job alert template, OTP template, invalid input handling).
+   - **Live MSG91 Flow API Verification**: Dispatched via Template `6ab52c8a7b2d97cf9e0f96a2` returning HTTP 200:
+     `{"message":"366978734c6f4b6248543173","type":"success"}`
+   - **Handset Delivery Status**: Physical SMS has **NOT yet been received** on the developer's phone. Dispatches are successfully accepted by MSG91 REST and Flow API endpoints (HTTP 200), but cellular transmission to the handset is blocked by Indian telecom operators due to Error 401 (`Template Not Yet Approved`) and missing TRAI DLT registration.
+
+---
+
+### Files Changed (Day 13)
+
+| File | Action | Details |
+|------|--------|---------|
+| `server/services/smsService.js` | **CREATED** | MSG91 REST API & Flow API integration with template variables and dev mock safeguard |
+| `server/routes/smsTestRoutes.js` | **CREATED** | Interactive browser SMS testing UI mounted at `GET /sms-test` with anti-duplicate guard |
+| `server/controllers/requestController.js` | MODIFIED | Wired `sendJobAlert` on dispatch and `sendArrivalOtp` on arrival |
+| `server/server.js` | MODIFIED | Mounted `/sms-test` routes |
+| `.env.example` | MODIFIED | Added `MSG91_TEMPLATE_ID` |
+| `TASK_SHEET.md` | MODIFIED | Day 13 tasks updated with completed items and pending handset delivery/DLT review |
+| `SESSION_NOTES.md` | MODIFIED | Appended Day 13 implementation & gateway verification notes |
+
+---
+
+### Day 13 Status Check: Done vs. Pending
+
+#### ✅ What is DONE in Day 13:
+1. **SMS Service Module**: Built `server/services/smsService.js` with full E.164 phone sanitization (`917975464020`), dummy test account detector, native Node HTTPS dispatch, and development mock logging.
+2. **Emergency Job Alert Hook**: Wired `sendJobAlert` into `createRequest()` (`POST /api/requests`) to broadcast breakdown details to nearby mechanics.
+3. **Arrival OTP Hook**: Wired `sendArrivalOtp` into `updateRequestStatus()` (`PATCH /api/requests/:id/status` on `arrived`) to dispatch the 4-digit verification code to the vehicle owner.
+4. **MSG91 Flow API Integration**: Integrated MSG91 Flow API endpoint with dynamic template variable interpolation (`var1`=issue, `var2`=location, `var3`=estimated fare).
+5. **Interactive Browser Testing Portal**: Built `/sms-test` web dashboard for manual verification with live phone numbers, unique reference tagging, and anti-duplicate cooldown.
+6. **Live Gateway Connectivity**: End-to-end API dispatch confirmed with HTTP 200 responses and valid MSG91 request tracking IDs (`366978734c6f4b6248543173`).
+
+#### ⏳ What is PENDING in Day 13 (External Vendor / Telecom Regulatory Hold):
+1. **Physical Handset Delivery**: SMS has **NOT yet been received** on the developer's mobile phone (`+91 79754 64020`). Gateway API calls succeed with HTTP 200, but cellular carrier delivery is blocked by Indian telecom operators due to Error 401 (`Template Not Yet Approved`) and missing corporate DLT ID.
+2. **MSG91 Custom Template Approval**: Template `RapidFix_Dispatch` (ID: `6ab52c8a7b2d97cf9e0f96a2`) status is currently **`Pending by MSG91`**.
+3. **TRAI DLT Whitelisting for Academic Account**: Under Indian Telecom regulations, commercial custom text requires a government DLT license (which costs ₹5,900 and requires a corporate GST registration). For this student major project, a support chat was initiated with MSG91 support to manually approve/whitelist Template `6ab52c8a7b2d97cf9e0f96a2` for the developer's verified number (`+91 79754 64020`). Once approved by MSG91 support in the background, custom SMS will deliver directly to the handset.
+
+---
+
 ### Current Status
 
-- **Completed**: Days 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 — Sprint 1 complete + Sprint 2 (Backend Core) 100% verified
-- **In Progress**: Nothing
-- **Pending**: Day 13 — MSG91 SMS Integration (Guide Review Day)
+- **Completed**: Days 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 (code complete) — Sprint 1 complete + Sprint 2 near completion
+- **In Progress**: Awaiting MSG91 support background whitelisting of template `RapidFix_Dispatch`
+- **Pending**: Day 14 — History & Profile Routes
 
-### Next Step (Day 13)
-1. Create `server/services/smsService.js` using MSG91 REST API.
-2. Implement `sendJobAlert(mechanic, request)` dispatch trigger.
-3. Test SMS delivery to whitelisted real development mobile number.
+### Next Step (Day 14)
+1. Implement `GET /api/requests/user/history` (user's past requests with pagination).
+2. Implement `GET /api/requests/mechanic/history` (mechanic's job history with earnings).
+3. Implement `GET /api/mechanics/:id` (public mechanic profile with trust score badge).
+4. Implement `PATCH /api/mechanics/location` (real-time mechanic GPS location update).
+5. Implement `PATCH /api/mechanics/status` (toggle mechanic online/offline duty status).

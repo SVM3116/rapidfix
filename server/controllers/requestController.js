@@ -37,6 +37,7 @@ const ServiceRequest = require('../models/ServiceRequest');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const trustScoreService = require('../services/trustScoreService');
+const smsService = require('../services/smsService');
 
 // Standard base fare estimates by issue type (₹ INR)
 const BASE_ESTIMATED_FARES = {
@@ -276,6 +277,15 @@ const createRequest = async (req, res, next) => {
       });
     }
 
+    // ── Step 7b: Asynchronous MSG91 SMS Dispatch to Nearby Mechanics ─────
+    if (nearbyMechanics && nearbyMechanics.length > 0) {
+      nearbyMechanics.forEach((mech) => {
+        smsService.sendJobAlert(mech, savedRequest).catch((smsErr) => {
+          console.warn(`[MSG91 SMS Note] Mechanic alert delivery failed for ${mech._id}:`, smsErr.message);
+        });
+      });
+    }
+
     // ── Step 8: Return created request response ───────────────────────────
     res.status(201).json({
       success: true,
@@ -481,7 +491,9 @@ const updateRequestStatus = async (req, res, next) => {
         try {
           const owner = await User.findById(serviceRequest.userId);
           if (owner && owner.phone) {
-            console.log(`[MSG91 SMS Dispatch] Sent arrival OTP ${generatedOtp} to vehicle owner (${owner.phone})`);
+            smsService.sendArrivalOtp(owner, generatedOtp, serviceRequest).catch((smsErr) => {
+              console.warn(`[MSG91 SMS Note] Arrival OTP delivery error for user ${owner._id}:`, smsErr.message);
+            });
           }
         } catch (smsError) {
           console.warn('Arrival OTP SMS delivery note:', smsError.message);
