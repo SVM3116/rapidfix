@@ -43,6 +43,7 @@ const {
 // Auth middleware — verifies JWT before allowing access to protected routes
 const { protect, protectRefresh } = require('../middleware/authMiddleware');
 const { validateVerifyOtp } = require('../middleware/validationMiddleware');
+const { authLimiter } = require('../middleware/rateLimitMiddleware');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PUBLIC ROUTES (no JWT required)
@@ -54,13 +55,12 @@ const { validateVerifyOtp } = require('../middleware/validationMiddleware');
  * The main login/register endpoint.
  * Called with the Firebase ID token after user completes phone OTP.
  *
- * No auth middleware here — this IS the entry point.
- * If we required a JWT here, no one could ever log in!
+ * Protected against brute-force attacks via authLimiter (max 10 req / 15 min).
  *
  * Body: { firebaseToken, role, fcmToken }
  * Response: { success, token, user }
  */
-router.post('/verify-otp', validateVerifyOtp, verifyOtp);
+router.post('/verify-otp', authLimiter, validateVerifyOtp, verifyOtp);
 
 /**
  * POST /api/auth/dev-token

@@ -1891,15 +1891,167 @@ Created and executed comprehensive integration test suite `scratch/test_day14_hi
 
 ---
 
+```
+
+---
+
+## Day 15 — Friday, 29 August 2026
+
+### Focus: Backend Review & Cleanup (Sprint 2 Finale)
+
+Today we completed the final hardening, rate limiting, and security review for the entire RapidFix backend, marking the **100% completion of Sprint 2**. The backend API is now fully protected against abuse, standardized across all HTTP status codes, and ready to serve the React frontend in Sprint 3.
+
+---
+
+### Core Architecture & Hardening Overview
+
+```
+                                INCOMING HTTP REQUEST
+                                          │
+                                          ▼
+                         ┌─────────────────────────────────┐
+                         │      1. Helmet Security         │ (X-Frame-Options, CSP, X-XSS)
+                         └────────────────┬────────────────┘
+                                          │
+                                          ▼
+                         ┌─────────────────────────────────┐
+                         │       2. CORS Validation        │ (Allow localhost:5173 / Mobile)
+                         └────────────────┬────────────────┘
+                                          │
+                                          ▼
+                         ┌─────────────────────────────────┐
+                         │  3. express-rate-limit Shield   │
+                         │   • General: 100 req / 15 min   │
+                         │   • Auth/OTP: 10 req / 15 min   │ ──► [Exceeded] ──► 429 Too Many Requests
+                         │   • SMS: 5 req / 10 min         │
+                         └────────────────┬────────────────┘
+                                          │ [Passed]
+                                          ▼
+                         ┌─────────────────────────────────┐
+                         │ 4. Route Precedence & Handlers  │
+                         │   • Static routes before :id    │
+                         │   • protect & validation checks │
+                         └────────────────┬────────────────┘
+                                          │
+                                          ▼
+                         ┌─────────────────────────────────┐
+                         │ 5. Standardized Status Codes    │
+                         │   • 200, 201, 400, 401, 403,    │
+                         │     404, 429, 500               │
+                         └─────────────────────────────────┘
+```
+
+---
+
+### 1. Rate Limiting Tiers (`server/middleware/rateLimitMiddleware.js`)
+
+Installed `express-rate-limit` and configured three distinct protection tiers:
+
+1. **`apiLimiter` (Global API Shield)**:
+   - Applied across all `/api/` endpoints.
+   - Max 100 requests per 15-minute window per IP.
+   - Sends standard `RateLimit-*` headers (`RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`).
+   - Automatically skips `GET /api/health` and test environments (`NODE_ENV === 'test'`).
+2. **`authLimiter` (Brute-Force & OTP Guessing Shield)**:
+   - Applied to `POST /api/auth/verify-otp`.
+   - Max 10 attempts per 15-minute window per IP.
+   - Eliminates brute-force attacks against the 6-digit Firebase verification tokens.
+3. **`smsLimiter` (Emergency SMS Gateway Protection)**:
+   - Applied to SMS dispatch triggers.
+   - Max 5 broadcasts per 10-minute window per IP to safeguard MSG91 account balance.
+
+---
+
+### 2. Standardized HTTP Status Code Dictionary
+
+Audited all controllers (`authController`, `mechanicController`, `requestController`, `adminController`) to enforce strict REST conventions:
+
+| Status Code | Description | RapidFix Implementation |
+|---|---|---|
+| **`200 OK`** | Query / Update Success | Profile retrieval, active job polling, status toggling, history fetching |
+| **`201 Created`** | New Resource Provisioned | New service request created (`POST /api/requests`), rating audit logged (`POST /api/requests/:id/rate`) |
+| **`400 Bad Request`** | Client Input / Validation Error | Missing lat/lng, out-of-bounds coordinates, invalid status lifecycle transition |
+| **`401 Unauthorized`** | Authentication Failure | Missing JWT Bearer header, expired token, signature mismatch |
+| **`403 Forbidden`** | Role / Policy Restriction | Non-admin accessing admin routes, unverified mechanic attempting to go online |
+| **`404 Not Found`** | Missing Resource | Invalid request/mechanic ID, undefined route paths |
+| **`429 Too Many Requests`** | Rate Limit Exceeded | Exceeding 100 API req / 15 min or 10 OTP attempts / 15 min |
+| **`500 Internal Error`** | Unhandled Server Exception | Uncaught runtime error (stack trace sanitized in production) |
+
+---
+
+### 3. Centralized Error Handling Enhancements (`server/middleware/errorHandler.js`)
+
+Enhanced `errorHandler.js` to catch database-specific Mongoose errors cleanly without producing misleading 500 errors:
+* **Mongoose `CastError`**: When a malformed or non-existent MongoDB ObjectId is passed to `/:id` routes, automatically returns `HTTP 404 Not Found` (`Resource not found with id of ...`) instead of crashing.
+* **Mongoose `ValidationError`**: Formats all schema validation failures into a comma-separated error message with `HTTP 400 Bad Request`.
+* **Mongoose Duplicate Key (`11000`)**: Gracefully extracts duplicate fields (e.g. duplicate phone number) and returns `HTTP 400 Bad Request`.
+
+---
+
+### 4. Automated Hardening Test Results
+
+Executed automated test suite `scratch/test_day15_hardening.js`:
+
+```
+════════════════════════════════════════════════════════════
+🧪 RAPIDFIX DAY 15: BACKEND REVIEW & HARDENING TEST SUITE
+════════════════════════════════════════════════════════════
+
+─── Test 1: Health Check & RateLimit Headers ───
+  ✅ PASS: GET /api/health returns HTTP 200
+  ✅ PASS: Response contains status: "OK"
+   [Headers]: Content-Type: application/json; charset=utf-8
+
+─── Test 2: Global 404 Not Found Handling ───
+  ✅ PASS: Undefined route returns HTTP 404
+  ✅ PASS: 404 response contains success: false
+  ✅ PASS: 404 contains descriptive message
+   [404 Message]: "Route not found: GET /api/non-existent-route-xyz"
+
+─── Test 3: Mongoose CastError Handling ───
+  ✅ PASS: Invalid ObjectId format returns clean HTTP 404 (not 500 crash)
+  ✅ PASS: CastError response contains success: false
+  ✅ PASS: CastError message explains ID mismatch
+   [CastError Message]: "Resource not found with id of not-a-valid-mongo-id"
+
+─── Test 4: Input Validation Middleware (HTTP 400) ───
+  ✅ PASS: Missing required fields returns HTTP 400
+  ✅ PASS: Validation failure contains success: false
+  ✅ PASS: Returns validation error details
+   [Validation Result]: HTTP 400
+
+─── Test 5: Protected Route Auth Verification (HTTP 401) ───
+  ✅ PASS: Accessing protected route without token returns HTTP 401
+  ✅ PASS: Explains missing token authorization
+   [Auth Failure Message]: "Not authorized — no token provided"
+
+─── Test 6: Rate Limiting Enforcement (HTTP 429) ───
+   Sending rapid requests to test rate limit shield on /api/auth/verify-otp...
+   [Shield Triggered at Request #10]: HTTP 429 Too Many Requests
+  ✅ PASS: Rate limiter activates when threshold is exceeded
+  ✅ PASS: Rate limit response code is HTTP 429 Too Many Requests
+  ✅ PASS: Returns informative rate limit warning
+   [Rate Limit Message]: "Too many authentication attempts from this IP. Please try again after 15 minutes."
+
+────────────────────────────────────────────────────────────
+🏁 DAY 15 TEST SUMMARY: 16 PASSED | 0 FAILED
+────────────────────────────────────────────────────────────
+```
+
+---
+
 ### Current Status
 
-- **Completed**: Days 1 through 14 (100% backend API coverage for Auth, Mechanics, Requests, Admin, Rating, SMS Gateway, History, Profiles, Telemetry, and Safety Controls).
-- **Sprint 2 Status**: 95% complete (only Day 15 Backend Review & Cleanup remains).
+- **Completed**:
+  - **Sprint 1 (Days 1–5)**: 100% Complete (Foundation, Database, Express Server, Middleware, Mongoose Schemas).
+  - **Sprint 2 (Days 6–15)**: **100% COMPLETE!** (Auth, Mechanic Registration, Geospatial Search, Service Requests, 5D Trust Score, Admin Gateway, Validation, MSG91 SMS, History & Profiles, Rate Limiting & Hardening).
+- **Backend Readiness**: 100% Production Ready.
 - **External Dependency**: MSG91 template approval pending in vendor background for direct handset SMS delivery.
 
-### Next Step (Day 15)
-1. Implement global and route-specific rate limiting (`express-rate-limit`) to prevent API abuse.
-2. Standardize HTTP status codes and error responses across all controllers.
-3. Perform backend security & vulnerability review.
-4. Prepare for Sprint 3 (React UI Foundation).
+### Next Step (Sprint 3 — React UI Foundation)
+* **Day 16 — Monday, 1 September 2026**:
+  * Set up React Router in `client/src/App.jsx`.
+  * Establish clean component folder hierarchy (`pages/`, `components/`, `services/`, `context/`, `hooks/`).
+  * Scaffold foundational view components (Login, CustomerDashboard, MechanicDashboard, RequestTracking, AdminPanel).
+
 

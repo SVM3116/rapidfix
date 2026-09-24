@@ -229,12 +229,13 @@
 ---
 
 ### Day 15 — Friday, 29 August 2026
-**Focus: Backend Review & Cleanup**
-- [ ] Review all route files for consistency
-- [ ] Add proper HTTP status codes to all responses
-- [ ] Add rate limiting middleware (express-rate-limit)
-- [ ] Review and update SESSION_NOTES
-- [ ] Commit and push
+**Focus: Backend Review & Cleanup (Sprint 2 Finale)**
+- [x] Review all route files for consistency and parameter precedence
+- [x] Add proper HTTP status codes to all responses (200, 201, 400, 401, 403, 404, 429, 500)
+- [x] Add rate limiting middleware (express-rate-limit: apiLimiter, authLimiter, smsLimiter)
+- [x] Enhance centralized error handling for Mongoose CastError and ValidationErrors
+- [x] Review and update SESSION_NOTES.md
+- [x] Commit and push
 
 ---
 

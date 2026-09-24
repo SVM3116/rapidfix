@@ -13,6 +13,7 @@
 const express = require('express');
 const router = express.Router();
 const smsService = require('../services/smsService');
+const { smsLimiter } = require('../middleware/rateLimitMiddleware');
 
 // ── GET /sms-test — Serves Interactive Browser UI ─────────────────────────────
 router.get('/', (req, res) => {
@@ -311,7 +312,7 @@ router.get('/', (req, res) => {
 });
 
 // ── POST /sms-test/send — Triggers SMS Delivery via smsService ─────────────────
-router.post('/send', async (req, res) => {
+router.post('/send', smsLimiter, async (req, res) => {
   try {
     const { phone, type, customText } = req.body;
 

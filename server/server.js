@@ -11,6 +11,7 @@ const { Server } = require('socket.io');
 
 const connectDB = require('./config/db');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
+const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 // Initialize Firebase Admin SDK on server start
 require('./config/firebase-admin');
 
@@ -83,6 +84,10 @@ app.get('/api/health', (req, res) => {
 
 // Favicon handler to avoid 404 noise in development logs
 app.get('/favicon.ico', (req, res) => res.status(204).end());
+
+// ── Global API Rate Limiter (Day 15) ─────────────────────────────────────────
+// Limits all incoming /api/ requests to 100 requests per 15 minutes per IP
+app.use('/api', apiLimiter);
 
 // ── Auth Routes (Day 6) ──────────────────────────────────────────────────────
 // All routes inside authRoutes.js are prefixed with /api/auth
