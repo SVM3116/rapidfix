@@ -2221,17 +2221,71 @@ Today we implemented the complete **RapidFix Master Design System** in `client/s
 ### Current Status
 - **Sprint 1 (Days 1–5)**: 100% Complete.
 - **Sprint 2 (Days 6–15)**: 100% Complete.
-- **Sprint 3 (Days 16–25)**: Day 16 & Day 17 Complete (20% of Sprint 3).
-- **Frontend Readiness**: UI tokens, atomic components, and responsive mobile container ready for screen construction.
+- **Sprint 3 (Days 16–25)**: Days 16, 17, and 18 Complete (30% of Sprint 3).
+- **Frontend Authentication & State Readiness**: 100% Complete (Firebase Phone Auth SDK, Centralized Axios Client, AuthContext, ProtectedRoute, and Role Switcher live).
+
+---
+
+## Day 18 — Wednesday, 3 September 2026 *(Guide Review Day)*
+
+### Focus: Firebase Auth Setup in Frontend & Global Security Layer
+
+Today we established the complete **Frontend Authentication, API Communication, and Role-Based Security Engine** for RapidFix. This connects our React frontend directly with Firebase Phone Authentication and our Express/MongoDB backend JWT authentication infrastructure.
+
+---
+
+### Key Deliverables & Architecture
+
+#### 1. Firebase Phone Auth Service (`client/src/services/firebase.js`)
+- Configured client Firebase SDK (`firebase/app`, `firebase/auth`) pointing to project `rapidfix-1e837`.
+- **Invisible reCAPTCHA (`setupRecaptcha`)**: Implemented Google Invisible reCAPTCHA verification to prevent automated bot flooding without requiring user puzzle interactions.
+- **OTP Dispatch (`sendPhoneOtp`)**: Sanitizes 10-digit Indian mobile numbers into standard E.164 (`+91XXXXXXXXXX`) format and triggers SMS verification via Firebase.
+- **OTP Confirmation (`verifyPhoneOtp`)**: Validates the 6-digit SMS OTP against the active session and extracts the signed Firebase ID Token for backend exchange.
+
+#### 2. Centralized Axios API Engine (`client/src/services/api.js`)
+- Configured Axios instance with `baseURL: http://localhost:5000/api` and 15-second timeout.
+- **Request Interceptor**: Automatically reads the saved `rapidfix_token` from `localStorage` and injects `Authorization: Bearer <jwt_token>` on all outbound HTTP requests.
+- **Response Interceptor**: Gracefully detects 401 Unauthorized token expirations and purges expired sessions.
+- **Modular API Namespaces**:
+  - `authAPI`: `verifyToken`, `getMe`
+  - `requestAPI`: `createRequest`, `getRequestById`, `getActiveRequest`, `updateStatus`, `getUserHistory`, `getMechanicHistory`
+  - `mechanicAPI`: `updateLocation`, `toggleStatus`, `getProfile`
+  - `adminAPI`: `getAnalytics`, `getPendingMechanics`, `verifyMechanic`
+
+#### 3. Global Authentication Store (`client/src/context/AuthContext.jsx`)
+- Built using React Context (`AuthProvider` & `useAuth()`) wrapping the entire application.
+- **Persistent Session Restore**: Automatically reads `rapidfix_token` and `rapidfix_user` from `localStorage` on initial app load and silently validates with `GET /api/auth/me`.
+- **State Properties**: `user`, `token`, `role` (`'customer' | 'mechanic' | 'admin'`), `isAuthenticated`, `loading`.
+- **Development Role Switcher (`switchRoleDev`)**: Enables instant one-click switching between Customer, Mechanic, and Admin perspectives during development and grading walkthroughs.
+
+#### 4. Role-Based Route Guards (`client/src/components/common/ProtectedRoute.jsx`)
+- Guards protected URLs against unauthenticated visitors:
+  - If unauthenticated: redirects to `/` preserving the intended return destination.
+  - If unauthorized role: redirects to the appropriate role home view (`/services` for customer, `/mechanic/dashboard` for mechanic, `/admin` for admin).
+  - Ambient loading state with `<PulseDot />` while credentials are confirmed.
+
+#### 5. Navbar Authentication Integration (`client/src/components/layout/Navbar.jsx`)
+- Added real-time **Role Badge** (`CUSTOMER`, `MECHANIC`, `ADMIN`) with dedicated Lucide icons (`User`, `Wrench`, `ShieldAlert`).
+- Added interactive **Role Switcher Dropdown** in the header for instantaneous persona toggling.
+- Added dynamic **Login / Logout** action buttons.
+
+---
+
+### Current Status
+- **Sprint 1 (Days 1–5)**: 100% Complete.
+- **Sprint 2 (Days 6–15)**: 100% Complete.
+- **Sprint 3 (Days 16–25)**: Days 16, 17, and 18 Complete (30% of Sprint 3).
+- **Readiness for Screen 1**: 100% Ready for Day 19 (Mobile Login & OTP Verification Screen).
 
 ---
 
 ### Next Step
-* **Day 18 — Wednesday, 3 September 2026**:
-  * Set up Firebase Phone Auth SDK in `client/src/services/firebase.js`.
-  * Configure invisible reCAPTCHA container and `+91` Indian mobile validation.
-  * Create `AuthContext.jsx` for global user role management (`customer`, `mechanic`, `admin`) and JWT sync.
-  * Implement `<ProtectedRoute />` route guard for role-based access.
+* **Day 19 — Thursday, 4 September 2026**:
+  * Build **Stitch Screen 1: Mobile Login & OTP Verification** (`LoginPage.jsx`).
+  * Implement dual-role switcher (`Vehicle Owner` vs `Mechanic Partner`).
+  * Implement 6-digit auto-advancing OTP input boxes with auto-paste and backspace navigation.
+  * Connect live `sendPhoneOtp` and backend JWT exchange.
+
 
 
 

@@ -1,3 +1,26 @@
+/**
+ * ============================================================================
+ * FILE: client/src/pages/customer/ServicesPage.jsx
+ * ============================================================================
+ *
+ * WHAT IS THIS FILE?
+ * This is the BREAKDOWN ISSUE PICKER & RATE CARD SCREEN (Stitch Screen 2).
+ * When a driver experiences vehicle trouble roadside, this screen presents
+ * standardized breakdown categories with transparent upfront pricing,
+ * eliminating roadside extortion and price-gouging.
+ *
+ * STITCH UX SCREEN 2 SPECIFICATIONS:
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │ 1. 6-Tile Emergency Grid   → Puncture, Battery, Towing, Engine,        │
+ * │                               Lockout, Fuel delivery                   │
+ * │ 2. EV Quick Assistance Chip→ Fast mobile power delivery for stranded EV│
+ * │ 3. Upfront Pricing Pills   → Fixed base charges (₹250 - ₹1,200)        │
+ * │ 4. Vehicle Type Selector   → 2-Wheeler / 4-Wheeler (Hatchback/SUV)     │
+ * │ 5. Direct 1-Tap SOS Button → Instant dispatch for highway breakdowns   │
+ * └────────────────────────────────────────────────────────────────────────┘
+ * ============================================================================
+ */
+
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Wrench, Zap, AlertTriangle, ArrowRight, ShieldAlert } from 'lucide-react';

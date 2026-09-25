@@ -1,6 +1,50 @@
+/**
+ * ============================================================================
+ * FILE: client/src/components/ui/Button.jsx
+ * ============================================================================
+ *
+ * WHAT IS THIS COMPONENT?
+ * This is the CORE ATOMIC ACTION BUTTON component for RapidFix.
+ * In a roadside emergency platform, buttons are the primary trigger for
+ * high-stakes operations: booking a mechanic, accepting a 30s dispatch alert,
+ * triggering an SOS beacon, or authorizing a UPI payment.
+ *
+ * DESIGN SYSTEM PRINCIPLES ENFORCED:
+ * 1. Touch-Target Compliance (Apple HIG & Google Material):
+ *    - All button sizes enforce a minimum touch target (44px height for 'md',
+ *      52px height for 'lg') so drivers in distress on the highway with gloves
+ *      or wet screens never miss-tap.
+ * 2. Visual Hierarchy (Swiggy / Zomato Clean Aesthetics):
+ *    - 'primary': High-contrast Roadside Amber (#EA580C) with subtle warm shadow.
+ *    - 'secondary': Clean white card background with 1px slate hairline border.
+ *    - 'danger': Urgent red (#DC2626) dedicated strictly to SOS emergency dispatches.
+ *    - 'success': Emerald green (#059669) for verified payments & job approvals.
+ *    - 'ghost': Borderless transparent text button for low-priority links.
+ * 3. Asynchronous Safety:
+ *    - When `loading={true}`, button disables user clicks, maintains fixed geometry
+ *      to avoid layout shift, and swaps icons for an animated Lucide spinner.
+ * ============================================================================
+ */
+
 import React from 'react';
 import { Loader2 } from 'lucide-react';
 
+/**
+ * RapidFix Atomic Button
+ *
+ * @param {Object} props
+ * @param {React.ReactNode} props.children - Button label text
+ * @param {'primary'|'secondary'|'danger'|'ghost'|'outline'|'success'} [props.variant='primary'] - Visual styling theme
+ * @param {'sm'|'md'|'lg'} [props.size='md'] - Button size (sm=36px, md=44px, lg=52px)
+ * @param {boolean} [props.fullWidth=false] - Whether button spans 100% of parent container (mobile CTAs)
+ * @param {React.ComponentType} [props.icon=null] - Optional Lucide icon component
+ * @param {'left'|'right'} [props.iconPosition='left'] - Placement of icon relative to text
+ * @param {boolean} [props.loading=false] - If true, displays spinner and prevents duplicate clicks
+ * @param {boolean} [props.disabled=false] - Disables button interaction
+ * @param {Function} [props.onClick] - Click handler
+ * @param {'button'|'submit'|'reset'} [props.type='button']
+ * @param {Object} [props.style={}] - Custom inline style overrides
+ */
 export default function Button({
   children,
   variant = 'primary',
@@ -16,6 +60,9 @@ export default function Button({
   className = '',
   ...props
 }) {
+  // ───────────────────────────────────────────────────────────────────────────
+  // 1. VARIANT COLOR & ELEVATION RESOLUTION
+  // ───────────────────────────────────────────────────────────────────────────
   const getVariantStyles = () => {
     switch (variant) {
       case 'primary':
@@ -63,6 +110,9 @@ export default function Button({
     }
   };
 
+  // ───────────────────────────────────────────────────────────────────────────
+  // 2. DIMENSION & TAP-TARGET RESOLUTION
+  // ───────────────────────────────────────────────────────────────────────────
   const getSizeStyles = () => {
     switch (size) {
       case 'sm':
@@ -82,7 +132,7 @@ export default function Button({
       case 'md':
       default:
         return {
-          height: '44px',
+          height: '44px', // 44px min tap target compliance
           padding: '0 18px',
           fontSize: '14px',
           borderRadius: 'var(--radius-lg)'
@@ -90,6 +140,9 @@ export default function Button({
     }
   };
 
+  // ───────────────────────────────────────────────────────────────────────────
+  // 3. COMBINED COMPUTED STYLES
+  // ───────────────────────────────────────────────────────────────────────────
   const buttonStyle = {
     display: 'inline-flex',
     alignItems: 'center',
@@ -118,6 +171,7 @@ export default function Button({
       {...props}
     >
       {loading ? (
+        // Animated Lucide Spinner for async operations
         <Loader2 size={size === 'sm' ? 16 : 20} className="animate-spin" />
       ) : (
         <>

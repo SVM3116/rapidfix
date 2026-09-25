@@ -1,3 +1,25 @@
+/**
+ * ============================================================================
+ * FILE: client/src/pages/mechanic/DashboardPage.jsx
+ * ============================================================================
+ *
+ * WHAT IS THIS FILE?
+ * This is the MECHANIC PARTNER SHIFT DASHBOARD & DUTY CONSOLE (Stitch Screen 9).
+ * It functions like the Uber Driver / Zomato Delivery Partner operational home,
+ * allowing mechanics to control their shift availability, view live earnings,
+ * and monitor incoming emergency dispatches.
+ *
+ * STITCH UX SCREEN 9 SPECIFICATIONS:
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │ 1. Online / Offline Duty Switcher → Sliding toggle with live GPS beacon│
+ * │ 2. Today's Performance Metrics   → Completed Jobs, Today's Net Payout  │
+ * │ 3. 5-Dimension Trust Score       → Star rating (e.g. 4.92 ★)           │
+ * │ 4. Real-Time Radar Scanner       → Radiating circle showing ready state│
+ * │ 5. Direct Dispatch Alert Link    → Triggers 30s emergency alert modal  │
+ * └────────────────────────────────────────────────────────────────────────┘
+ * ============================================================================
+ */
+
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Power, TrendingUp, Clock, Star, Radio, ArrowRight, AlertCircle } from 'lucide-react';

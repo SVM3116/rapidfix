@@ -1,0 +1,235 @@
+/**
+ * ============================================================================
+ * FILE: client/src/services/firebase.js
+ * ============================================================================
+ *
+ * WHAT IS THIS FILE?
+ * This is the CLIENT-SIDE FIREBASE PHONE AUTHENTICATION SERVICE.
+ * It initializes the Google Firebase Web SDK on the user's browser,
+ * manages the invisible Google reCAPTCHA bot-protection container,
+ * dispatches cellular SMS OTPs to Indian mobile numbers (+91),
+ * and verifies entered OTPs to acquire Google-signed Firebase ID Tokens.
+ *
+ * REAL-WORLD ANALOGY (Uber / Ola / Swiggy Login):
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │ 1. Driver enters phone number on mobile app                           │
+ * │ 2. Invisible Google reCAPTCHA verifies driver is human (no puzzles)    │
+ * │ 3. Google telecom gateway dispatches 6-digit SMS OTP                  │
+ * │ 4. Driver enters 6 digits → Google confirms validity                   │
+ * │ 5. Google issues a tamper-proof cryptographic token (Firebase ID Token)│
+ * └────────────────────────────────────────────────────────────────────────┘
+ *
+ * WHY TWO SEPARATE AUTH STEPS? (Firebase Client vs RapidFix Backend):
+ * ┌─────────────────────────┬──────────────────────────────────────────────┐
+ * │ Component               │ Responsibility                               │
+ * ├─────────────────────────┼──────────────────────────────────────────────┤
+ * │ Firebase Web SDK (Here) │ Verifies physical possession of phone number │
+ * │                         │ Produces: Google Firebase ID Token           │
+ * ├─────────────────────────┼──────────────────────────────────────────────┤
+ * │ RapidFix Express Backend│ Verifies Google signature, assigns user role │
+ * │ (POST /api/auth/verify) │ (Customer vs Mechanic vs Admin), queries DB  │
+ * │                         │ Produces: RapidFix JWT Session Token         │
+ * └─────────────────────────┴──────────────────────────────────────────────┘
+ *
+ * FUNCTIONS IN THIS FILE:
+ * 1. setupRecaptcha(containerId) - Configures invisible reCAPTCHA verifier
+ * 2. sendPhoneOtp(phone, verifier)- Dispatches 6-digit SMS OTP via Google
+ * 3. verifyPhoneOtp(result, otp) - Validates code and retrieves ID token
+ * ============================================================================
+ */
+
+import { initializeApp, getApps } from 'firebase/app';
+import {
+  getAuth,
+  RecaptchaVerifier,
+  signInWithPhoneNumber
+} from 'firebase/auth';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. FIREBASE CLIENT CONFIGURATION
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * In Vite, environment variables exposed to the browser must be prefixed with `VITE_`.
+ * We provide safe development fallbacks matching our project `rapidfix-1e837`
+ * so the application boots gracefully even if .env variables are pending.
+ */
+const firebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyDemoKeyRapidFixPlaceholder12345678',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'rapidfix-1e837.firebaseapp.com',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'rapidfix-1e837',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'rapidfix-1e837.firebasestorage.app',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '123456789012',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:123456789012:web:abcdef123456'
+};
+
+/**
+ * Singleton Firebase App Initialization:
+ * In React Hot Module Replacement (HMR), re-evaluating initializeApp()
+ * throws an error if already initialized. We check `getApps().length` first.
+ */
+const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+
+/**
+ * Exported Firebase Auth instance for direct SDK operations if needed
+ */
+export const auth = getAuth(app);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. INVISIBLE GOOGLE reCAPTCHA VERIFIER
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Initializes and binds Google's Invisible reCAPTCHA to a DOM container.
+ *
+ * WHY INVISIBLE reCAPTCHA?
+ * Standard CAPTCHAs require users to click fire hydrants or crosswalks.
+ * Roadside emergency breakdown victims are stressed on the highway.
+ * Google's Invisible reCAPTCHA scores user interactions passively in the
+ * background (mouse telemetry, touch latency) without showing any UI puzzles,
+ * completely blocking automated SMS toll-fraud bot attacks.
+ *
+ * @param {string} containerId - DOM ID where reCAPTCHA widget binds (default: 'recaptcha-container')
+ * @returns {RecaptchaVerifier|null}
+ */
+export const setupRecaptcha = (containerId = 'recaptcha-container') => {
+  // Guard against server-side rendering or non-browser environments
+  if (typeof window === 'undefined') return null;
+
+  // Clear pre-existing verifier to prevent duplicate widget DOM rendering on page re-renders
+  if (window.recaptchaVerifier) {
+    try {
+      window.recaptchaVerifier.clear();
+    } catch (clearErr) {
+      console.warn('Silent cleanup of stale reCAPTCHA verifier:', clearErr);
+    }
+  }
+
+  /**
+   * Instantiate Google RecaptchaVerifier:
+   * - size: 'invisible' means zero visual friction for human drivers
+   * - callback: automatically triggered once bot-check passes
+   * - expired-callback: handles token timeout if user leaves screen idle
+   */
+  window.recaptchaVerifier = new RecaptchaVerifier(auth, containerId, {
+    size: 'invisible',
+    callback: () => {
+      // Bot verification succeeded; proceed with SMS dispatch
+    },
+    'expired-callback': () => {
+      console.warn('reCAPTCHA security token expired. Resetting verifier.');
+    }
+  });
+
+  return window.recaptchaVerifier;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. SEND PHONE OTP DISPATCHER
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Normalizes an Indian phone number and dispatches a 6-digit SMS OTP via Firebase.
+ *
+ * TELECOM NUMBER SANITIZATION:
+ * Indian mobile numbers must be in E.164 format (+91 followed by 10 digits).
+ * Users often type: "9876543210", "09876543210", or "+91 98765-43210".
+ * This function strips whitespace, dashes, and country prefixes to guarantee
+ * a standardized `+91XXXXXXXXXX` string before communicating with telecom towers.
+ *
+ * @param {string} rawPhoneNumber - Raw phone number entered by user in UI
+ * @param {RecaptchaVerifier} [appVerifier] - Optional explicit verifier instance
+ * @returns {Promise<{success: boolean, confirmationResult?: Object, phone?: string, error?: string}>}
+ */
+export const sendPhoneOtp = async (rawPhoneNumber, appVerifier = null) => {
+  try {
+    // Acquire active verifier or create a fresh invisible container
+    const verifier = appVerifier || window.recaptchaVerifier || setupRecaptcha();
+
+    // Strip all non-numeric characters
+    const digitsOnly = String(rawPhoneNumber).replace(/\D/g, '');
+
+    // Format strictly to Indian international E.164 standard
+    let formattedPhone;
+    if (digitsOnly.startsWith('91') && digitsOnly.length === 12) {
+      formattedPhone = `+${digitsOnly}`;
+    } else {
+      // Take the last 10 digits and prefix +91
+      const last10 = digitsOnly.slice(-10);
+      if (last10.length !== 10) {
+        throw new Error('Please enter a valid 10-digit Indian mobile number.');
+      }
+      formattedPhone = `+91${last10}`;
+    }
+
+    /**
+     * Dispatch OTP via Google Firebase Telecom Gateways:
+     * Returns a confirmationResult object containing the internal verification ID
+     * needed in Step 4 to match the 6 digits the user types.
+     */
+    const confirmationResult = await signInWithPhoneNumber(auth, formattedPhone, verifier);
+
+    return {
+      success: true,
+      confirmationResult,
+      phone: formattedPhone
+    };
+  } catch (error) {
+    console.error('Firebase sendPhoneOtp error:', error);
+    return {
+      success: false,
+      error: error.message || 'Failed to dispatch SMS OTP. Please check mobile number.'
+    };
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 4. VERIFY OTP CODE & EXTRACT ID TOKEN
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Validates the 6-digit code entered by the user against Google's verification session.
+ * On success, extracts the signed Firebase ID Token to send to our backend.
+ *
+ * @param {Object} confirmationResult - Result object returned from sendPhoneOtp()
+ * @param {string} otpCode - 6-digit numeric OTP string entered by user
+ * @returns {Promise<{success: boolean, idToken?: string, user?: Object, error?: string}>}
+ */
+export const verifyPhoneOtp = async (confirmationResult, otpCode) => {
+  try {
+    // Guard against expired or missing session
+    if (!confirmationResult || typeof confirmationResult.confirm !== 'function') {
+      throw new Error('No active OTP session found. Please request a new code.');
+    }
+
+    // Guard against incomplete OTP
+    const cleanOtp = String(otpCode).trim();
+    if (cleanOtp.length !== 6) {
+      throw new Error('Please enter the full 6-digit verification code.');
+    }
+
+    /**
+     * Confirm code with Google Auth servers:
+     * If valid, Google produces a UserCredential object containing the user's
+     * authenticated Firebase UID and identity tokens.
+     */
+    const userCredential = await confirmationResult.confirm(cleanOtp);
+
+    /**
+     * Extract Firebase ID Token (JWT signed by Google's private key):
+     * Our Express backend will verify this token using Firebase Admin SDK
+     * in `POST /api/auth/verify-token`.
+     */
+    const idToken = await userCredential.user.getIdToken();
+
+    return {
+      success: true,
+      user: userCredential.user,
+      idToken
+    };
+  } catch (error) {
+    console.error('Firebase verifyPhoneOtp error:', error);
+    return {
+      success: false,
+      error: error.message || 'Invalid or expired OTP code. Please try again.'
+    };
+  }
+};
+
+export default app;

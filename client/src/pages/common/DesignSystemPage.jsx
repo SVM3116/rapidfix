@@ -1,3 +1,41 @@
+/**
+ * ============================================================================
+ * FILE: client/src/pages/common/DesignSystemPage.jsx
+ * ============================================================================
+ *
+ * WHAT IS THIS FILE?
+ * This is the INTERACTIVE DESIGN SYSTEM SHOWCASE & COMPONENT TEST GALLERY for RapidFix.
+ * Created on Day 17 as the living style guide and visual testbed.
+ *
+ * WHY IS THIS CRITICAL?
+ * In professional engineering teams (e.g. Swiggy, Uber, Airbnb, Stripe), developers
+ * build an isolated Design System Gallery (like Storybook) before constructing full
+ * screens. This ensures:
+ * 1. Visual Consistency: Every button, badge, input, and card is visually inspected
+ *    for uniform paddings, font weights, and border radiuses.
+ * 2. Rapid Prototyping: Evaluators and developers can click interactive buttons,
+ *    test async spinners, trigger input error states, and observe hover elevations
+ *    without having to navigate through a 7-step booking checkout flow.
+ * 3. Accessibility & Touch Compliance: Confirms 44px+ touch targets and high-contrast
+ *    text readability against slate and lavender backgrounds under bright lighting.
+ *
+ * SECTIONS SHOWCASED HERE:
+ * ┌───────────────────────┬────────────────────────────────────────────────┐
+ * │ Section               │ Components & Interactive States                │
+ * ├───────────────────────┼────────────────────────────────────────────────┤
+ * │ 1. Action Buttons     │ Primary Amber, Secondary White, SOS Red,       │
+ * │                       │ Success Emerald, Ghost, Full-width mobile CTA, │
+ * │                       │ and interactive async spinner loader.          │
+ * │ 2. Status Indicators  │ Aadhaar Verified, ETA countdown, SOS alert,    │
+ * │                       │ and live telemetry concentric pulse dots.      │
+ * │ 3. Form & Mobile Input│ +91 Indian prefix input, street address, and   │
+ * │                       │ dynamic inline validation error state demo.    │
+ * │ 4. Card Geometry      │ 16px radius, hairline border, interactive      │
+ * │                       │ hover elevation, accent border, and flat card. │
+ * └───────────────────────┴────────────────────────────────────────────────┘
+ * ============================================================================
+ */
+
 import React, { useState } from 'react';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';

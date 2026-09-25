@@ -1,5 +1,36 @@
+/**
+ * ============================================================================
+ * FILE: client/src/components/layout/Navbar.jsx
+ * ============================================================================
+ *
+ * WHAT IS THIS COMPONENT?
+ * This is the GLOBAL MASTER NAVIGATION HEADER for RapidFix.
+ * It is rendered persistently at the top of every screen in the application.
+ *
+ * KEY FEATURES IMPLEMENTED:
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │ 1. Official Brand Logo   → Uses /logo.svg (client/public/logo.svg)     │
+ * │ 2. Live Role Indicator   → Dynamic Badge (CUSTOMER | MECHANIC | ADMIN) │
+ * │ 3. Dev Role Switcher     → Instant one-click dropdown for rapid testing│
+ * │ 4. Quick Nav Hub         → Direct links to Customer, Mechanic, Admin   │
+ * │ 5. Statutory Pill        → Direct link to IRDAI Insurance Tax Invoice  │
+ * │ 6. Responsive Drawer     → Full mobile navigation drawer for smartphones│
+ * └────────────────────────────────────────────────────────────────────────┘
+ *
+ * DESKTOP vs MOBILE RESPONSIVENESS:
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │ [Logo] RapidFix     Customer | Mechanic | Admin    [Tokens] [Invoice]  │
+ * └────────────────────────────────────────────────────────────────────────┘
+ * On mobile viewports (width < 768px), the middle links collapse into a
+ * clean hamburger menu drawer (`<X>` / `<Menu>` Lucide icons) so the screen
+ * remains uncluttered on small smartphone displays.
+ * ============================================================================
+ */
+
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import Badge from '../ui/Badge';
 import { 
   ShieldCheck, 
   Menu, 
@@ -7,23 +38,30 @@ import {
   Wrench, 
   User, 
   ShieldAlert, 
-  ChevronDown,
   Car,
-  Bell
+  FileText,
+  LogOut,
+  LogIn
 } from 'lucide-react';
 
 export default function Navbar() {
+  // Mobile drawer menu open/closed state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
+  
+  // React Router location for active link highlighting
   const location = useLocation();
 
-  // Helper to highlight active links
+  // Global Auth Context state & actions
+  const { user, role, isAuthenticated, logout, switchRoleDev } = useAuth();
+
+  // Helper function to detect active routes
   const isActive = (path) => location.pathname === path;
 
   return (
     <header style={styles.header}>
       <div style={styles.container}>
-        {/* Brand Logo & Name */}
+        
+        {/* ─── 1. BRAND LOGO & PLATFORM TITLE ──────────────────────────────── */}
         <Link to="/" style={styles.brandLink}>
           <div style={styles.logoBadge}>
             <img 
@@ -42,9 +80,9 @@ export default function Navbar() {
           </div>
         </Link>
 
-        {/* Desktop Quick Nav Hub */}
+        {/* ─── 2. DESKTOP NAVIGATION HUB ──────────────────────────────────── */}
         <nav style={styles.desktopNav}>
-          {/* Customer Links */}
+          {/* Customer Journey Links */}
           <div style={styles.navGroup}>
             <span style={styles.groupLabel}>Customer</span>
             <Link 
@@ -59,17 +97,11 @@ export default function Navbar() {
             >
               Garage
             </Link>
-            <Link 
-              to="/tracking/test-req-1" 
-              style={{ ...styles.navLink, ...(isActive('/tracking/test-req-1') ? styles.activeNavLink : {}) }}
-            >
-              Live Tracking
-            </Link>
           </div>
 
           <div style={styles.divider} />
 
-          {/* Mechanic Links */}
+          {/* Mechanic Partner Links */}
           <div style={styles.navGroup}>
             <span style={styles.groupLabel}>Mechanic</span>
             <Link 
@@ -94,7 +126,7 @@ export default function Navbar() {
 
           <div style={styles.divider} />
 
-          {/* Admin Links */}
+          {/* Admin Operations Links */}
           <div style={styles.navGroup}>
             <span style={styles.groupLabel}>Admin</span>
             <Link 
@@ -118,14 +150,52 @@ export default function Navbar() {
           </div>
         </nav>
 
-        {/* Right Action Icons & Mobile Toggle */}
+        {/* ─── 3. RIGHT ACTIONS & ROLE SWITCHER ────────────────────────────── */}
         <div style={styles.rightActions}>
+          
+          {/* Interactive Role Switcher & Live Role Badge */}
+          <div style={styles.roleSwitcherWrapper}>
+            <Badge 
+              variant={role === 'admin' ? 'danger' : role === 'mechanic' ? 'warning' : 'info'}
+              icon={role === 'admin' ? ShieldAlert : role === 'mechanic' ? Wrench : User}
+              size="sm"
+            >
+              {role.toUpperCase()}
+            </Badge>
+            <select
+              value={role}
+              onChange={(e) => switchRoleDev(e.target.value)}
+              style={styles.roleSelect}
+              title="Switch role in development"
+            >
+              <option value="customer">Customer Mode</option>
+              <option value="mechanic">Mechanic Partner</option>
+              <option value="admin">Platform Admin</option>
+            </select>
+          </div>
+
+          {/* Day 17 Design System Tokens Showcase Pill */}
           <Link to="/design-system" style={styles.designSystemPill} title="Day 17 Design System Tokens">
             Design Tokens
           </Link>
+
+          {/* Statutory Tax Invoice Dossier Pill */}
           <Link to="/invoice/test-req-1" style={styles.invoicePill} title="IRDAI Tax Invoice Dossier">
             Tax Invoice
           </Link>
+
+          {/* Session Login / Logout Action */}
+          {isAuthenticated ? (
+            <button onClick={logout} style={styles.authBtn} title="Log Out">
+              <LogOut size={16} />
+            </button>
+          ) : (
+            <Link to="/" style={styles.loginBtnLink} title="Login / OTP">
+              <LogIn size={16} />
+            </Link>
+          )}
+
+          {/* Mobile Hamburger Drawer Trigger */}
           <button 
             style={styles.mobileMenuButton} 
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -136,7 +206,7 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Drawer Menu */}
+      {/* ─── 4. MOBILE DRAWER MENU (Rendered on Small Viewports) ──────────── */}
       {mobileMenuOpen && (
         <div style={styles.mobileMenu}>
           <div style={styles.mobileSection}>
@@ -144,6 +214,7 @@ export default function Navbar() {
               ✦ Day 17: Design System Showcase
             </Link>
           </div>
+
           <div style={styles.mobileSection}>
             <p style={styles.mobileSectionTitle}>Vehicle Owner Experience</p>
             <Link to="/" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
@@ -156,54 +227,54 @@ export default function Navbar() {
               Screen 3: Slide-Up Breakdown Confirmation
             </Link>
             <Link to="/request/radar" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 4: Finding Nearby Radar (5 km)
+              Screen 4: 5km Sonar Radar Scan
             </Link>
-            <Link to="/tracking/test-req-1" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 5: Customer Live Tracking & PIN Handshake
+            <Link to="/tracking/demo-123" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
+              Screen 5: Live Tracking & On-Screen PIN [4][8][2][9]
             </Link>
-            <Link to="/request/test-req-1/bill" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 6: Itemized Bill & 5D Rating
+            <Link to="/request/demo-123/bill" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
+              Screen 6: Itemized Bill & 5D Trust Rating
             </Link>
             <Link to="/history" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 7: Customer Garage & History
+              Screen 7: Saved Vehicles & Trip History
             </Link>
           </div>
 
           <div style={styles.mobileSection}>
             <p style={styles.mobileSectionTitle}>Mechanic Partner Experience</p>
             <Link to="/mechanic/kyc" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 8: Mechanic Onboarding & KYC
+              Screen 8: Partner Onboarding & KYC Upload
             </Link>
             <Link to="/mechanic/dashboard" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
               Screen 9: Shift Dashboard & Duty Toggle
             </Link>
             <Link to="/mechanic/alert" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 10: 30-Second Emergency Dispatch Modal
+              Screen 10: 30s Countdown Dispatch Alert
             </Link>
-            <Link to="/mechanic/nav/test-req-1" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 11: Turn-by-Turn Navigation HUD
+            <Link to="/mechanic/nav/demo-123" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
+              Screen 11: Turn-by-Turn GPS Navigation HUD
             </Link>
-            <Link to="/mechanic/job/test-req-1" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 12: Handshake PIN & Repair Stopwatch
+            <Link to="/mechanic/job/demo-123" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
+              Screen 12: In-App PIN Handshake & Repair Timer
             </Link>
             <Link to="/mechanic/earnings" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 13: Mechanic Earnings & Performance
+              Screen 13: 7-Day Performance & Earnings Ledger
             </Link>
           </div>
 
           <div style={styles.mobileSection}>
             <p style={styles.mobileSectionTitle}>Admin Governance & Ops</p>
             <Link to="/admin" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 14: Platform Overview & Live KPIs
+              Screen 14: Platform KPIs & Volume Chart
             </Link>
             <Link to="/admin/kyc" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 15: KYC Moderation & Forensic Zoom
+              Screen 15: KYC Inspector & Moderation
             </Link>
             <Link to="/admin/dispatches" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Screen 16: Live Citywide Dispatches Matrix
+              Screen 16: Citywide Dispatches Matrix
             </Link>
-            <Link to="/invoice/test-req-1" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
-              Statutory: Printable IRDAI Tax Invoice Dossier
+            <Link to="/invoice/INV-2026-089" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
+              Statutory: IRDAI Insurance Reimbursement Dossier
             </Link>
           </div>
         </div>
@@ -212,44 +283,47 @@ export default function Navbar() {
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// STYLES
+// ─────────────────────────────────────────────────────────────────────────────
 const styles = {
   header: {
     backgroundColor: '#FFFFFF',
     borderBottom: '1px solid #E2E8F0',
     position: 'sticky',
     top: 0,
-    zIndex: 50,
-    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
-    fontFamily: "'Inter', sans-serif"
+    zIndex: 1000,
+    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)'
   },
   container: {
     maxWidth: '1280px',
     margin: '0 auto',
-    padding: '0.75rem 1.25rem',
+    padding: '0.65rem 1.25rem',
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: '1rem'
   },
   brandLink: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.75rem',
+    gap: '0.65rem',
     textDecoration: 'none'
   },
   logoBadge: {
-    width: '40px',
-    height: '40px',
+    width: '36px',
+    height: '36px',
     borderRadius: '10px',
-    backgroundColor: '#0F172A',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-    border: '1px solid #E2E8F0'
+    backgroundColor: '#FAF8FF',
+    border: '1px solid #E2E8F0',
+    overflow: 'hidden'
   },
   logoImg: {
-    width: '100%',
-    height: '100%',
+    width: '28px',
+    height: '28px',
     objectFit: 'contain'
   },
   brandTextContainer: {
@@ -257,19 +331,18 @@ const styles = {
     flexDirection: 'column'
   },
   brandTitle: {
-    fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: '1.25rem',
+    fontFamily: 'var(--font-heading)',
+    fontSize: '1.15rem',
     fontWeight: '800',
     color: '#0F172A',
-    letterSpacing: '-0.02em',
-    lineHeight: '1.1'
+    lineHeight: 1.1
   },
   brandSubtitle: {
-    fontSize: '0.7rem',
-    color: '#EA580C',
-    fontWeight: '600',
-    letterSpacing: '0.02em',
-    textTransform: 'uppercase'
+    fontFamily: 'var(--font-body)',
+    fontSize: '0.65rem',
+    color: '#64748B',
+    fontWeight: '500',
+    letterSpacing: '0.02em'
   },
   desktopNav: {
     display: 'flex',
@@ -313,6 +386,48 @@ const styles = {
     alignItems: 'center',
     gap: '0.75rem'
   },
+  roleSwitcherWrapper: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    backgroundColor: '#F8FAFC',
+    padding: '2px 8px 2px 4px',
+    borderRadius: '9999px',
+    border: '1px solid #E2E8F0'
+  },
+  roleSelect: {
+    fontSize: '0.75rem',
+    fontWeight: '600',
+    color: '#334155',
+    backgroundColor: 'transparent',
+    border: 'none',
+    outline: 'none',
+    cursor: 'pointer'
+  },
+  authBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '32px',
+    height: '32px',
+    borderRadius: '50%',
+    backgroundColor: '#F1F5F9',
+    color: '#64748B',
+    border: 'none',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease'
+  },
+  loginBtnLink: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '32px',
+    height: '32px',
+    borderRadius: '50%',
+    backgroundColor: '#EFF6FF',
+    color: '#1D4ED8',
+    textDecoration: 'none'
+  },
   designSystemPill: {
     fontSize: '0.75rem',
     fontWeight: '700',
@@ -351,27 +466,30 @@ const styles = {
     padding: '1rem',
     display: 'flex',
     flexDirection: 'column',
-    gap: '1.25rem',
-    maxHeight: '80vh',
+    gap: '1rem',
+    maxHeight: 'calc(100vh - 70px)',
     overflowY: 'auto'
   },
   mobileSection: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '0.35rem'
+    gap: '0.35rem',
+    paddingBottom: '0.75rem',
+    borderBottom: '1px solid #F1F5F9'
   },
   mobileSectionTitle: {
     fontSize: '0.75rem',
     fontWeight: '700',
     textTransform: 'uppercase',
-    color: '#64748B',
+    color: '#94A3B8',
+    letterSpacing: '0.05em',
     marginBottom: '0.25rem'
   },
   mobileLink: {
     fontSize: '0.9rem',
-    color: '#1E293B',
+    color: '#334155',
     textDecoration: 'none',
-    padding: '0.4rem 0.5rem',
-    borderRadius: '6px'
+    padding: '0.4rem 0',
+    fontWeight: '500'
   }
 };

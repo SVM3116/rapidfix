@@ -1,3 +1,24 @@
+/**
+ * ============================================================================
+ * FILE: client/src/pages/common/TaxInvoicePage.jsx
+ * ============================================================================
+ *
+ * WHAT IS THIS FILE?
+ * This is the STATUTORY GST TAX INVOICE & IRDAI INSURANCE REIMBURSEMENT DOSSIER.
+ * In India, motor vehicle insurance policies (comprehensive / bumper-to-bumper)
+ * provide roadside assistance reimbursement (RSA add-on cover).
+ *
+ * STATUTORY COMPLIANCE & LEGAL SPECIFICATIONS:
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │ 1. IRDAI Form A Compliance → Formal claim format for insurer refund    │
+ * │ 2. GSTIN Breakdown         → 18% GST (9% CGST + 9% SGST) itemization  │
+ * │ 3. Forensic GPS Coordinates→ Breakdown spot latitude/longitude log     │
+ * │ 4. Verified Mechanic Badge → Mechanic Aadhaar & DL credential audit    │
+ * │ 5. Printable A4 Layout     → window.print() CSS styles for clean PDF   │
+ * └────────────────────────────────────────────────────────────────────────┘
+ * ============================================================================
+ */
+
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Printer, Download, ShieldCheck, ArrowLeft, QrCode } from 'lucide-react';

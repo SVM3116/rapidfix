@@ -282,12 +282,14 @@
 
 ### Day 18 — Wednesday, 3 September 2026 *(Guide Review Day)*
 **Focus: Firebase Auth Setup in Frontend**
-- [ ] Create `client/src/services/firebase.js` (Firebase Phone Auth SDK init)
-- [ ] Set up invisible reCAPTCHA container and `+91` Indian mobile validation format
-- [ ] Implement Phone OTP service functions (`sendOTP`, `verifyOTP` via Firebase Auth)
-- [ ] Create `AuthContext.jsx` (stores user state, role: `customer` / `mechanic` / `admin`, JWT, and localStorage sync)
-- [ ] Implement `<ProtectedRoute role="..." />` route guard redirecting unauthenticated users to Login
-- [ ] Commit and push
+- [x] Create `client/src/services/firebase.js` (Firebase Phone Auth SDK init)
+- [x] Set up invisible reCAPTCHA container and `+91` Indian mobile validation format
+- [x] Implement Phone OTP service functions (`sendPhoneOtp`, `verifyPhoneOtp` via Firebase Auth)
+- [x] Create centralized Axios service in `client/src/services/api.js` with automatic Bearer token interceptor
+- [x] Create `AuthContext.jsx` (stores user state, role: `customer` / `mechanic` / `admin`, JWT, and localStorage sync)
+- [x] Implement `<ProtectedRoute role="..." />` route guard redirecting unauthenticated users to Login
+- [x] Integrate active role switcher and auth controls into Navbar
+- [x] Commit and push
 
 ---
 

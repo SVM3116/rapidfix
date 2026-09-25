@@ -1,3 +1,32 @@
+/**
+ * ============================================================================
+ * FILE: client/src/pages/customer/TrackingPage.jsx
+ * ============================================================================
+ *
+ * WHAT IS THIS FILE?
+ * This is the CUSTOMER LIVE TRACKING & ZERO-TRUST HANDSHAKE SCREEN (Stitch Screen 5).
+ * While a dispatched mechanic drives to the breakdown spot, this screen
+ * provides full transparency, calm reassurance, and anti-fraud security.
+ *
+ * STITCH UX SCREEN 5 SPECIFICATIONS:
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │ 1. Live Map Canvas         → Full viewport Leaflet/OSRM route polyline │
+ * │ 2. Dynamic Vehicle Marker  → Smooth 60fps moving bike/van animation    │
+ * │ 3. Floating ETA Pill       → "Arriving in 8 mins • 2.1 km away"        │
+ * │ 4. IN-APP HANDSHAKE PIN    → 4-digit code [4][8][2][9] visible ONLY    │
+ * │                              to customer; mechanic must enter to start │
+ * │ 5. Milestone Stepper       → Dispatched → En Route → Arrived → Repair   │
+ * │ 6. Quick Chat Action Chips → "I am near the bridge", "Call Mechanic"  │
+ * └────────────────────────────────────────────────────────────────────────┘
+ *
+ * ZERO-TRUST ARRIVAL PIN (Uber / Ola Model):
+ * Eliminates telecom SMS dependency & DND failures. When the mechanic marks
+ * "Arrived at Spot", the customer reads this 4-digit PIN to the mechanic.
+ * The mechanic's API submits it to PATCH /api/requests/:id/status to unlock
+ * the repair clock. Work cannot begin without physical customer presence.
+ * ============================================================================
+ */
+
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Navigation, ShieldCheck, KeyRound, Phone, MessageSquare, ArrowRight } from 'lucide-react';

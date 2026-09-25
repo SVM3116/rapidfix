@@ -1,0 +1,331 @@
+/**
+ * ============================================================================
+ * FILE: client/src/services/api.js
+ * ============================================================================
+ *
+ * WHAT IS THIS FILE?
+ * This is the CENTRALIZED AXIOS HTTP SERVICE LAYER for the RapidFix frontend.
+ * Every single network request sent to the Express backend (/api/*) flows
+ * through this module.
+ *
+ * ARCHITECTURAL RESPONSIBILITY:
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │ 1. Base URL Management     → Points to http://localhost:5000/api       │
+ * │ 2. Request Interceptor     → Automatically injects JWT Bearer Token    │
+ * │ 3. Response Interceptor    → Catches 401 Unauthorized / expired token  │
+ * │ 4. Domain-Specific Methods → authAPI, requestAPI, mechanicAPI, adminAPI│
+ * └────────────────────────────────────────────────────────────────────────┘
+ *
+ * WHY USE A CENTRALIZED AXIOS INSTANCE INSTEAD OF RAW FETCH()?
+ * 1. Automatic JWT Injection: Without this interceptor, every single component
+ *    in React would need to manually read `localStorage.getItem('rapidfix_token')`
+ *    and format `headers: { 'Authorization': 'Bearer ' + token }`. A single
+ *    forgotten header causes a 401 error. The request interceptor automates this 100%.
+ * 2. Graceful Session Expiration: If a mechanic is on shift and their JWT
+ *    expires after 7 days, the response interceptor catches the 401 HTTP status,
+ *    purges stale tokens from localStorage, and triggers a clean redirect to login.
+ * 3. Type-Safe Parameter Serialization: Handles query strings, JSON payloads,
+ *    and timeout boundaries (15 seconds) so a dead connection doesn't hang the UI.
+ *
+ * BACKEND ROUTE CORRESPONDENCE:
+ * ┌───────────────────────────┬────────────────────────────────────────────┐
+ * │ Frontend Method           │ Backend Route (Express Controller)         │
+ * ├───────────────────────────┼────────────────────────────────────────────┤
+ * │ authAPI.verifyToken()     │ POST  /api/auth/verify-token               │
+ * │ authAPI.getMe()           │ GET   /api/auth/me                         │
+ * │ requestAPI.createRequest()│ POST  /api/requests                        │
+ * │ requestAPI.getRequestById │ GET   /api/requests/:id                    │
+ * │ requestAPI.getActiveRequest│ GET   /api/requests/active                │
+ * │ requestAPI.updateStatus() │ PATCH /api/requests/:id/status (with PIN)  │
+ * │ mechanicAPI.updateLocation│ PATCH /api/mechanics/location (GeoJSON)    │
+ * │ mechanicAPI.toggleStatus()│ PATCH /api/mechanics/status (online/offline│
+ * │ adminAPI.getAnalytics()   │ GET   /api/admin/analytics                 │
+ * │ adminAPI.verifyMechanic() │ PATCH /api/admin/mechanics/:id/verify      │
+ * └───────────────────────────┴────────────────────────────────────────────┘
+ * ============================================================================
+ */
+
+import axios from 'axios';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. BASE AXIOS INSTANCE CONFIGURATION
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * In development, points to the local Express server on port 5000.
+ * In production deployment, points to the environment-configured API gateway URL.
+ */
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json'
+  },
+  // 15-second timeout boundary prevents mobile UI from hanging indefinitely on dead highway cell towers
+  timeout: 15000
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. REQUEST INTERCEPTOR (AUTOMATIC JWT INJECTION)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Executes BEFORE every HTTP request leaves the browser.
+ * Reads the RapidFix JWT session token from localStorage (if present)
+ * and attaches it as an HTTP Authorization Bearer token.
+ */
+api.interceptors.request.use(
+  (config) => {
+    // Retrieve active JWT from browser local storage
+    const token = localStorage.getItem('rapidfix_token');
+
+    if (token) {
+      // Standard RFC 6750 Bearer Token authorization header
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    return config;
+  },
+  (error) => {
+    // Handle request packaging errors before dispatch
+    console.error('API Request Interceptor Error:', error);
+    return Promise.reject(error);
+  }
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. RESPONSE INTERCEPTOR (GLOBAL ERROR & TOKEN EXPIRATION HANDLING)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Executes AFTER an HTTP response is received from the Express backend.
+ * Checks for HTTP 401 Unauthorized errors (stale token, revoked mechanic, invalid signature).
+ */
+api.interceptors.response.use(
+  (response) => {
+    // Status 2xx: return response payload directly
+    return response;
+  },
+  (error) => {
+    if (error.response && error.response.status === 401) {
+      /**
+       * Token is invalid or expired:
+       * Purge stale session data so subsequent calls do not reuse bad credentials.
+       */
+      localStorage.removeItem('rapidfix_token');
+      localStorage.removeItem('rapidfix_user');
+      console.warn('RapidFix session expired (HTTP 401). Stored credentials cleared.');
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 4. AUTHENTICATION API NAMESPACE
+// ─────────────────────────────────────────────────────────────────────────────
+export const authAPI = {
+  /**
+   * Exchanges a Google-signed Firebase ID Token for a RapidFix JWT session token.
+   *
+   * FLOW:
+   * 1. User enters OTP → Firebase Client produces `firebaseToken`.
+   * 2. This method sends `firebaseToken` + desired `role` ('customer' | 'mechanic') to backend.
+   * 3. Backend verifies token with Firebase Admin SDK, loads/creates User in MongoDB,
+   *    and returns our custom RapidFix JWT containing { userId, role, phone }.
+   *
+   * @param {string} firebaseToken - Cryptographic token from Firebase Phone Auth
+   * @param {string} [role='customer'] - Desired role: 'customer' | 'mechanic' | 'admin'
+   * @param {string|null} [fcmToken=null] - Device token for push notifications
+   * @returns {Promise<{success: boolean, token: string, user: Object}>}
+   */
+  verifyToken: async (firebaseToken, role = 'customer', fcmToken = null) => {
+    const res = await api.post('/auth/verify-token', {
+      firebaseToken,
+      role,
+      fcmToken
+    });
+    return res.data;
+  },
+
+  /**
+   * Retrieves the current authenticated user's profile and permissions.
+   * Used on app startup to validate cached session data against MongoDB.
+   *
+   * @returns {Promise<{success: boolean, data: Object}>}
+   */
+  getMe: async () => {
+    const res = await api.get('/auth/me');
+    return res.data;
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. SERVICE REQUESTS API NAMESPACE
+// ─────────────────────────────────────────────────────────────────────────────
+export const requestAPI = {
+  /**
+   * Dispatches a new roadside breakdown service request.
+   * Triggers the 5km geospatial mechanic search on backend.
+   *
+   * @param {Object} data - Breakdown details { issue, vehicleType, coordinates, address, estimatedFare }
+   * @returns {Promise<{success: boolean, data: Object}>}
+   */
+  createRequest: async (data) => {
+    const res = await api.post('/requests', data);
+    return res.data;
+  },
+
+  /**
+   * Retrieves full details for a specific service request by ID.
+   * Note: On-screen arrival PIN is filtered out by backend if caller is mechanic!
+   *
+   * @param {string} id - MongoDB Request _id or Reference ID
+   * @returns {Promise<{success: boolean, data: Object}>}
+   */
+  getRequestById: async (id) => {
+    const res = await api.get(`/requests/${id}`);
+    return res.data;
+  },
+
+  /**
+   * Checks for any active, ongoing breakdown request for the logged-in customer/mechanic.
+   * Used to restore live tracking or active repair view if page is refreshed.
+   *
+   * @returns {Promise<{success: boolean, data: Object|null}>}
+   */
+  getActiveRequest: async () => {
+    const res = await api.get('/requests/active');
+    return res.data;
+  },
+
+  /**
+   * Transitions request lifecycle state (e.g. accepted → arrived → in_progress → completed).
+   *
+   * ZERO-TRUST PIN HANDSHAKE:
+   * To transition status from 'arrived' to 'in_progress', the mechanic must submit
+   * the 4-digit `arrivalOtp` physically given to them by the customer.
+   *
+   * @param {string} id - Request ID
+   * @param {string} status - New lifecycle status
+   * @param {string|null} [arrivalOtp=null] - 4-digit PIN required for 'in_progress'
+   * @returns {Promise<{success: boolean, data: Object}>}
+   */
+  updateStatus: async (id, status, arrivalOtp = null) => {
+    const payload = { status };
+    if (arrivalOtp) payload.arrivalOtp = arrivalOtp;
+    const res = await api.patch(`/requests/${id}/status`, payload);
+    return res.data;
+  },
+
+  /**
+   * Retrieves paginated breakdown history for the vehicle owner.
+   *
+   * @param {number} [page=1]
+   * @param {number} [limit=10]
+   * @returns {Promise<{success: boolean, data: Array, pagination: Object}>}
+   */
+  getUserHistory: async (page = 1, limit = 10) => {
+    const res = await api.get(`/requests/user/history?page=${page}&limit=${limit}`);
+    return res.data;
+  },
+
+  /**
+   * Retrieves completed job history and aggregated payouts for the mechanic partner.
+   *
+   * @param {number} [page=1]
+   * @param {number} [limit=10]
+   * @returns {Promise<{success: boolean, data: Array, earnings: Object}>}
+   */
+  getMechanicHistory: async (page = 1, limit = 10) => {
+    const res = await api.get(`/requests/mechanic/history?page=${page}&limit=${limit}`);
+    return res.data;
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 6. MECHANIC PARTNER API NAMESPACE
+// ─────────────────────────────────────────────────────────────────────────────
+export const mechanicAPI = {
+  /**
+   * Updates the mechanic partner's live GPS coordinates in MongoDB.
+   * Uses standard GeoJSON Point format: [longitude, latitude].
+   *
+   * @param {number} longitude - GPS Longitude (e.g. 77.5946)
+   * @param {number} latitude - GPS Latitude (e.g. 12.9716)
+   * @returns {Promise<{success: boolean, data: Object}>}
+   */
+  updateLocation: async (longitude, latitude) => {
+    const res = await api.patch('/mechanics/location', {
+      coordinates: [longitude, latitude]
+    });
+    return res.data;
+  },
+
+  /**
+   * Toggles the mechanic partner's shift duty status between 'online' and 'offline'.
+   * Backend enforces admin KYC approval before allowing 'online' status.
+   *
+   * @param {'online'|'offline'} status
+   * @returns {Promise<{success: boolean, data: Object}>}
+   */
+  toggleStatus: async (status) => {
+    const res = await api.patch('/mechanics/status', { status });
+    return res.data;
+  },
+
+  /**
+   * Retrieves a sanitized public profile for a mechanic (trust score, rating, completed jobs).
+   *
+   * @param {string} id - Mechanic ID
+   * @returns {Promise<{success: boolean, data: Object}>}
+   */
+  getProfile: async (id) => {
+    const res = await api.get(`/mechanics/${id}`);
+    return res.data;
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7. ADMIN GOVERNANCE API NAMESPACE
+// ─────────────────────────────────────────────────────────────────────────────
+export const adminAPI = {
+  /**
+   * Fetches high-level platform KPIs: total active dispatches, response times, revenue.
+   *
+   * @returns {Promise<{success: boolean, data: Object}>}
+   */
+  getAnalytics: async () => {
+    const res = await api.get('/admin/analytics');
+    return res.data;
+  },
+
+  /**
+   * Fetches pending mechanic partner onboarding applications awaiting document verification.
+   *
+   * @param {number} [page=1]
+   * @param {number} [limit=10]
+   * @returns {Promise<{success: boolean, data: Array}>}
+   */
+  getPendingMechanics: async (page = 1, limit = 10) => {
+    const res = await api.get(`/admin/mechanics/pending?page=${page}&limit=${limit}`);
+    return res.data;
+  },
+
+  /**
+   * Approves or rejects a mechanic's KYC registration.
+   *
+   * @param {string} id - Mechanic document ID
+   * @param {boolean} isApproved - True to approve, False to reject
+   * @param {string|null} [rejectionReason=null] - Reason provided if rejected
+   * @returns {Promise<{success: boolean, data: Object}>}
+   */
+  verifyMechanic: async (id, isApproved, rejectionReason = null) => {
+    const res = await api.patch(`/admin/mechanics/${id}/verify`, {
+      isApproved,
+      rejectionReason
+    });
+    return res.data;
+  }
+};
+
+export default api;

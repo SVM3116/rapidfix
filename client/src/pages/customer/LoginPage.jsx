@@ -1,3 +1,32 @@
+/**
+ * ============================================================================
+ * FILE: client/src/pages/customer/LoginPage.jsx
+ * ============================================================================
+ *
+ * WHAT IS THIS FILE?
+ * This is the MOBILE LOGIN & DUAL-ROLE AUTHENTICATION SCREEN (Stitch Screen 1).
+ * It provides entry into the RapidFix platform for both vehicle owners (customers)
+ * and mechanic partners via Indian (+91) Phone Number OTP verification.
+ *
+ * STITCH UX SCREEN 1 SPECIFICATIONS:
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │ 1. Dual-Role Pill Switcher → "Vehicle Owner" vs "Mechanic Partner"     │
+ * │ 2. Phone Input             → Fixed "+91" prefix with 10-digit validation│
+ * │ 3. 6-Digit OTP Box Grid    → Individual auto-advancing numeric inputs  │
+ * │ 4. 30s Countdown Timer     → "Resend OTP" button disabled until expiry │
+ * │ 5. Trust Badges (Lucide)   → ShieldCheck (Verified), Clock, Wrench     │
+ * └────────────────────────────────────────────────────────────────────────┘
+ *
+ * REAL-WORLD USER FLOW:
+ * 1. Driver breaks down on highway → opens RapidFix web/PWA.
+ * 2. Enters 10-digit mobile number → clicks "Send Verification Code".
+ * 3. Invisible reCAPTCHA runs passively → Google SMS gateway dispatches OTP.
+ * 4. Driver enters 6 digits → Client validates with Firebase Phone Auth.
+ * 5. Client sends Firebase token to backend POST /api/auth/verify-token.
+ * 6. Server issues RapidFix JWT + assigns role profile → redirects to /services.
+ * ============================================================================
+ */
+
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Smartphone, Lock, ArrowRight, ShieldCheck } from 'lucide-react';
