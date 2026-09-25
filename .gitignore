@@ -64,3 +64,8 @@ RAPIDFIX_FORENSIC_ANALYSIS_REPORT.md
 test.html
 server/test.html
 test-*.html
+
+# Stitch prompts and UX design folders (local reference only - do not commit)
+stitch_rapidfix_roadside_assistance_ux/
+STITCH_*.md
+*stitch*

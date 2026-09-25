@@ -238,218 +238,303 @@
 
 ---
 
-## SPRINT 3 — React UI Foundation (Week 4–5: 2–14 Sep)
+## SPRINT 3 — React UI Foundation & Stitch UX Implementation (Week 4–5: 2–16 Sep)
+
+> **Sprint 3 UI/UX & Brand Standards (STRICT MANDATES):**
+> 1. **Typography Pair**: **`Plus Jakarta Sans`** (weights 600, 700, 800) for Headings, ETAs, Pricing, and Action CTAs + **`Inter`** (weights 400, 500, 600) for Body, Inputs, Forms, and Data Tables.
+> 2. **Brand Logo**: Use official SVG logo at `client/public/logo.svg` (`/logo.svg`) across all Navbars, Auth headers, Splash screens, and Tax Invoices.
+> 3. **Iconography Standard**: **`lucide-react` ONLY**. Strictly NO AI-generated icons, no distorted or inconsistent SVGs. All icons must be clean, crisp, 24x24 grid, 2px stroke Lucide icons.
+> 4. **Aesthetic Philosophy**: Clean, human-crafted Swiggy/Zomato/Uber white & slate aesthetic. 16px radius (`rounded-xl`), 1px solid hairline borders (`#E2E8F0`), zero neon glows or dark sci-fi tropes.
 
 ### Day 16 — Monday, 1 September 2026
-**Focus: React Router & Project Structure**
-- [ ] Create client/src folder structure (pages/, components/, services/, hooks/, context/)
-- [ ] Set up React Router in App.jsx (all routes defined)
-- [ ] Create placeholder page components (Login, UserDashboard, MechanicDashboard, AdminPanel, RequestTracking, MechanicProfile)
-- [ ] Test navigation between pages
-- [ ] Commit and push
+**Focus: React Router, Lucide Icons & Route Architecture**
+- [x] Install `lucide-react` icon library in `client/` (`npm install lucide-react`)
+- [x] Create client/src folder structure (`pages/`, `components/`, `services/`, `hooks/`, `context/`)
+- [x] Verify brand logo asset at `client/public/logo.svg` (`/logo.svg`)
+- [x] Set up React Router in `App.jsx` with routes mapped to all Stitch user journeys:
+  - [x] Customer flow: Login (`/`), Breakdown Issue Picker (`/services`), Confirmation Sheet (`/request/confirm`), Finding Radar (`/request/radar`), Live Tracking & Handshake (`/tracking/:id`), Service Review & Bill (`/request/:id/bill`), Saved Vehicles & Garage (`/history`)
+  - [x] Mechanic flow: Onboarding & KYC (`/mechanic/kyc`), Shift Dashboard & Duty Toggle (`/mechanic/dashboard`), Dispatch Alert (`/mechanic/alert`), Navigation (`/mechanic/nav/:id`), Handshake PIN & Active Repair (`/mechanic/job/:id`), Earnings Ledger (`/mechanic/earnings`)
+  - [x] Admin flow: Platform Overview & KPIs (`/admin`), KYC Moderation & Inspector (`/admin/kyc`), Live Citywide Dispatches (`/admin/dispatches`), Insurance Tax Invoice (`/invoice/:id`)
+- [x] Create placeholder page components with structured error boundaries and Lucide icon placeholders
+- [x] Test navigation and route transitions between all views
+- [x] Commit and push
 
 ---
 
 ### Day 17 — Tuesday, 2 September 2026
-**Focus: Global Styles & Design System**
-- [ ] Set up Google Fonts (Inter) in index.html
-- [ ] Create global CSS variables (colors, spacing, typography)
-- [ ] Create reusable components: Button, Card, LoadingSpinner, Badge
+**Focus: Global Styles & Stitch Design System Tokens**
+- [ ] Import Google Fonts in `index.html`: `Plus Jakarta Sans` (headings, ETAs, prices) and `Inter` (body, inputs, tables)
+- [ ] Define CSS design tokens in `index.css` following `DESIGN.md` (Swiggy/Zomato clean white aesthetics, zero neon glows):
+  - [ ] Core Palette: `--primary-amber: #EA580C`, `--primary-amber-dark: #A33900`, `--trust-blue: #1D4ED8`, `--emerald-green: #059669`, `--slate-900: #0F172A`, `--surface-bg: #FAF8FF` / `#F8FAFC`, `--card-bg: #FFFFFF`
+  - [ ] Geometry & Borders: `--radius-xl: 16px` (`rounded-xl`), 1px hairline solid borders (`#E2E8F0`), soft ambient elevation shadows (`0 4px 14px rgba(15,23,42,0.06)`)
+- [ ] Build reusable atomic components using `lucide-react` icons and `/logo.svg`:
+  - [ ] `Navbar`: Clean header featuring `/logo.svg`, user role indicator, and notification bell
+  - [ ] `Button`: Primary amber CTA, secondary ghost, danger SOS pill
+  - [ ] `Card`: Clean elevated card with 16px radius and hairline border
+  - [ ] `Badge`: Emerald green verified, amber in-progress, slate muted
+  - [ ] `PulseDot`: Live radar and online status beacon
 - [ ] Commit and push
 
 ---
 
 ### Day 18 — Wednesday, 3 September 2026 *(Guide Review Day)*
 **Focus: Firebase Auth Setup in Frontend**
-- [ ] Create client/src/services/firebase.js (Firebase SDK init)
-- [ ] Implement Phone OTP flow (sendOTP, verifyOTP using Firebase Auth)
-- [ ] Create AuthContext (stores user, token, loading state)
-- [ ] Protect routes (redirect to Login if not authenticated)
+- [ ] Create `client/src/services/firebase.js` (Firebase Phone Auth SDK init)
+- [ ] Set up invisible reCAPTCHA container and `+91` Indian mobile validation format
+- [ ] Implement Phone OTP service functions (`sendOTP`, `verifyOTP` via Firebase Auth)
+- [ ] Create `AuthContext.jsx` (stores user state, role: `customer` / `mechanic` / `admin`, JWT, and localStorage sync)
+- [ ] Implement `<ProtectedRoute role="..." />` route guard redirecting unauthenticated users to Login
 - [ ] Commit and push
 
 ---
 
 ### Day 19 — Thursday, 4 September 2026
-**Focus: Login Page UI**
-- [ ] Build Login.jsx (phone input, Send OTP button, OTP input, Verify button)
-- [ ] Connect to Firebase Auth flow
-- [ ] On success: call POST /api/auth/verify-otp, store JWT in localStorage
-- [ ] Handle errors (wrong OTP, expired OTP)
+**Focus: Mobile Login & Role Switcher UI (Stitch Screen 1)**
+- [ ] Build `Screen 1: Mobile Login & OTP Verification` (`client/src/pages/Login.jsx`):
+  - [ ] Dual-role pill switcher toggle (`Vehicle Owner` vs `Mechanic Partner`)
+  - [ ] Indian mobile number input with fixed `+91` flag icon and 10-digit validation
+  - [ ] 6-digit individual auto-advancing OTP input boxes with auto-paste and backspace navigation
+  - [ ] 30-second resend countdown timer with "Resend OTP via SMS" action
+  - [ ] Integration with Firebase Phone Auth flow
+  - [ ] Post-OTP verification hook calling `POST /api/auth/verify-otp`, storing JWT, and routing to respective role dashboard
+- [ ] Handle error states (invalid OTP, expired session, network failure)
 - [ ] Commit and push
 
 ---
 
 ### Day 20 — Friday, 5 September 2026
 **Focus: Axios Setup & API Service Layer**
-- [ ] Create client/src/services/api.js (Axios instance with base URL)
-- [ ] Add request interceptor (attach JWT token to every request)
-- [ ] Add response interceptor (handle 401 → redirect to login)
-- [ ] Test API calls from React to Express
+- [ ] Create `client/src/services/api.js` (Axios singleton with `http://localhost:5000/api` base URL)
+- [ ] Implement request interceptor (attach JWT Bearer token to every request)
+- [ ] Implement response interceptor (handle 401 token expiry → clear state & redirect to Login)
+- [ ] Create domain API service modules:
+  - [ ] `authService.js`: login, OTP verification, profile fetch
+  - [ ] `requestService.js`: create request, get nearby, live tracking, verify PIN, rate
+  - [ ] `mechanicService.js`: duty status toggle, accept/reject dispatch, update GPS, active repair
+  - [ ] `adminService.js`: platform KPIs, pending KYC list, verify mechanic, citywide dispatches
+- [ ] Test API integration between React and Express backend
 - [ ] Commit and push
 
 ---
 
 ### Day 21 — Monday, 8 September 2026
-**Focus: User Dashboard Layout**
-- [ ] Build UserDashboard.jsx layout
-- [ ] Show user name, phone, active request status
-- [ ] Add "Request Help" button
-- [ ] Add Emergency SOS button (opens sms: URI with GPS coords)
+**Focus: User Dashboard & Breakdown Issue Picker (Stitch Screen 2 + EV Enhancement)**
+- [ ] Build `Screen 2: Breakdown Issue Picker` (`client/src/pages/BreakdownPicker.jsx`):
+  - [ ] Header with user vehicle badge, quick garage selector, and live location bar
+  - [ ] 6-card roadside emergency rate card grid with upfront pricing and illustrations:
+    - [ ] Flat Tyre Assistance (₹250 base)
+    - [ ] Battery Jumpstart (₹350 base)
+    - [ ] On-Demand Fuel Delivery (₹300 base)
+    - [ ] Towing Service (₹1200 base)
+    - [ ] Engine Overheating / Mechanical (₹700 base)
+    - [ ] Key Lockout Assistance (₹400 base)
+  - [ ] **Enhancement Integrated**: Electric Vehicle (EV) Rapid Assistance Card (Mobile DC Boost & Flatbed Tow with Wheel Dollies for immobilized EVs)
+  - [ ] Emergency SOS persistent button (opens native dialer / SMS with GPS coordinates)
+- [ ] On tile selection: store selected service in state and trigger confirmation sheet
 - [ ] Commit and push
 
 ---
 
 ### Day 22 — Tuesday, 9 September 2026
-**Focus: Service Request Form**
-- [ ] Build request creation form (issue type dropdown, description, location auto-detect)
-- [ ] Integrate Geolocation API (navigator.geolocation)
-- [ ] On submit: call POST /api/requests
-- [ ] Show loading and success/error states
+**Focus: Slide-Up Breakdown Confirmation (Stitch Screen 3 + Offline Fallback)**
+- [ ] Build `Screen 3: Slide-Up Breakdown Confirmation Sheet` (`client/src/components/BreakdownConfirmSheet.jsx`):
+  - [ ] Vehicle selector dropdown (selected car/bike make & registration number)
+  - [ ] Reverse-geocoded GPS address card with edit pin option
+  - [ ] Landmark text input field ("e.g., Near HP Petrol Pump, NH48")
+  - [ ] 3-tier Urgency selector chips (`Standard`, `Urgent`, `Critical Highway SOS`)
+  - [ ] Estimated price breakdown display (Base fee + GST)
+  - [ ] **Enhancement Integrated**: Low-Network Highway Fallback Banner (detects poor network, queues request locally in IndexedDB, and displays offline fallback confirmation)
+  - [ ] "Confirm & Find Mechanic" submit button calling `POST /api/requests`
+- [ ] On successful submission: redirect to Nearby Mechanics Radar Screen
 - [ ] Commit and push
 
 ---
 
 ### Day 23 — Wednesday, 10 September 2026 *(Guide Review Day)*
-**Focus: Mechanic Dashboard Layout**
-- [ ] Build MechanicDashboard.jsx (active status toggle, incoming jobs, job history)
-- [ ] Implement PATCH /api/mechanics/status toggle (active/inactive)
-- [ ] Show current trust score and total jobs
+**Focus: Mechanic Dashboard & Duty Toggle (Stitch Screen 9)**
+- [ ] Build `Screen 9: Mechanic Dashboard & Duty Toggle` (`client/src/pages/MechanicDashboard.jsx`):
+  - [ ] Prominent sliding Online / Offline duty toggle triggering `PATCH /api/mechanics/status`
+  - [ ] 4-card shift statistics dashboard: Today's Earnings, Completed Jobs, Active Hours, Trust Rating
+  - [ ] Live Radar Animation showing nearby search pulse when Online
+  - [ ] Geographic demand hotspot indicator ("High breakdown frequency near Peenya Industrial Area")
+  - [ ] Quick link to Verification Status / KYC pending alerts
+  - [ ] Recent job history summary card
 - [ ] Commit and push
 
 ---
 
 ### Day 24 — Thursday, 11 September 2026
-**Focus: Mechanic Registration UI**
-- [ ] Build mechanic registration form (name, specialization, vehicle types, document upload)
-- [ ] Implement file input for Aadhaar, Driving Licence
-- [ ] Send multipart/form-data to POST /api/mechanics/register
-- [ ] Show pending verification status after submission
+**Focus: Mechanic Registration & KYC Multi-Step Form (Stitch Screen 8)**
+- [ ] Build `Screen 8: Mechanic Onboarding & KYC Multi-Step Form` (`client/src/pages/MechanicKYC.jsx`):
+  - [ ] Step 1: Personal profile & workshop details
+  - [ ] Step 2: Vehicle specialization checkboxes (2-Wheeler, 4-Wheeler Petrol/Diesel, EV, Heavy Vehicles)
+  - [ ] Step 3: Aadhaar DigiLocker upload & verification card
+  - [ ] Step 4: Commercial Driving Licence photo upload
+  - [ ] Step 5: Vehicle & toolkit photo verification upload
+  - [ ] Step 6: Police verification certificate status
+  - [ ] Multi-part form-data submission to `POST /api/mechanics/register` with pending verification banner
+- [ ] Show post-submission verification review status
 - [ ] Commit and push
 
 ---
 
 ### Day 25 — Friday, 12 September 2026
-**Focus: Admin Panel UI**
-- [ ] Build AdminPanel.jsx layout (tabs: Pending Verifications, Active Requests, Analytics)
-- [ ] Fetch and display pending mechanic verification requests
-- [ ] Implement Approve / Reject buttons → PATCH /api/admin/mechanics/:id/verify
+**Focus: Admin Platform Overview & KYC Moderation (Stitch Screens 14 & 15)**
+- [ ] Build `Screen 14: Admin Platform Overview & Live KPIs` (`client/src/pages/AdminOverview.jsx`):
+  - [ ] Top KPI cards: Active Dispatches, Online Mechanics, Avg Response Time, Platform GMV
+  - [ ] Hourly demand volume chart and recent dispatches live feed
+- [ ] Build `Screen 15: Admin KYC Moderation Inspector & Forensic Zoom Modal` (`client/src/pages/AdminKYC.jsx`):
+  - [ ] Queue of pending mechanics with trust badge preview
+  - [ ] Side-by-side document comparison viewer (Aadhaar vs Driving Licence)
+  - [ ] Forensic Zoom Modal: pan, zoom (1x to 4x), rotate 90°, and inspect document authenticity
+  - [ ] Quick actions: "Approve Mechanic (Verified Badge)" or "Reject with Reason" calling `PATCH /api/admin/mechanics/:id/verify`
 - [ ] Commit and push
 
 ---
 
 ### Day 26 — Monday, 15 September 2026
-**Focus: Mechanic Profile Page**
-- [ ] Build MechanicProfile.jsx (photo, name, specialization, trust score stars, reviews)
-- [ ] Fetch data from GET /api/mechanics/:id
-- [ ] Display trust score history as a list
+**Focus: Saved Vehicles Garage & Mechanic Earnings Ledger (Stitch Screens 7 & 13)**
+- [ ] Build `Screen 7: Customer History & Saved Vehicles / Garage` (`client/src/pages/CustomerGarage.jsx`):
+  - [ ] Saved vehicles card carousel (Default vehicle, add new vehicle form)
+  - [ ] Past service timeline cards with mechanic name, issue resolved, total paid, and "Download Invoice" action
+- [ ] Build `Screen 13: Mechanic Earnings & Performance Ledger` (`client/src/pages/MechanicEarnings.jsx`):
+  - [ ] 7-day daily earnings bar chart
+  - [ ] Detailed performance breakdown (Base earnings, Tips, Platform commission, Net payout)
+  - [ ] Weekly settlement history table with download receipt
 - [ ] Commit and push
 
 ---
 
 ### Day 27 — Tuesday, 16 September 2026
-**Focus: UI Review & Responsiveness**
-- [ ] Test all pages on mobile viewport (375px width)
-- [ ] Fix layout issues for mobile
-- [ ] Add loading skeletons to data-fetching components
+**Focus: UI Review, Accessibility & Mobile Viewport Polish**
+- [ ] Test all implemented Stitch screens on mobile viewports (375px, 390px, 412px) and desktop
+- [ ] Verify touch targets (>48px), contrast ratios (>4.5:1), and typography readability
+- [ ] Add smooth skeleton loading states for cards, maps, and lists
+- [ ] Verify responsive layout across all customer, mechanic, and admin flows
 - [ ] Commit and push
 
 ---
 
-## SPRINT 4 — Google Maps & Real-Time Tracking (Week 6–7: 17 Sep – 1 Oct)
+## SPRINT 4 — Google Maps, Real-Time Tracking & In-App Handshake PIN (Week 6–7: 17 Sep – 1 Oct)
 
 ### Day 28 — Wednesday, 17 September 2026 *(Guide Review Day)*
-**Focus: Google Maps Integration**
+**Focus: Google Maps Integration & Nearby Radar (Stitch Screen 4)**
 - [ ] Create Google Cloud project and enable Maps JavaScript API
-- [ ] Add Maps API key to .env (client-side: VITE_GOOGLE_MAPS_KEY)
-- [ ] Create client/src/components/MapView.jsx
-- [ ] Display map centered on user's GPS location
-- [ ] Add mechanic markers from GET /api/mechanics/nearby
+- [ ] Add Maps API key to `.env` (`VITE_GOOGLE_MAPS_KEY`)
+- [ ] Build `Screen 4: Finding Nearby Mechanics Radar` (`client/src/pages/MechanicRadar.jsx`):
+  - [ ] Full-screen interactive map centered on customer's GPS coordinate
+  - [ ] 5 km radius animated concentric sonar ripples and radar sweep beam
+  - [ ] Dynamic mechanic pins fetched via `GET /api/mechanics/nearby`
+  - [ ] Live status message: "Scanning certified mechanics within 5 km..."
 - [ ] Commit and push
 
 ---
 
 ### Day 29 — Thursday, 18 September 2026
-**Focus: Mechanic Map Markers & Info Popup**
-- [ ] Show mechanic markers with trust score color (green >4, yellow >2.5, red <2.5)
-- [ ] On marker click: show popup with mechanic name, specialization, trust score, distance, ETA
-- [ ] Add "Request This Mechanic" button in popup
+**Focus: Mechanic Map Markers, Trust Badges & Direct Dispatch**
+- [ ] Show mechanic markers with trust score colored halos:
+  - [ ] Emerald Green (>4.0): Highly trusted & verified
+  - [ ] Amber (2.5–4.0): Standard verified
+  - [ ] Deep Slate / Muted (<2.5): Probationary
+- [ ] Bottom sheet popup on marker click: Mechanic name, workshop name, verification badge, distance (km), ETA, rating stars
+- [ ] Direct booking trigger calling `POST /api/requests` with targeted mechanic ID
 - [ ] Commit and push
 
 ---
 
 ### Day 30 — Friday, 19 September 2026
 **Focus: Socket.IO Client Setup**
-- [ ] Create client/src/services/socket.js (Socket.IO client singleton)
-- [ ] Connect to backend Socket.IO on app load
+- [ ] Create `client/src/services/socket.js` (Socket.IO client singleton)
+- [ ] Automatic authentication token handshake on connection
 - [ ] Handle connection, disconnect, and reconnect events
+- [ ] Manage Socket.IO room subscriptions (`join_request_room`)
 - [ ] Commit and push
 
 ---
 
 ### Day 31 — Monday, 22 September 2026
 **Focus: Real-Time Mechanic Location (Backend)**
-- [ ] Create server/socket/socketHandlers.js
-- [ ] Handle mechanic joining job room on job acceptance
-- [ ] Handle mechanic emitting GPS location every 5 seconds
-- [ ] Broadcast location to user's socket room
+- [ ] Implement Socket.IO room lifecycle in `server/socket/socketHandlers.js`
+- [ ] Handle mechanic joining job room upon dispatch acceptance
+- [ ] Handle mechanic emitting GPS location every 5 seconds (`mechanic_location_update`)
+- [ ] Broadcast location to user's socket room (`request_${requestId}`)
+- [ ] Dead-reckoning and ping interval throttling to optimize network bandwidth
 - [ ] Commit and push
 
 ---
 
 ### Day 32 — Tuesday, 23 September 2026
-**Focus: Real-Time Mechanic Location (Frontend)**
-- [ ] Build RequestTracking.jsx (live map with mechanic moving marker)
-- [ ] Listen for mechanic-location socket event
-- [ ] Update mechanic marker position smoothly on each update
-- [ ] Show ETA countdown based on distance
+**Focus: Customer Live Tracking & In-App Handshake PIN (Stitch Screen 5 + Quick Chat)**
+- [ ] Build `Screen 5: Customer Live Tracking & Handshake PIN Display` (`client/src/pages/RequestTracking.jsx`):
+  - [ ] Live moving mechanic marker along route polyline with real-time ETA countdown
+  - [ ] 5-stage milestone progress bar: `Assigned` → `En Route` → `Arrived` → `In Progress` → `Completed`
+  - [ ] **In-App Dynamic PIN Handshake**: Prominent 4-digit code display `[ 4 ] [ 8 ] [ 2 ] [ 9 ]` with instruction: "Share this PIN with mechanic only upon physical arrival to start repair"
+  - [ ] Mechanic profile card: Name, workshop name, verified trust badge, phone call action
+  - [ ] Emergency SOS trigger button
+  - [ ] **Enhancement Integrated**: One-Tap Quick Chat Chips ("I'm parked near the toll booth", "Hazard lights blinking", "Call me when at landmark")
 - [ ] Commit and push
 
 ---
 
 ### Day 33 — Wednesday, 24 September 2026 *(Guide Review Day)*
-**Focus: Job Assignment Flow**
-- [ ] Handle job-assigned socket event on mechanic's device
-- [ ] Show incoming job alert UI to mechanic (Accept / Reject buttons)
-- [ ] On Accept: emit confirmation, create Socket.IO room, begin location tracking
-- [ ] On Reject: notify next mechanic in queue
+**Focus: Emergency Dispatch Alert Modal (Stitch Screen 10)**
+- [ ] Build `Screen 10: Emergency Dispatch Alert Modal` (`client/src/components/DispatchAlertModal.jsx`):
+  - [ ] Full-screen modal triggered by `job_assigned` Socket.IO event
+  - [ ] 30-second circular countdown timer bar with urgent audio chime
+  - [ ] Customer breakdown summary: Issue type badge, vehicle model, exact distance (e.g. 2.4 km), customer landmark note
+  - [ ] Guaranteed minimum payout figure (e.g., "Earn ₹350")
+  - [ ] Action buttons: "Accept Job" (`PATCH /api/requests/:id/accept`) and "Decline" (routes to next mechanic)
+- [ ] On Accept: emit confirmation, join socket room, and launch Turn-by-Turn Navigation
 - [ ] Commit and push
 
 ---
 
 ### Day 34 — Thursday, 25 September 2026
-**Focus: Job Status Updates**
-- [ ] Mechanic can update job status: On the Way → Arrived → In Progress → Completed
-- [ ] Each status update emitted via Socket.IO to user
-- [ ] User sees status banner update in real time
-- [ ] On Completed: close socket room, prompt user to rate mechanic
+**Focus: Turn-by-Turn Navigation & Handshake PIN Stopwatch (Stitch Screens 11 & 12)**
+- [ ] Build `Screen 11: Mechanic Turn-by-Turn Navigation & Route Tracking` (`client/src/pages/MechanicNavigation.jsx`):
+  - [ ] Full-screen navigation HUD with turn instructions, distance remaining, and route polyline
+  - [ ] Prominent "I Have Arrived at Location" action button updating status to `arrived`
+- [ ] Build `Screen 12: Handshake PIN Verification & Active Repair Stopwatch` (`client/src/pages/ActiveRepair.jsx`):
+  - [ ] Numeric 4-digit PIN input prompt: "Ask customer for the 4-digit Handshake PIN"
+  - [ ] Verification hook calling `POST /api/requests/:id/verify-pin`
+  - [ ] Success banner: `PIN MATCHED & VERIFIED ✓`
+  - [ ] Live repair stopwatch clock (`00:14:35`) measuring active job duration
+  - [ ] Consumable parts and extra service adder modal with instant price update
+  - [ ] "Complete Job" action button prompting final invoice generation
 - [ ] Commit and push
 
 ---
 
 ### Day 35 — Friday, 26 September 2026
-**Focus: Rating & Review UI**
-- [ ] Build star rating component (1–5 stars, click to select)
-- [ ] Add text review field
-- [ ] On submit: call POST /api/requests/:id/rate
-- [ ] Show updated trust score on mechanic profile
+**Focus: Itemized Bill, 5-Dimension Rating & Tax Invoice Dossier (Stitch Screen 6 & Tax Invoice)**
+- [ ] Build `Screen 6: Itemized Bill & 5-Dimension Rating Review` (`client/src/pages/JobReview.jsx`):
+  - [ ] Transparent bill breakdown: Base service fee, extra consumables, GST, platform fee, total amount
+  - [ ] Quick tip selector (₹20, ₹50, ₹100, custom)
+  - [ ] 5-dimension rating review: Overall Star Rating (1–5), Punctuality, Work Quality, Politeness, Pricing Transparency
+  - [ ] Text feedback comment box calling `POST /api/requests/:id/rate`
+- [ ] Build `Printable A4 IRDAI Tax Invoice Dossier` (`client/src/pages/TaxInvoice.jsx`):
+  - [ ] Official GST & IRDAI insurance reimbursement compliant invoice format
+  - [ ] Tax invoice number, SAC code (998714 - Maintenance & repair services) / HSN code (401699), customer details, mechanic GSTIN, line-item pricing, digital verification QR code, and print/PDF download action
 - [ ] Commit and push
 
 ---
 
 ### Day 36 — Monday, 29 September 2026
-**Focus: Distance Matrix & ETA (Google Maps API)**
-- [ ] Integrate Google Maps Distance Matrix API
-- [ ] Calculate real driving ETA from mechanic to user on each location update
-- [ ] Display ETA in minutes on tracking screen
+**Focus: Distance Matrix & Citywide Dispatches Matrix (Stitch Screen 16)**
+- [ ] Integrate Google Maps Distance Matrix API for dynamic traffic-aware driving ETA calculation
+- [ ] Build `Screen 16: Live Citywide Dispatches Map & Tabular Matrix` (`client/src/pages/AdminDispatches.jsx`):
+  - [ ] 50/50 split interface: Left half shows real-time city map with all active mechanics and incidents; right half shows interactive live data grid
+  - [ ] Filter dispatches by status (`assigned`, `en_route`, `in_progress`, `critical_sos`)
+  - [ ] Emergency reassign and manual override buttons for admin dispatch operators
 - [ ] Commit and push
 
 ---
 
 ### Day 37 — Tuesday, 30 September 2026
-**Focus: Socket.IO Review & Edge Cases**
-- [ ] Handle mechanic disconnects during active job (show "Reconnecting..." to user)
-- [ ] Handle user disconnects (keep job room alive for 60 seconds)
-- [ ] Test multi-user scenario (2 users, 2 mechanics simultaneously)
+**Focus: Real-Time Edge Cases, Concurrency & State Resilience**
+- [ ] Handle mechanic network disconnects during active job (graceful "Reconnecting..." indicator with 60-second recovery window)
+- [ ] Handle customer page refreshes (restore active job state and PIN from localStorage and server query)
+- [ ] Multi-user concurrency testing (simulate concurrent breakdowns and verify no duplicate assignments)
 - [ ] Commit and push
 
 ---
@@ -519,7 +604,7 @@
 ### Day 44 — Thursday, 9 October 2026
 **Focus: PWA & Notification Polish**
 - [ ] Notification click → open app to job acceptance screen
-- [ ] Test full flow: Request raised → SMS + Push sent to mechanic → Mechanic accepts → Tracking begins
+- [ ] Test full flow: Request raised → Push/Socket sent to mechanic → Mechanic accepts → Tracking begins → Dynamic PIN Handshake verified → Repair completed
 - [ ] Fix any notification timing or delivery issues
 - [ ] Commit and push
 
@@ -700,6 +785,6 @@
 
 ---
 
-*Last updated: 29 August 2026 — after Day 15 completion & Week 3 Diary update*
-*Next session: Sprint 3 / Day 16 — React Router & Frontend Project Structure*
+*Last updated: 25 September 2026 — Sprints 3 & 4 enriched with 19 Stitch UX Screens, In-App PIN Handshake & 3 Enhancements*
+*Next session: Sprint 3 / Day 16 — React Router, Route Architecture & Stitch Component Scaffolding*
 

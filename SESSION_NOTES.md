@@ -2080,4 +2080,97 @@ Executed automated test suite `scratch/test_day15_hardening.js`:
   * Establish clean component folder hierarchy (`pages/`, `components/`, `services/`, `context/`, `hooks/`).
   * Scaffold foundational view components (Login, CustomerDashboard, MechanicDashboard, RequestTracking, AdminPanel).
 
+---
+
+## Day 16 — Monday, 1 September 2026
+
+### Focus: React Router v7, Lucide Icons, Brand Identity & Route Architecture
+
+Today marked the official launch of **Sprint 3 (React UI Foundation & Stitch UX Implementation)**. We established the complete client architectural foundation, installed official production icons, verified brand assets, and scaffolded all 18 views corresponding to the 19 Stitch UX design screens.
+
+---
+
+### Key Architectural Decisions & Deliverables
+
+#### 1. Iconography Standard (`lucide-react` ONLY)
+- **Constraint Imposed**: Strictly NO AI-generated icons, inconsistent vector paths, or arbitrary SVGs.
+- **Implementation**: Installed `lucide-react` (`^1.x.x`) in `client/package.json`. All 18 scaffolded views utilize crisp, standardized 24x24 grid Lucide icons with uniform 2px stroke weight (e.g., `ShieldCheck`, `Wrench`, `Truck`, `Navigation`, `Radio`, `FileText`, `CheckCircle2`, `MapPin`, `Clock`, `Coins`, `Star`, `KeyRound`, `AlertTriangle`).
+
+#### 2. Brand Identity & Typography Integration
+- **Brand Logo Asset**: Located at `client/public/logo.svg` (`/logo.svg`). Directly integrated into the primary application navbar, mobile drawer, and browser tab favicon (`<link rel="icon" type="image/svg+xml" href="/logo.svg" />`).
+- **Typography Standards**: Added Google Fonts preconnect in `client/index.html`:
+  - **`Plus Jakarta Sans`** (weights 600, 700, 800) for Headings, ETAs, Pricing, and Action CTAs.
+  - **`Inter`** (weights 400, 500, 600, 700) for Body copy, Form controls, Data tables, and Inputs.
+
+#### 3. Client Directory Architecture
+Created a modular, scalable directory tree under `client/src/`:
+```
+client/src/
+├── assets/
+├── components/
+│   └── layout/
+│       └── Navbar.jsx           # Global header with logo, role switcher & mobile drawer
+├── context/                     # Ready for Day 18 AuthContext
+├── hooks/                       # Custom React hooks
+├── services/                    # Axios API & Firebase SDK services
+├── pages/
+│   ├── customer/                # Stitch Screens 1–7
+│   │   ├── LoginPage.jsx        # Screen 1: Mobile + OTP with ShieldCheck
+│   │   ├── ServicesPage.jsx     # Screen 2: Breakdown Issue Picker + EV Quick Chips
+│   │   ├── ConfirmPage.jsx      # Screen 3: Slide-Up Confirmation & Offline SMS Fallback
+│   │   ├── RadarPage.jsx        # Screen 4: 5km Sonar Radar Scan
+│   │   ├── TrackingPage.jsx     # Screen 5: Live Tracking, In-App PIN [4][8][2][9], Quick Chat
+│   │   ├── BillPage.jsx         # Screen 6: Itemized Bill, UPI CTA & 5D Trust Rating
+│   │   └── HistoryPage.jsx      # Screen 7: Garage & Past Trip Records
+│   ├── mechanic/                # Stitch Screens 8–13
+│   │   ├── KYCPage.jsx          # Screen 8: Partner Onboarding & Aadhaar/RC Upload
+│   │   ├── DashboardPage.jsx    # Screen 9: Shift Dashboard & Sliding Duty Toggle
+│   │   ├── AlertPage.jsx        # Screen 10: 30s Countdown Emergency Dispatch Modal
+│   │   ├── NavigationPage.jsx   # Screen 11: Turn-by-Turn Navigation HUD
+│   │   ├── ActiveRepairPage.jsx # Screen 12: PIN Verification & Stopwatch Clock
+│   │   └── EarningsPage.jsx     # Screen 13: 7-Day Performance & Earnings Ledger
+│   ├── admin/                   # Stitch Screens 14–16
+│   │   ├── AdminOverviewPage.jsx # Screen 14: Platform KPIs & Volume Chart
+│   │   ├── AdminKYCPage.jsx      # Screen 15: KYC Inspector & Forensic Zoom Modal
+│   │   └── AdminDispatchesPage.jsx # Screen 16: 50/50 Split Map & Matrix
+│   └── common/
+│       ├── TaxInvoicePage.jsx   # Statutory IRDAI Insurance Reimbursement Dossier
+│       └── NotFoundPage.jsx     # 404 Fallback View
+├── App.jsx                      # React Router v7 Route Mapping
+├── main.jsx                     # Vite React root
+└── index.css                    # Foundation CSS
+```
+
+#### 4. Route Mapping (`client/src/App.jsx`)
+Configured React Router v7 (`BrowserRouter`, `Routes`, `Route`) mapping all 18 views with clean URL paths:
+- Customer: `/`, `/services`, `/request/confirm`, `/request/radar`, `/tracking/:id`, `/request/:id/bill`, `/history`
+- Mechanic: `/mechanic/kyc`, `/mechanic/dashboard`, `/mechanic/alert`, `/mechanic/nav/:id`, `/mechanic/job/:id`, `/mechanic/earnings`
+- Admin: `/admin`, `/admin/kyc`, `/admin/dispatches`
+- Statutory: `/invoice/:id`
+- Wildcard 404: `*`
+
+#### 5. Verification & Build
+- Tested `vite build` in `client/`:
+  - **Modules Transformed**: 1,911
+  - **Build Time**: 285ms
+  - **Errors / Warnings**: 0
+  - **Production Assets**: `dist/index.html` (0.80 kB), `dist/assets/index-*.js` (322 kB), `dist/assets/index-*.css` (1.78 kB).
+
+---
+
+### Current Status
+- **Sprint 1 (Days 1–5)**: 100% Complete.
+- **Sprint 2 (Days 6–15)**: 100% Complete.
+- **Sprint 3 (Days 16–25)**: Day 16 Complete (10% of Sprint 3).
+- **Frontend Architecture**: Ready for Day 17 (Design System Tokens & Atomic Components).
+
+---
+
+### Next Step
+* **Day 17 — Tuesday, 2 September 2026**:
+  * Implement CSS design tokens in `index.css` following `DESIGN.md` (Swiggy/Zomato clean white aesthetics, zero neon glows).
+  * Build reusable atomic components (`Button`, `Card`, `Badge`, `PulseDot`) with `lucide-react` icons.
+  * Verify responsive layouts across desktop and mobile viewports.
+
+
 
