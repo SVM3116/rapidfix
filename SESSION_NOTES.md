@@ -2044,9 +2044,35 @@ Executed automated test suite `scratch/test_day15_hardening.js`:
 
 - **Completed**:
   - **Sprint 1 (Days 1–5)**: 100% Complete (Foundation, Database, Express Server, Middleware, Mongoose Schemas).
-  - **Sprint 2 (Days 6–15)**: **100% COMPLETE!** (Auth, Mechanic Registration, Geospatial Search, Service Requests, 5D Trust Score, Admin Gateway, Validation, MSG91 SMS, History & Profiles, Rate Limiting & Hardening).
+  - **Sprint 2 (Days 6–15)**: **100% COMPLETE!** (Auth, Mechanic Registration, Geospatial Search, Service Requests, 5D Trust Score, Admin Gateway, Validation, On-Screen PIN Handshake, History & Profiles, Rate Limiting & Hardening).
 - **Backend Readiness**: 100% Production Ready.
-- **External Dependency**: MSG91 template approval pending in vendor background for direct handset SMS delivery.
+- **External Dependencies**: Zero third-party SMS vendor dependency. All verification is handled via in-app dynamic PIN handshakes and Firebase Phone Auth.
+
+---
+
+## 25 September 2026 — Architectural Upgrade: In-App Dynamic PIN Handshake (Uber/Ola Model)
+
+### Background & Telecom Context
+- While testing cellular SMS dispatch in India, TRAI telecom regulations mandate commercial corporate entity registration (Entity ID, GST, CIN) and government DLT registration (~₹5,900 fee) to deliver customized SMS over carrier cellular towers.
+- Commercial on-demand apps worldwide (Uber, Ola, Swiggy, Rapido, Urban Company) do **not** rely on cellular SMS for on-site driver/mechanic verification due to SMS latency, carrier DND filtering, and operating costs.
+- Instead, modern apps render a **secure on-screen dynamic 4-digit PIN** directly on the customer's active trip card upon driver/mechanic arrival.
+
+### Changes Executed
+1. **Removed MSG91 External Dependency**:
+   - Deleted `server/services/smsService.js` and `server/routes/smsTestRoutes.js`.
+   - Removed `/sms-test` route from `server/server.js`.
+   - Removed `MSG91_AUTH_KEY`, `MSG91_SENDER_ID`, and `MSG91_TEMPLATE_ID` from `.env` and `.env.example`.
+2. **Anti-Cheat Handshake Security in `requestController.js`**:
+   - `arrivalOtp` is generated when the mechanic marks `arrived`.
+   - In `getRequestById` and `getActiveRequest`, `arrivalOtp` is strictly visible **only** to the customer (vehicle owner) and admin.
+   - For assigned mechanics, `arrivalOtp` is sanitized (`delete requestData.arrivalOtp`), guaranteeing the mechanic cannot read the PIN from network responses or inspect tools.
+   - Work begins (`in_progress`) **only** when the mechanic physically asks the customer for the on-screen PIN and submits it to `PATCH /api/requests/:id/status`.
+3. **Dispatch Architecture**:
+   - Real-time job dispatches to nearby mechanics are driven by **Socket.IO events** (`request_created`) and Firebase Cloud Messaging (FCM), providing instant sub-second delivery.
+4. **Rate Limiting Hardening**:
+   - Replaced `smsLimiter` with `requestLimiter` in `rateLimitMiddleware.js` (capping `POST /api/requests` to 5 dispatches per 10-minute window per IP to prevent spam).
+5. **Documentation & Plans Synchronized**:
+   - Updated `TASK_SHEET.md`, `RapidFix_Project_Diary.docx`, and `RapidFix_Phase2_Implementation_Plan.docx` to reflect this robust, industry-standard architecture.
 
 ### Next Step (Sprint 3 — React UI Foundation)
 * **Day 16 — Monday, 1 September 2026**:

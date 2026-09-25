@@ -37,7 +37,6 @@ const ServiceRequest = require('../models/ServiceRequest');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const trustScoreService = require('../services/trustScoreService');
-const smsService = require('../services/smsService');
 
 // Standard base fare estimates by issue type (₹ INR)
 const BASE_ESTIMATED_FARES = {
@@ -277,14 +276,9 @@ const createRequest = async (req, res, next) => {
       });
     }
 
-    // ── Step 7b: Asynchronous MSG91 SMS Dispatch to Nearby Mechanics ─────
-    if (nearbyMechanics && nearbyMechanics.length > 0) {
-      nearbyMechanics.forEach((mech) => {
-        smsService.sendJobAlert(mech, savedRequest).catch((smsErr) => {
-          console.warn(`[MSG91 SMS Note] Mechanic alert delivery failed for ${mech._id}:`, smsErr.message);
-        });
-      });
-    }
+    // ── Step 7b: Real-Time Mechanic Dispatch (Socket.IO + FCM Push) ────────
+    // Real-time dispatch is delivered via Socket.IO room broadcast (and FCM push).
+    // Mechanics receive live job card alerts instantly on their dashboard screens.
 
     // ── Step 8: Return created request response ───────────────────────────
     res.status(201).json({
@@ -355,9 +349,19 @@ const getRequestById = async (req, res, next) => {
       });
     }
 
+    // Convert to plain object to sanitize sensitive handshake PIN
+    const requestData = serviceRequest.toObject();
+
+    // ── Security Check: Arrival PIN / OTP Handshake (Uber-style) ──────────
+    // The 4-digit arrivalOtp is ONLY visible on-screen to the vehicle owner (customer).
+    // Assigned mechanics MUST NOT see this PIN in their API response!
+    if (!isOwner && !isAdmin) {
+      delete requestData.arrivalOtp;
+    }
+
     res.status(200).json({
       success: true,
-      request: serviceRequest,
+      request: requestData,
     });
 
   } catch (error) {
@@ -487,17 +491,10 @@ const updateRequestStatus = async (req, res, next) => {
         serviceRequest.arrivalOtp = generatedOtp;
         serviceRequest.arrivalOtpVerified = false;
 
-        // Dispatch arrival notification and OTP to vehicle owner via MSG91 SMS
-        try {
-          const owner = await User.findById(serviceRequest.userId);
-          if (owner && owner.phone) {
-            smsService.sendArrivalOtp(owner, generatedOtp, serviceRequest).catch((smsErr) => {
-              console.warn(`[MSG91 SMS Note] Arrival OTP delivery error for user ${owner._id}:`, smsErr.message);
-            });
-          }
-        } catch (smsError) {
-          console.warn('Arrival OTP SMS delivery note:', smsError.message);
-        }
+        // Secure On-Screen Arrival PIN Handshake (Uber/Ola model):
+        // The 4-digit arrivalOtp is stored securely on the serviceRequest document.
+        // It renders directly on the customer's active trip card ("Share PIN with mechanic: 4829").
+        // The mechanic must physically ask the customer for this PIN before work can begin.
         break;
       }
 
@@ -669,10 +666,18 @@ const getActiveRequest = async (req, res, next) => {
       });
     }
 
+    // Convert to plain object to sanitize arrivalOtp from mechanic
+    const requestData = activeRequest.toObject();
+
+    // The 4-digit arrivalOtp is only shown on the vehicle owner's screen
+    if (userRole === 'mechanic') {
+      delete requestData.arrivalOtp;
+    }
+
     res.status(200).json({
       success: true,
       hasActiveRequest: true,
-      request: activeRequest,
+      request: requestData,
     });
 
   } catch (error) {

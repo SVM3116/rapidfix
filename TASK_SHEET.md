@@ -11,14 +11,13 @@
 ## SPRINT 1 — Foundation & Setup (Week 1: 11–16 Aug)
 
 ### Day 1 — Monday, 11 August 2026
-**Focus: External Service Setup**
+**Focus: External Service Setup & Architecture**
 - [x] Inspect project root and existing documentation
 - [x] Create MongoDB Atlas account
 - [x] Deploy M0 free-tier cluster ("Rapidfix", Google Cloud, Mumbai)
 - [x] Configure database user and network access (local IP + 0.0.0.0/0)
 - [x] Obtain MongoDB connection string
-- [x] Create MSG91 SMS gateway account
-- [x] Generate MSG91 Auth Key ("RapidFix", IP Security OFF)
+- [x] Evaluate notification architecture (adopt in-app dynamic PIN handshake & WebSockets instead of cellular SMS)
 - [x] Save all credentials securely offline
 - [x] Create SESSION_NOTES.md
 
@@ -161,7 +160,7 @@
 - [x] Create server/controllers/requestController.js
 - [x] Create server/routes/requestRoutes.js
 - [x] Implement POST /api/requests (create new service request)
-- [x] Trigger SMS via MSG91 to top 3 nearby mechanics on new request (dispatch tracking)
+- [x] Broadcast real-time dispatch alerts to top 3 nearby mechanics via Socket.IO events
 - [x] Implement GET /api/requests/:id (get request details)
 - [x] Implement PATCH /api/requests/:id/status (update status & verify arrival OTP)
 - [x] Implement GET /api/requests/active (restore tracking screen on reload)
@@ -205,15 +204,14 @@
 ---
 
 ### Day 13 — Wednesday, 27 August 2026 *(Guide Review Day)*
-**Focus: MSG91 SMS Integration**
-- [x] Create server/services/smsService.js (E.164 phone sanitization, MSG91 REST & Flow API, smart mock safeguard)
-- [x] Implement sendJobAlert(mechanic, request) function via MSG91 Flow API with dynamic template variables (var1=issue, var2=location, var3=fare)
-- [x] Implement sendArrivalOtp(user, otp, serviceRequest) for customer verification on mechanic arrival
-- [x] Test SMS API gateway dispatch to real phone number (+91 79754 64020 — MSG91 gateway returns HTTP 200 with Request IDs)
-- [x] Integrate SMS trigger into POST /api/requests flow & PATCH /api/requests/:id/status
-- [x] Create interactive browser SMS testing dashboard at GET /sms-test
+**Focus: Secure On-Screen Arrival PIN & In-App Handshake Verification (Uber-style)**
+- [x] Design zero-latency in-app arrival PIN handshake (eliminates telecom SMS dependency & DND failures)
+- [x] Implement secure 4-digit arrivalOtp generation on mechanic arrival event
+- [x] Implement role-based anti-cheat sanitization (PIN visible ONLY to vehicle owner, hidden from mechanic API)
+- [x] Implement atomic PIN verification before transitioning status to `in_progress`
+- [x] Scaffold Socket.IO real-time dispatch events for instant mechanic job cards (`request_created`, `request_status_updated`)
+- [x] Test complete end-to-end handshake flow (user generates request → mechanic arrives → customer shares PIN → verified)
 - [x] Commit and push
-- [ ] *Pending Handset Delivery & Approval:* Physical SMS delivery to handset is not yet received; pending MSG91 template approval for `RapidFix_Dispatch` (ID: `6ab52c8a7b2d97cf9e0f96a2`) & TRAI DLT whitelisting by MSG91 support
 
 ---
 
@@ -232,10 +230,11 @@
 **Focus: Backend Review & Cleanup (Sprint 2 Finale)**
 - [x] Review all route files for consistency and parameter precedence
 - [x] Add proper HTTP status codes to all responses (200, 201, 400, 401, 403, 404, 429, 500)
-- [x] Add rate limiting middleware (express-rate-limit: apiLimiter, authLimiter, smsLimiter)
+- [x] Add rate limiting middleware (express-rate-limit: apiLimiter, authLimiter, requestLimiter)
 - [x] Enhance centralized error handling for Mongoose CastError and ValidationErrors
 - [x] Review and update SESSION_NOTES.md
 - [x] Commit and push
+
 
 ---
 

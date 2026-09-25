@@ -57,18 +57,18 @@ const authLimiter = rateLimit({
   },
 });
 
-// ── SMS Dispatch Rate Limiter ─────────────────────────────────────────────────
-// Applied to breakdown emergency broadcast & SMS trigger endpoints to prevent credit drain
-const smsLimiter = rateLimit({
+// ── Emergency Breakdown Request Rate Limiter ──────────────────────────────────
+// Applied to POST /api/requests to prevent malicious dispatch flooding
+const requestLimiter = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutes window
-  max: 5, // Limit each IP to 5 SMS broadcasts per 10 minutes
+  max: 5, // Limit each IP to 5 requests per 10 minutes
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) => process.env.NODE_ENV === 'test',
   handler: (req, res, next, options) => {
     res.status(options.statusCode).json({
       success: false,
-      message: 'SMS dispatch rate limit exceeded. Please wait 10 minutes before requesting more SMS alerts.',
+      message: 'Too many breakdown requests created from this IP. Please wait 10 minutes before submitting another request.',
     });
   },
 });
@@ -76,5 +76,6 @@ const smsLimiter = rateLimit({
 module.exports = {
   apiLimiter,
   authLimiter,
-  smsLimiter,
+  requestLimiter,
 };
+

@@ -33,6 +33,7 @@ const router = express.Router();
 
 // Auth middleware — verifies JWT before allowing access
 const { protect } = require('../middleware/authMiddleware');
+const { requestLimiter } = require('../middleware/rateLimitMiddleware');
 const {
   validateCreateRequest,
   validateUpdateStatus,
@@ -58,8 +59,10 @@ const {
  * POST /api/requests
  * Creates a new roadside assistance request with user GPS coordinates,
  * issue description, and vehicle snapshot.
+ * Protected by rate limiting (max 5 requests per 10 min window).
  */
-router.post('/', protect, validateCreateRequest, createRequest);
+router.post('/', protect, requestLimiter, validateCreateRequest, createRequest);
+
 
 /**
  * GET /api/requests/active
