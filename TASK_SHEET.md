@@ -263,17 +263,20 @@
 
 ### Day 17 — Tuesday, 2 September 2026
 **Focus: Global Styles & Stitch Design System Tokens**
-- [ ] Import Google Fonts in `index.html`: `Plus Jakarta Sans` (headings, ETAs, prices) and `Inter` (body, inputs, tables)
-- [ ] Define CSS design tokens in `index.css` following `DESIGN.md` (Swiggy/Zomato clean white aesthetics, zero neon glows):
-  - [ ] Core Palette: `--primary-amber: #EA580C`, `--primary-amber-dark: #A33900`, `--trust-blue: #1D4ED8`, `--emerald-green: #059669`, `--slate-900: #0F172A`, `--surface-bg: #FAF8FF` / `#F8FAFC`, `--card-bg: #FFFFFF`
-  - [ ] Geometry & Borders: `--radius-xl: 16px` (`rounded-xl`), 1px hairline solid borders (`#E2E8F0`), soft ambient elevation shadows (`0 4px 14px rgba(15,23,42,0.06)`)
-- [ ] Build reusable atomic components using `lucide-react` icons and `/logo.svg`:
-  - [ ] `Navbar`: Clean header featuring `/logo.svg`, user role indicator, and notification bell
-  - [ ] `Button`: Primary amber CTA, secondary ghost, danger SOS pill
-  - [ ] `Card`: Clean elevated card with 16px radius and hairline border
-  - [ ] `Badge`: Emerald green verified, amber in-progress, slate muted
-  - [ ] `PulseDot`: Live radar and online status beacon
-- [ ] Commit and push
+- [x] Import Google Fonts in `index.html`: `Plus Jakarta Sans` (headings, ETAs, prices) and `Inter` (body, inputs, tables)
+- [x] Define CSS design tokens in `index.css` following `DESIGN.md` (Swiggy/Zomato clean white aesthetics, zero neon glows):
+  - [x] Core Palette: `--primary-amber: #EA580C`, `--primary-amber-dark: #A33900`, `--trust-blue: #1D4ED8`, `--emerald-green: #059669`, `--slate-900: #0F172A`, `--surface-bg: #FAF8FF` / `#F8FAFC`, `--card-bg: #FFFFFF`
+  - [x] Geometry & Borders: `--radius-xl: 16px` (`rounded-xl`), 1px hairline solid borders (`#E2E8F0`), soft ambient elevation shadows (`0 4px 14px rgba(15,23,42,0.06)`)
+- [x] Build reusable atomic components using `lucide-react` icons and `/logo.svg`:
+  - [x] `Navbar`: Clean header featuring `/logo.svg`, user role indicator, notification bell, and tokens link
+  - [x] `Button`: Primary amber CTA, secondary ghost, danger SOS pill, loading spinner
+  - [x] `Card`: Clean elevated card with 16px radius and hairline border, interactive hover states
+  - [x] `Badge`: Emerald green verified, amber in-progress, slate muted, with Lucide icons
+  - [x] `PulseDot`: Live radar and online status beacon with CSS radar ring animations
+  - [x] `Input`: 48px mobile touch targets, amber focus ring, prefix icons, error states
+  - [x] `MobileContainer`: Responsive roadside device frame (440px on desktop, 100% on phone)
+- [x] Create Design System Showcase page at `/design-system` for live visual inspection
+- [x] Commit and push
 
 ---
 

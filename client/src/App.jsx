@@ -26,6 +26,7 @@ import AdminDispatchesPage from './pages/admin/AdminDispatchesPage';
 
 // Common & Statutory Pages
 import TaxInvoicePage from './pages/common/TaxInvoicePage';
+import DesignSystemPage from './pages/common/DesignSystemPage';
 import NotFoundPage from './pages/common/NotFoundPage';
 
 export default function App() {
@@ -35,6 +36,9 @@ export default function App() {
         <Navbar />
         <main style={styles.mainContent}>
           <Routes>
+            {/* Design System Tokens Showcase (Day 17) */}
+            <Route path="/design-system" element={<DesignSystemPage />} />
+
             {/* Customer Routes (Screens 1 to 7) */}
             <Route path="/" element={<LoginPage />} />
             <Route path="/login" element={<Navigate to="/" replace />} />

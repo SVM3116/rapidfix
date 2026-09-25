@@ -120,6 +120,9 @@ export default function Navbar() {
 
         {/* Right Action Icons & Mobile Toggle */}
         <div style={styles.rightActions}>
+          <Link to="/design-system" style={styles.designSystemPill} title="Day 17 Design System Tokens">
+            Design Tokens
+          </Link>
           <Link to="/invoice/test-req-1" style={styles.invoicePill} title="IRDAI Tax Invoice Dossier">
             Tax Invoice
           </Link>
@@ -136,6 +139,11 @@ export default function Navbar() {
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div style={styles.mobileMenu}>
+          <div style={styles.mobileSection}>
+            <Link to="/design-system" style={{ ...styles.mobileLink, fontWeight: 700, color: 'var(--primary-600)' }} onClick={() => setMobileMenuOpen(false)}>
+              ✦ Day 17: Design System Showcase
+            </Link>
+          </div>
           <div style={styles.mobileSection}>
             <p style={styles.mobileSectionTitle}>Vehicle Owner Experience</p>
             <Link to="/" style={styles.mobileLink} onClick={() => setMobileMenuOpen(false)}>
@@ -304,6 +312,17 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '0.75rem'
+  },
+  designSystemPill: {
+    fontSize: '0.75rem',
+    fontWeight: '700',
+    color: '#EA580C',
+    backgroundColor: '#FFF7ED',
+    border: '1px solid #FED7AA',
+    padding: '0.35rem 0.75rem',
+    borderRadius: '9999px',
+    textDecoration: 'none',
+    display: 'inline-block'
   },
   invoicePill: {
     fontSize: '0.75rem',

@@ -2161,16 +2161,77 @@ Configured React Router v7 (`BrowserRouter`, `Routes`, `Route`) mapping all 18 v
 ### Current Status
 - **Sprint 1 (Days 1–5)**: 100% Complete.
 - **Sprint 2 (Days 6–15)**: 100% Complete.
-- **Sprint 3 (Days 16–25)**: Day 16 Complete (10% of Sprint 3).
-- **Frontend Architecture**: Ready for Day 17 (Design System Tokens & Atomic Components).
+- **Sprint 3 (Days 16–25)**: Day 16 & Day 17 Complete (20% of Sprint 3).
+- **Design System Readiness**: 100% Complete (Tokens, Atomic Components, and Mobile Container live).
+
+---
+
+## Day 17 — Tuesday, 2 September 2026
+
+### Focus: Global Styles & Stitch Design System Tokens
+
+Today we implemented the complete **RapidFix Master Design System** in `client/src/index.css` and built the library of atomic UI components (`Button`, `Card`, `Badge`, `PulseDot`, `Input`, `MobileContainer`) powered by `lucide-react` icons. We also built an interactive visual showcase at `/design-system` for instant browser inspection.
+
+---
+
+### Key Deliverables & Components Built
+
+#### 1. Master CSS Tokens (`client/src/index.css`)
+- **Typography Tokens**:
+  - `--font-heading`: `'Plus Jakarta Sans', sans-serif` (weights 600, 700, 800) for headlines, ETAs, pricing.
+  - `--font-body`: `'Inter', sans-serif` (weights 400, 500, 600) for readable body copy, form inputs, and tables.
+- **Color Tokens**:
+  - Primary Roadside Amber: `--primary-500: #EA580C`, `--primary-600: #C2410C`, `--primary-50: #FFF7ED`.
+  - Trust Security Blue: `--blue-500: #1D4ED8`, `--blue-50: #EFF6FF`.
+  - Verified Emerald Green: `--green-500: #059669`, `--green-50: #ECFDF5`.
+  - Emergency SOS Red: `--red-500: #DC2626`, `--red-50: #FEF2F2`.
+  - Slate Hierarchy: `--slate-900: #0F172A`, `--slate-700: #334155`, `--slate-500: #64748B`, `--slate-200: #E2E8F0` (standard 1px hairline border).
+  - Backgrounds: Clean white card `--bg-card: #FFFFFF` and subtle background `--bg-page: #FAF8FF`.
+- **Radii & Ambient Shadows**:
+  - Standard card radius: `--radius-xl: 16px` (`rounded-xl`).
+  - Ambient soft shadows: `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--shadow-modal` (zero neon glows).
+- **Keyframe Animations**: `pulseBeacon`, `pulseRadarRing`, `spin`, `slideUpModal`, `fadeIn`.
+
+#### 2. Atomic UI Component Library (`client/src/components/ui/`)
+- **`<Button />`**:
+  - Variants: `primary` (Amber fill), `secondary` (White + hairline border), `danger` (Red SOS), `ghost`, `outline`, `success`.
+  - Sizes: `sm` (36px), `md` (44px min tap target), `lg` (52px full-width mobile CTA).
+  - Features: Embedded `lucide-react` icons, animated SVG spinner for async operations, disabled states.
+- **`<Card />`**:
+  - Clean white `#FFFFFF` surface, 16px radius, 1px solid `#E2E8F0` hairline border.
+  - Variants: `default`, `flat`, `accent` (left priority border), `elevated`.
+  - Interactive hover state: subtle -2px lift and shadow enhancement.
+- **`<Badge />`**:
+  - Status indicators: `success` (Aadhaar verified), `warning` (Arriving in 12 min), `danger` (SOS breakdown), `info` (5km coverage), `primary` (Towing), `neutral` (Offline).
+  - Optional animated dot indicator and Lucide icon.
+- **`<PulseDot />`**:
+  - Live animated beacons (`green` for mechanic online, `amber` for repair timer, `blue` for radar, `red` for SOS dispatch).
+- **`<Input />`**:
+  - Mobile touch-compliant (48px height), amber focus ring (`2px solid #EA580C`), prefix support (`+91`), Lucide prefix icons, label, helper text, and error states.
+- **`<MobileContainer />`**:
+  - Mobile-first responsive wrapper: stretches to 100% on actual mobile devices with dynamic viewport height, and renders as a neat centered phone card (max-width 440px) on desktop browsers.
+
+#### 3. Interactive Design System Showcase (`/design-system`)
+- Built `client/src/pages/common/DesignSystemPage.jsx`.
+- Added "Design Tokens" link to the desktop navbar and mobile drawer.
+- Users can visually test every button, input, badge, hover state, and spinner live in their browser.
+
+---
+
+### Current Status
+- **Sprint 1 (Days 1–5)**: 100% Complete.
+- **Sprint 2 (Days 6–15)**: 100% Complete.
+- **Sprint 3 (Days 16–25)**: Day 16 & Day 17 Complete (20% of Sprint 3).
+- **Frontend Readiness**: UI tokens, atomic components, and responsive mobile container ready for screen construction.
 
 ---
 
 ### Next Step
-* **Day 17 — Tuesday, 2 September 2026**:
-  * Implement CSS design tokens in `index.css` following `DESIGN.md` (Swiggy/Zomato clean white aesthetics, zero neon glows).
-  * Build reusable atomic components (`Button`, `Card`, `Badge`, `PulseDot`) with `lucide-react` icons.
-  * Verify responsive layouts across desktop and mobile viewports.
+* **Day 18 — Wednesday, 3 September 2026**:
+  * Set up Firebase Phone Auth SDK in `client/src/services/firebase.js`.
+  * Configure invisible reCAPTCHA container and `+91` Indian mobile validation.
+  * Create `AuthContext.jsx` for global user role management (`customer`, `mechanic`, `admin`) and JWT sync.
+  * Implement `<ProtectedRoute />` route guard for role-based access.
 
 
 
