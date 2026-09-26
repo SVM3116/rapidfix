@@ -2,13 +2,16 @@
 // Must have 4 parameters (err, req, res, next) — Express identifies this as an error handler
 // Usage: app.use(errorHandler) — must be registered LAST in server.js
 
+const logger = require('../config/logger');
+
 const errorHandler = (err, req, res, next) => {
-  // Log the full error stack in development for debugging
-  if (process.env.NODE_ENV === 'development') {
-    console.error('ERROR:', err.stack);
-  } else {
-    console.error('ERROR:', err.message);
-  }
+  // Structured Winston error logging with request context
+  logger.error(`[Error Handler] ${req.method} ${req.originalUrl}: ${err.message}`, {
+    method: req.method,
+    url: req.originalUrl,
+    ip: req.ip,
+    stack: err.stack,
+  });
 
   // Handle Mongoose CastError (invalid ObjectId)
   let statusCode = err.statusCode || err.status || 500;

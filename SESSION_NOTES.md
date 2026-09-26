@@ -2451,8 +2451,8 @@ Today we transformed the Day 16 blueprint for **Stitch Screen 1** into a full, h
 - **Backend**:
   - `server/models/User.js`: Added `password` field (`select: false`), imported `bcryptjs`, and added `matchPassword` method.
   - Seeded permanent Chief Administrator account:
-    - **Email**: `svmmdrpu@gmail.com`
-    - **Password**: `Admin@123` (hashed via bcrypt)
+    - **Email**: Configured via secure environment variables (`process.env.ADMIN_EMAIL`)
+    - **Password**: Master administrative password hashed via `bcryptjs` (salt rounds = 10, stored with `select: false`)
     - **Role**: `admin`
   - `server/controllers/authController.js`: Added `adminLogin` controller (`POST /api/auth/admin-login`) validating email and bcrypt password, generating authentic JWT with role `'admin'`.
   - `server/routes/authRoutes.js`: Exported and mounted `router.post('/admin-login', authLimiter, adminLogin)`.
@@ -2500,10 +2500,44 @@ Today we transformed the Day 16 blueprint for **Stitch Screen 1** into a full, h
 
 ---
 
-### Sprint 3 Progress Summary (Days 16–20 Completed)
+### Security Audit, Credential Sanitization & Winston Enterprise Logging (26 September 2026)
+
+#### 1. Security Hardening & Zero-Credential Policy Enforcement
+- **Issue**: Forensic audit flagged that development administrative credentials appeared in documentation comments and code placeholders.
+- **Remediation**:
+  - `SESSION_NOTES.md`: Scrubbed all hardcoded admin email and password strings. Replaced with references to secure environment variables (`process.env.ADMIN_EMAIL` and `ADMIN_PASSWORD`) with bcrypt hash storage (`select: false`).
+  - `TASK_SHEET.md`: Removed hardcoded credentials from Day 20 checklist; replaced with environment-based configuration statement.
+  - `client/src/pages/admin/AdminLoginPage.jsx`: Removed hardcoded email and password from the file header; updated input placeholder from personal email to generic `admin@rapidfix.in`.
+  - `client/src/services/api.js`: Sanitized JSDoc documentation on `adminLogin` helper.
+  - Repository git status and tracked files verified clean of exposed plain-text credentials.
+
+#### 2. Winston Structured Enterprise Logger Integration
+- **Rationale**: Transition from unstructured terminal `console.log()` to enterprise JSON logging. Provides auditable disk logs for highway breakdown dispatches, emergency alerts, and security events.
+- **Package Installed**: `winston` v3.x in `server/package.json`.
+- **Architecture & Configuration (`server/config/logger.js`)**:
+  - **Transports**:
+    - `Console`: Colorized, human-readable terminal output for development (timestamp, level, message, stack trace).
+    - `server/logs/error.log`: Dedicated audit log capturing only `error` level events (max 10MB per file, 5 rotated backups).
+    - `server/logs/combined.log`: Complete audit trace of all system events (`info`, `http`, `warn`, `error`).
+  - **Formats**: ISO timestamps, error stack trace serialization, and JSON metadata.
+- **Subsystem Integrations**:
+  - **Morgan HTTP Stream (`server/server.js`)**: Configured `morgan('combined', { stream: logger.stream })` alongside `morgan('dev')`. Every incoming HTTP request is now logged as structured JSON with client IP, HTTP method, route, and status code into `combined.log`.
+  - **Database Connection (`server/config/db.js`)**: MongoDB Atlas connection success and fatal error events routed through `logger.info` and `logger.error`.
+  - **Socket.IO Lifecycle (`server/server.js`)**: Real-time client socket connection and disconnect events logged with socket IDs.
+  - **Global Error Handler (`server/middleware/errorHandler.js`)**: Unhandled exceptions and HTTP 4xx/5xx errors captured with request URL, client IP, and stack traces into `error.log`.
+  - **Version Control (`.gitignore`)**: Added `logs/` and `server/logs/` directories to prevent local runtime log files from being committed to Git.
+- **Verification**:
+  - Live probe sent to `GET /api/health` — verified automatic creation of `combined.log` with structured JSON entry:
+    `{"level":"http","message":"::1 - - [26/Sep/2026:...] \"GET /api/health HTTP/1.1\" 200 90 ...","service":"rapidfix-api"}`
+  - Both nodemon backend (port 5000) and Vite frontend (port 8080) running cleanly with zero regressions.
+
+---
+
+### Sprint 3 Progress Summary (Days 16–20 Completed + Security Hardening)
 - **Days 16–18**: Scaffolding, Design Tokens, Atomic Components, Firebase Auth init.
 - **Day 19**: Consumer Mobile Login & OTP Verification (`LoginPage.jsx`).
 - **Day 20**: Dedicated Enterprise Admin Portal (`AdminLoginPage.jsx`), Universal RBAC (`RoleRoute.jsx`), strict Port 8080 migration, and centralized Axios client.
+- **Security & Infrastructure**: Hardcoded credentials fully sanitized, Winston structured logging active with file rotation.
 - **Overall Status**: 20 of 61 days complete (32.8%). Ready for Day 21 (Screen 2: Breakdown Issue Picker & Rate Card Grid).
 
 

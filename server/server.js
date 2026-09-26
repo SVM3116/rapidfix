@@ -10,6 +10,7 @@ const morgan = require('morgan');
 const { Server } = require('socket.io');
 
 const connectDB = require('./config/db');
+const logger = require('./config/logger');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 // Initialize Firebase Admin SDK on server start
@@ -58,8 +59,9 @@ app.use(helmet({
   contentSecurityPolicy: false,
 }));
 
-// Logging: Log every request to the terminal (method, path, status, time)
+// Logging: Log requests to terminal and stream structured HTTP logs into Winston
 app.use(morgan('dev'));
+app.use(morgan('combined', { stream: logger.stream }));
 
 // ─── Socket.IO Setup ─────────────────────────────────────────────────────────
 const io = new Server(server, {
@@ -70,10 +72,10 @@ const io = new Server(server, {
 });
 
 io.on('connection', (socket) => {
-  console.log(`Socket connected: ${socket.id}`);
+  logger.info(`Socket connected: ${socket.id}`);
 
   socket.on('disconnect', () => {
-    console.log(`Socket disconnected: ${socket.id}`);
+    logger.info(`Socket disconnected: ${socket.id}`);
   });
 });
 
@@ -127,6 +129,6 @@ app.use(errorHandler);   // Handles all errors passed via next(err)
 // ─── Start Server ─────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
-  console.log(`RapidFix server running on port ${PORT}`);
-  console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+  logger.info(`RapidFix server running on port ${PORT}`);
+  logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
 });

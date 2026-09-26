@@ -165,7 +165,7 @@ export const authAPI = {
   /**
    * Enterprise Administrator Login with Email and Password.
    *
-   * @param {string} email - Admin email (e.g. svmmdrpu@gmail.com)
+   * @param {string} email - Admin email (e.g. admin@rapidfix.in)
    * @param {string} password - Master admin password
    * @returns {Promise<{success: boolean, token: string, user: Object}>}
    */

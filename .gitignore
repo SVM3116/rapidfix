@@ -20,6 +20,8 @@ Thumbs.db
 
 # Logs
 *.log
+logs/
+server/logs/
 npm-debug.log*
 
 # Word temp files

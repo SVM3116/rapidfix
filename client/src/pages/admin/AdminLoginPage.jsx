@@ -8,9 +8,9 @@
  * Strictly isolated from consumer mobile OTPs.
  * Authenticates certified platform operators using verified email and encrypted password.
  *
- * CREDENTIALS CONFIGURED:
- * - Admin Email: svmmdrpu@gmail.com
- * - Password:    Admin@123
+ * CREDENTIALS MANAGEMENT:
+ * Managed via secure environment variables (ADMIN_EMAIL) and bcrypt-hashed storage.
+ * Strict RBAC guards prevent unauthorized elevation.
  *
  * DESIGN AESTHETICS:
  * - 100% matched to RapidFix Light Theme & Stitch Split-Hero Architecture
@@ -242,7 +242,7 @@ export default function AdminLoginPage() {
                       setEmail(e.target.value);
                       setErrorMessage('');
                     }}
-                    placeholder="e.g. svmmdrpu@gmail.com"
+                    placeholder="e.g. admin@rapidfix.in"
                     required
                     style={styles.textInputField}
                     autoFocus

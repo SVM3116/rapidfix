@@ -317,7 +317,7 @@
 - [x] Implement request interceptor (attach JWT Bearer token to every request)
 - [x] Implement response interceptor (handle 401 token expiry → clear state & redirect to Login)
 - [x] Dedicated Admin Portal (`/admin/login`):
-  - [x] Clean email + password credentials authentication (`svmmdrpu@gmail.com` / `Admin@123`)
+  - [x] Clean email + password credentials authentication (configured via secure environment variables & bcrypt hash)
   - [x] Removed phone/OTP requirement for Admin; public login page strictly consumer/driver & mechanic partner
   - [x] Backend bcrypt verification & authentic JWT generation with `role: 'admin'`
 - [x] Universal Role-Based Access Control (`RoleRoute.jsx`):
@@ -326,6 +326,12 @@
   - [x] Admin logged in → only allowed on Admin pages (`/admin`, `/admin/kyc`, etc.)
   - [x] Unauthenticated guests redirected to `/` (or `/admin/login` for admin pages)
 - [x] Test end-to-end API integration between React and Express backend
+- [x] Security Hardening & Enterprise Logging (Post-Review):
+  - [x] Purged all hardcoded administrative credentials from documentation and codebase
+  - [x] Integrated Winston structured logging (`server/config/logger.js`) with console, `combined.log`, and `error.log` transports
+  - [x] Streamed Morgan HTTP request logger into Winston transport
+  - [x] Integrated Winston into MongoDB connection events and global error handler
+  - [x] Excluded `logs/` and `server/logs/` in `.gitignore`
 - [x] Update SESSION_NOTES.md and documentation
 
 ---
