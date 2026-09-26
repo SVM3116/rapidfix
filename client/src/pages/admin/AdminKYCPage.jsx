@@ -1,68 +1,131 @@
+/**
+ * ============================================================================
+ * FILE: client/src/pages/admin/AdminKYCPage.jsx
+ * ============================================================================
+ *
+ * WHAT IS THIS SCREEN?
+ * This is Stitch Screen 15 (Day 25) — Admin KYC Moderation Inspector.
+ * Operations administrators inspect mechanic onboarding documents: side-by-side
+ * Aadhaar DigiLocker records vs State Commercial Driving Licences, with
+ * forensic zoom (1x to 4x), rotation (90°), and OCR confidence matching.
+ *
+ * WHY IS MULTI-DEVICE RESPONSIVENESS CRITICAL HERE?
+ * 1. Desktop / Large Display (Primary Moderation Workstation):
+ *    - Broad document inspector panel with interactive zoom & rotation controls.
+ *    - 2-column moderation checklist displaying OCR verification parameters.
+ * 2. Tablet / iPad (Supervisor Review):
+ *    - High-density verification view with comfortable tap targets for zoom/rotate.
+ * 3. Mobile Phone (On-The-Go Rapid Approval):
+ *    - Zero horizontal overflow, wrapped controls, and full-width touch actions.
+ * ============================================================================
+ */
+
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ZoomIn, RotateCw, CheckCircle2, XCircle, ShieldCheck, ArrowRight } from 'lucide-react';
+import { ZoomIn, RotateCw, CheckCircle2, XCircle, ShieldCheck, ArrowRight, FileSearch, Check, ShieldAlert } from 'lucide-react';
 
 export default function AdminKYCPage() {
   const [zoomLevel, setZoomLevel] = useState(1);
   const [rotation, setRotation] = useState(0);
 
-  return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <div style={styles.iconCircle}>
-          <ZoomIn size={32} color="#1D4ED8" />
-        </div>
-        <span style={styles.screenBadge}>Stitch Screen 15 • Day 25</span>
-        <h1 style={styles.title}>Admin KYC Moderation Inspector</h1>
-        <p style={styles.subtitle}>
-          Side-by-side Aadhaar vs DL OCR validation with interactive Forensic Zoom modal.
-        </p>
+  const moderationItems = [
+    {
+      title: 'Aadhaar DigiLocker vs DL',
+      desc: 'UIDAI official database fetch cross-matched with RTO Commercial Driving Licence.',
+      status: '98.4% OCR Match'
+    },
+    {
+      title: 'Forensic Zoom Inspection',
+      desc: 'Inspect holograms, micro-print text, and digital government watermarks at up to 4x.',
+      status: 'Active HUD'
+    },
+    {
+      title: 'Approval Authorization',
+      desc: 'Sets verificationStatus: approved, unlocks verified badge, and enables GPS broadcast.',
+      status: '1-Click Action'
+    },
+    {
+      title: 'Defect Rejection Pipeline',
+      desc: 'Notifies mechanic via SMS and push notification to re-upload clear unblurred photos.',
+      status: 'Audit Logged'
+    }
+  ];
 
-        {/* Forensic Zoom Controls Mock */}
-        <div style={styles.forensicContainer}>
-          <div style={styles.forensicHeader}>
-            <span style={styles.forensicTitle}>Forensic Document Inspector (Modal Preview)</span>
-            <div style={styles.forensicControls}>
-              <button 
-                type="button" 
-                style={styles.controlBtn}
-                onClick={() => setZoomLevel(prev => (prev < 4 ? prev + 1 : 1))}
-              >
-                <ZoomIn size={14} /> Zoom: {zoomLevel}x
-              </button>
-              <button 
-                type="button" 
-                style={styles.controlBtn}
-                onClick={() => setRotation(prev => (prev + 90) % 360)}
-              >
-                <RotateCw size={14} /> Rotate: {rotation}°
-              </button>
+  return (
+    <div className="responsive-page-container" style={styles.pageWrapper}>
+      <div className="responsive-page-centered" style={{ width: '100%' }}>
+        <div className="responsive-card" style={styles.mainCard}>
+          {/* Header Icon & Stitch Screen Badge */}
+          <div style={styles.header}>
+            <div style={styles.iconCircle}>
+              <ZoomIn size={28} color="#1D4ED8" />
             </div>
-          </div>
-          <div style={styles.docMockBox}>
-            <p style={styles.docText}>
-              [Aadhaar Card: Ramesh Kumar Raju • UIDAI Verified ✓ • 98.4% OCR Match with DL]
+            <span style={styles.screenBadge}>Stitch Screen 15 • Day 25</span>
+            <h1 style={styles.title}>Admin KYC Moderation Inspector</h1>
+            <p style={styles.subtitle}>
+              Side-by-side Aadhaar DigiLocker vs Commercial Driving Licence validation
+              with forensic zoom and OCR confidence matching.
             </p>
           </div>
-        </div>
 
-        <div style={styles.specBox}>
-          <p style={styles.specTitle}>Moderator Actions:</p>
-          <ul style={styles.specList}>
-            <li>Side-by-side Aadhaar DigiLocker vs Commercial DL comparison</li>
-            <li>Pan, zoom (1x to 4x), and rotate 90° forensic inspection</li>
-            <li>Approve Mechanic → Sets verificationStatus: approved & grants Verified Badge</li>
-            <li>Reject with Reason → Alerts mechanic to re-upload clear documents</li>
-          </ul>
-        </div>
+          {/* Forensic Zoom Controls & Document Simulation Box */}
+          <div style={styles.forensicContainer}>
+            <div style={styles.forensicHeader}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <FileSearch size={16} color="#1D4ED8" />
+                <span style={styles.forensicTitle}>Forensic Document Inspector</span>
+              </div>
+              <div style={styles.forensicControls}>
+                <button 
+                  type="button" 
+                  style={styles.controlBtn}
+                  onClick={() => setZoomLevel(prev => (prev < 4 ? prev + 1 : 1))}
+                >
+                  <ZoomIn size={14} /> Zoom: {zoomLevel}x
+                </button>
+                <button 
+                  type="button" 
+                  style={styles.controlBtn}
+                  onClick={() => setRotation(prev => (prev + 90) % 360)}
+                >
+                  <RotateCw size={14} /> Rotate: {rotation}°
+                </button>
+              </div>
+            </div>
 
-        <div style={styles.actions}>
-          <Link to="/admin/dispatches" style={styles.primaryButton}>
-            View Citywide Dispatches Matrix (Screen 16) <ArrowRight size={18} />
-          </Link>
-          <Link to="/admin" style={styles.secondaryButton}>
-            Back to Admin Overview
-          </Link>
+            <div style={{
+              ...styles.docMockBox,
+              transform: `scale(${1 + (zoomLevel - 1) * 0.05}) rotate(${rotation}deg)`,
+              transition: 'transform 0.2s ease'
+            }}>
+              <p style={styles.docText}>
+                [Aadhaar Card: Ramesh Kumar Raju • UIDAI Verified ✓ • 98.4% OCR Match with DL #KA052021008429]
+              </p>
+            </div>
+          </div>
+
+          {/* Moderation Checklist Grid (Responsive 2-Col Grid) */}
+          <div className="responsive-grid-2" style={{ marginBottom: '1.5rem', gap: '0.75rem' }}>
+            {moderationItems.map((item, idx) => (
+              <div key={idx} style={styles.moderationCard}>
+                <div style={styles.modHeader}>
+                  <h4 style={styles.modTitle}>{item.title}</h4>
+                  <span style={styles.modBadge}>{item.status}</span>
+                </div>
+                <p style={styles.modDesc}>{item.desc}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Action Buttons (Responsive Button Group: Row on Desktop/Tablet, Full-width Stack on Mobile) */}
+          <div className="responsive-button-group" style={styles.actions}>
+            <Link to="/admin/dispatches" style={styles.primaryButton}>
+              View Citywide Dispatches Matrix (Screen 16) <ArrowRight size={18} />
+            </Link>
+            <Link to="/admin" style={styles.secondaryButton}>
+              Back to Admin Overview
+            </Link>
+          </div>
         </div>
       </div>
     </div>
@@ -70,33 +133,36 @@ export default function AdminKYCPage() {
 }
 
 const styles = {
-  container: {
+  pageWrapper: {
     minHeight: 'calc(100vh - 70px)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: '2rem 1rem',
+    padding: 'clamp(1rem, 3vw, 2.5rem) 1rem',
     backgroundColor: '#FAF8FF'
   },
-  card: {
+  mainCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: '16px',
     border: '1px solid #E2E8F0',
-    padding: '2.5rem 2rem',
-    maxWidth: '560px',
+    padding: 'clamp(1.25rem, 3.5vw, 2.5rem)',
+    maxWidth: '820px',
     width: '100%',
-    textAlign: 'center',
     boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)'
   },
+  header: {
+    textAlign: 'center',
+    marginBottom: '1.5rem'
+  },
   iconCircle: {
-    width: '64px',
-    height: '64px',
+    width: '56px',
+    height: '56px',
     borderRadius: '50%',
     backgroundColor: '#EFF6FF',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    margin: '0 auto 1rem'
+    margin: '0 auto 0.75rem'
   },
   screenBadge: {
     display: 'inline-block',
@@ -110,32 +176,35 @@ const styles = {
   },
   title: {
     fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: '1.4rem',
+    fontSize: 'clamp(1.25rem, 2.5vw, 1.6rem)',
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: '0.5rem'
   },
   subtitle: {
-    fontSize: '0.875rem',
+    fontSize: 'clamp(0.8rem, 1.8vw, 0.9rem)',
     color: '#64748B',
-    marginBottom: '1.25rem',
+    maxWidth: '560px',
+    margin: '0 auto',
     lineHeight: '1.5'
   },
   forensicContainer: {
     backgroundColor: '#F8FAFC',
     borderRadius: '12px',
     border: '1px solid #CBD5E1',
-    padding: '1rem',
-    marginBottom: '1.25rem'
+    padding: 'clamp(0.85rem, 2.5vw, 1.25rem)',
+    marginBottom: '1.5rem'
   },
   forensicHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '0.5rem',
     marginBottom: '0.75rem'
   },
   forensicTitle: {
-    fontSize: '0.75rem',
+    fontSize: '0.825rem',
     fontWeight: '700',
     color: '#334155'
   },
@@ -144,80 +213,98 @@ const styles = {
     gap: '0.4rem'
   },
   controlBtn: {
-    display: 'flex',
+    display: 'inline-flex',
     alignItems: 'center',
     gap: '0.25rem',
-    fontSize: '0.7rem',
+    fontSize: '0.75rem',
     fontWeight: '600',
     color: '#1E293B',
     backgroundColor: '#FFFFFF',
     border: '1px solid #CBD5E1',
     borderRadius: '6px',
-    padding: '0.25rem 0.5rem',
+    padding: '0.35rem 0.65rem',
     cursor: 'pointer'
   },
   docMockBox: {
     backgroundColor: '#0F172A',
     borderRadius: '8px',
-    padding: '1.25rem 1rem',
-    textAlign: 'center'
+    padding: 'clamp(1rem, 3vw, 1.5rem)',
+    textAlign: 'center',
+    overflow: 'hidden'
   },
   docText: {
-    fontSize: '0.8rem',
+    fontSize: 'clamp(0.72rem, 1.8vw, 0.825rem)',
     fontFamily: 'monospace',
     color: '#38BDF8',
+    margin: 0,
+    lineHeight: '1.5'
+  },
+  moderationCard: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: '10px',
+    border: '1px solid #E2E8F0',
+    padding: '0.85rem',
+    textAlign: 'left'
+  },
+  modHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '0.25rem'
+  },
+  modTitle: {
+    fontSize: '0.825rem',
+    fontWeight: '700',
+    color: '#0F172A',
     margin: 0
   },
-  specBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
-    padding: '1rem',
-    textAlign: 'left',
-    marginBottom: '1.5rem',
-    border: '1px solid #E2E8F0'
-  },
-  specTitle: {
-    fontSize: '0.8rem',
+  modBadge: {
+    fontSize: '0.68rem',
     fontWeight: '700',
-    color: '#334155',
-    marginBottom: '0.5rem'
+    color: '#059669',
+    backgroundColor: '#ECFDF5',
+    padding: '0.15rem 0.45rem',
+    borderRadius: '4px'
   },
-  specList: {
-    fontSize: '0.8rem',
+  modDesc: {
+    fontSize: '0.75rem',
     color: '#64748B',
-    paddingLeft: '1.2rem',
     margin: 0,
-    lineHeight: '1.6'
+    lineHeight: '1.35'
   },
   actions: {
     display: 'flex',
-    flexDirection: 'column',
     gap: '0.75rem'
   },
   primaryButton: {
+    flex: 1.2,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.5rem',
-    width: '100%',
-    padding: '0.75rem 1.25rem',
+    minHeight: '48px',
+    padding: '0.85rem 1.25rem',
     backgroundColor: '#1D4ED8',
     color: '#FFFFFF',
     fontWeight: '600',
+    fontSize: '0.875rem',
     borderRadius: '12px',
     textDecoration: 'none',
     boxShadow: '0 2px 8px rgba(29, 78, 216, 0.25)'
   },
   secondaryButton: {
+    flex: 1,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
-    padding: '0.65rem 1.25rem',
-    backgroundColor: 'transparent',
-    color: '#64748B',
-    fontWeight: '500',
+    minHeight: '48px',
+    padding: '0.85rem 1.25rem',
+    backgroundColor: '#F1F5F9',
+    color: '#475569',
+    fontWeight: '600',
+    fontSize: '0.875rem',
     borderRadius: '12px',
     textDecoration: 'none'
   }
 };
+

@@ -38,6 +38,7 @@ const {
   refreshToken,
   logout,
   getDevToken,
+  adminLogin,
 } = require('../controllers/authController');
 
 // Auth middleware — verifies JWT before allowing access to protected routes
@@ -50,16 +51,22 @@ const { authLimiter } = require('../middleware/rateLimitMiddleware');
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
+ * POST /api/auth/verify-token
  * POST /api/auth/verify-otp
  *
- * The main login/register endpoint.
- * Called with the Firebase ID token after user completes phone OTP.
+ * The primary authentication and session exchange endpoint for RapidFix.
+ * Called with the Firebase ID token after the user completes phone OTP verification.
+ *
+ * Both URL aliases (/verify-token and /verify-otp) are supported to ensure
+ * seamless compatibility with frontend client services (authAPI.verifyToken)
+ * and mobile/Postman integration suites.
  *
  * Protected against brute-force attacks via authLimiter (max 10 req / 15 min).
  *
- * Body: { firebaseToken, role, fcmToken }
+ * Body: { firebaseToken, role, fcmToken, phone }
  * Response: { success, token, user }
  */
+router.post('/verify-token', authLimiter, validateVerifyOtp, verifyOtp);
 router.post('/verify-otp', authLimiter, validateVerifyOtp, verifyOtp);
 
 /**
@@ -70,6 +77,18 @@ router.post('/verify-otp', authLimiter, validateVerifyOtp, verifyOtp);
  * Body: { role: 'user' | 'mechanic' | 'admin' }
  */
 router.post('/dev-token', getDevToken);
+
+/**
+ * POST /api/auth/admin-login
+ *
+ * Dedicated security portal login for RapidFix platform administrators.
+ * Authenticates using email and password.
+ * Protected against brute-force attacks via authLimiter.
+ *
+ * Body: { email, password }
+ * Response: { success, token, user }
+ */
+router.post('/admin-login', authLimiter, adminLogin);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PROTECTED ROUTES (JWT required — protect middleware runs first)

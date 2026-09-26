@@ -77,6 +77,7 @@ import EarningsPage from './pages/mechanic/EarningsPage';
 import AdminOverviewPage from './pages/admin/AdminOverviewPage';
 import AdminKYCPage from './pages/admin/AdminKYCPage';
 import AdminDispatchesPage from './pages/admin/AdminDispatchesPage';
+import AdminLoginPage from './pages/admin/AdminLoginPage';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 4. COMMON & STATUTORY PAGE IMPORTS
@@ -84,6 +85,7 @@ import AdminDispatchesPage from './pages/admin/AdminDispatchesPage';
 import TaxInvoicePage from './pages/common/TaxInvoicePage';
 import DesignSystemPage from './pages/common/DesignSystemPage';
 import NotFoundPage from './pages/common/NotFoundPage';
+import RoleRoute from './components/auth/RoleRoute';
 
 /**
  * Root Application Component
@@ -103,28 +105,136 @@ export default function App() {
               {/* Design System Tokens Showcase (Day 17 Interactive Gallery) */}
               <Route path="/design-system" element={<DesignSystemPage />} />
 
-              {/* ─── Customer Journey Routes (Screens 1 to 7) ───────────────── */}
+              {/* ─── Public Authentication Routes ───────────────────────────── */}
               <Route path="/" element={<LoginPage />} />
               <Route path="/login" element={<Navigate to="/" replace />} />
-              <Route path="/services" element={<ServicesPage />} />
-              <Route path="/request/confirm" element={<ConfirmPage />} />
-              <Route path="/request/radar" element={<RadarPage />} />
-              <Route path="/tracking/:id" element={<TrackingPage />} />
-              <Route path="/request/:id/bill" element={<BillPage />} />
-              <Route path="/history" element={<HistoryPage />} />
+              <Route path="/admin/login" element={<AdminLoginPage />} />
 
-              {/* ─── Mechanic Partner Routes (Screens 8 to 13) ─────────────── */}
-              <Route path="/mechanic/kyc" element={<KYCPage />} />
-              <Route path="/mechanic/dashboard" element={<DashboardPage />} />
-              <Route path="/mechanic/alert" element={<AlertPage />} />
-              <Route path="/mechanic/nav/:id" element={<NavigationPage />} />
-              <Route path="/mechanic/job/:id" element={<ActiveRepairPage />} />
-              <Route path="/mechanic/earnings" element={<EarningsPage />} />
+              {/* ─── Customer Journey Routes (Strictly Customer / User Persona) ─ */}
+              <Route
+                path="/services"
+                element={
+                  <RoleRoute allowedRoles={['customer', 'user']}>
+                    <ServicesPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/request/confirm"
+                element={
+                  <RoleRoute allowedRoles={['customer', 'user']}>
+                    <ConfirmPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/request/radar"
+                element={
+                  <RoleRoute allowedRoles={['customer', 'user']}>
+                    <RadarPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/tracking/:id"
+                element={
+                  <RoleRoute allowedRoles={['customer', 'user']}>
+                    <TrackingPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/request/:id/bill"
+                element={
+                  <RoleRoute allowedRoles={['customer', 'user']}>
+                    <BillPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/history"
+                element={
+                  <RoleRoute allowedRoles={['customer', 'user']}>
+                    <HistoryPage />
+                  </RoleRoute>
+                }
+              />
 
-              {/* ─── Admin Governance Routes (Screens 14 to 16) ─────────────── */}
-              <Route path="/admin" element={<AdminOverviewPage />} />
-              <Route path="/admin/kyc" element={<AdminKYCPage />} />
-              <Route path="/admin/dispatches" element={<AdminDispatchesPage />} />
+              {/* ─── Mechanic Partner Routes (Strictly Mechanic Persona) ─────── */}
+              <Route
+                path="/mechanic/kyc"
+                element={
+                  <RoleRoute allowedRoles={['mechanic']}>
+                    <KYCPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/mechanic/dashboard"
+                element={
+                  <RoleRoute allowedRoles={['mechanic']}>
+                    <DashboardPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/mechanic/alert"
+                element={
+                  <RoleRoute allowedRoles={['mechanic']}>
+                    <AlertPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/mechanic/nav/:id"
+                element={
+                  <RoleRoute allowedRoles={['mechanic']}>
+                    <NavigationPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/mechanic/job/:id"
+                element={
+                  <RoleRoute allowedRoles={['mechanic']}>
+                    <ActiveRepairPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/mechanic/earnings"
+                element={
+                  <RoleRoute allowedRoles={['mechanic']}>
+                    <EarningsPage />
+                  </RoleRoute>
+                }
+              />
+
+              {/* ─── Admin Governance Routes (Strictly Admin Persona) ─────────── */}
+              <Route
+                path="/admin"
+                element={
+                  <RoleRoute allowedRoles={['admin']}>
+                    <AdminOverviewPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/kyc"
+                element={
+                  <RoleRoute allowedRoles={['admin']}>
+                    <AdminKYCPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/dispatches"
+                element={
+                  <RoleRoute allowedRoles={['admin']}>
+                    <AdminDispatchesPage />
+                  </RoleRoute>
+                }
+              />
 
               {/* ─── Statutory Insurance Tax Invoice Dossier ─────────────────── */}
               <Route path="/invoice/:id" element={<TaxInvoicePage />} />

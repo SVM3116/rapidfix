@@ -47,7 +47,7 @@ export default function TaxInvoicePage() {
       {/* Printable A4 Dossier Card */}
       <div style={styles.a4Sheet}>
         {/* Invoice Header */}
-        <div style={styles.invoiceHeader}>
+        <div style={styles.invoiceHeader} className="responsive-flex-stack">
           <div style={styles.brandRow}>
             <img src="/logo.svg" alt="RapidFix" style={styles.invoiceLogo} />
             <div>
@@ -67,7 +67,7 @@ export default function TaxInvoicePage() {
         <div style={styles.divider} />
 
         {/* Customer & Breakdown Snapshot */}
-        <div style={styles.detailsGrid}>
+        <div className="responsive-grid-2" style={{ marginBottom: '1.5rem' }}>
           <div>
             <p style={styles.sectionHeading}>CUSTOMER DETAILS</p>
             <p style={styles.detailText}><strong>Name:</strong> Aditi Sharma</p>
@@ -84,41 +84,43 @@ export default function TaxInvoicePage() {
           </div>
         </div>
 
-        {/* Line Items Table */}
-        <table style={styles.table}>
-          <thead>
-            <tr style={styles.thRow}>
-              <th style={styles.th}>SI</th>
-              <th style={styles.th}>Service Description</th>
-              <th style={styles.th}>SAC/HSN</th>
-              <th style={styles.th}>Rate</th>
-              <th style={styles.th}>Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr style={styles.tr}>
-              <td style={styles.td}>1</td>
-              <td style={styles.td}>Emergency Roadside Tubeless Puncture Repair</td>
-              <td style={styles.td}>998714</td>
-              <td style={styles.td}>₹250.00</td>
-              <td style={styles.td}>₹250.00</td>
-            </tr>
-            <tr style={styles.tr}>
-              <td style={styles.td}>2</td>
-              <td style={styles.td}>Puncture Sealant Strips (Pack of 2)</td>
-              <td style={styles.td}>401699</td>
-              <td style={styles.td}>₹100.00</td>
-              <td style={styles.td}>₹100.00</td>
-            </tr>
-            <tr style={styles.tr}>
-              <td style={styles.td}>3</td>
-              <td style={styles.td}>Platform Facilitation & Telemetry Fee</td>
-              <td style={styles.td}>998313</td>
-              <td style={styles.td}>₹20.00</td>
-              <td style={styles.td}>₹20.00</td>
-            </tr>
-          </tbody>
-        </table>
+        {/* Line Items Table with Universal Mobile Horizontal Scroll Wrapper */}
+        <div className="responsive-table-wrapper">
+          <table style={styles.table}>
+            <thead>
+              <tr style={styles.thRow}>
+                <th style={styles.th}>SI</th>
+                <th style={styles.th}>Service Description</th>
+                <th style={styles.th}>SAC/HSN</th>
+                <th style={styles.th}>Rate</th>
+                <th style={styles.th}>Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style={styles.tr}>
+                <td style={styles.td}>1</td>
+                <td style={styles.td}>Emergency Roadside Tubeless Puncture Repair</td>
+                <td style={styles.td}>998714</td>
+                <td style={styles.td}>₹250.00</td>
+                <td style={styles.td}>₹250.00</td>
+              </tr>
+              <tr style={styles.tr}>
+                <td style={styles.td}>2</td>
+                <td style={styles.td}>Puncture Sealant Strips (Pack of 2)</td>
+                <td style={styles.td}>401699</td>
+                <td style={styles.td}>₹100.00</td>
+                <td style={styles.td}>₹100.00</td>
+              </tr>
+              <tr style={styles.tr}>
+                <td style={styles.td}>3</td>
+                <td style={styles.td}>Platform Facilitation & Telemetry Fee</td>
+                <td style={styles.td}>998313</td>
+                <td style={styles.td}>₹20.00</td>
+                <td style={styles.td}>₹20.00</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         {/* Total Summary */}
         <div style={styles.totalBox}>
@@ -141,7 +143,7 @@ export default function TaxInvoicePage() {
         </div>
 
         {/* Footer Audit & QR */}
-        <div style={styles.invoiceFooter}>
+        <div style={styles.invoiceFooter} className="responsive-flex-stack">
           <div style={styles.qrMock}>
             <QrCode size={48} color="#0F172A" />
             <span style={styles.qrText}>Digitally Verified by RapidFix Core Engine</span>
@@ -203,10 +205,11 @@ const styles = {
     maxWidth: '780px',
     width: '100%',
     backgroundColor: '#FFFFFF',
-    borderRadius: '8px',
-    padding: '2.5rem',
+    borderRadius: '12px',
+    padding: 'clamp(1rem, 3.5vw, 2.5rem)',
     boxShadow: '0 4px 16px rgba(15, 23, 42, 0.08)',
-    border: '1px solid #E2E8F0'
+    border: '1px solid #E2E8F0',
+    boxSizing: 'border-box'
   },
   invoiceHeader: {
     display: 'flex',
@@ -303,12 +306,14 @@ const styles = {
   },
   totalBox: {
     marginLeft: 'auto',
-    width: '280px',
+    maxWidth: '280px',
+    width: '100%',
     backgroundColor: '#F8FAFC',
     borderRadius: '8px',
     padding: '0.85rem',
     border: '1px solid #E2E8F0',
-    marginBottom: '1.5rem'
+    marginBottom: '1.5rem',
+    boxSizing: 'border-box'
   },
   totalRow: {
     display: 'flex',

@@ -1,6 +1,32 @@
+/**
+ * ============================================================================
+ * FILE: client/src/pages/mechanic/ActiveRepairPage.jsx
+ * ============================================================================
+ *
+ * WHAT IS THIS SCREEN?
+ * This is Stitch Screen 12 (Day 34) — Mechanic Active Repair & Handshake Verification.
+ * Once the mechanic physically arrives at the customer's breakdown coordinates,
+ * physical safety protocol dictates that work CANNOT begin until the customer
+ * provides their secret 4-digit Handshake PIN. This prevents fraud and accidental
+ * work on the wrong vehicle. Once verified, the active repair stopwatch begins,
+ * tracking labor duration and consumed parts.
+ *
+ * WHY IS MULTI-DEVICE RESPONSIVENESS CRITICAL HERE?
+ * 1. Mobile Phone (Mechanic by the Roadside with Tools):
+ *    - Mechanic holds phone in one hand while inspecting tire/battery.
+ *    - Large, legible PIN input with wide touch targets.
+ *    - 100% fluid card width with zero horizontal clipping.
+ * 2. Tablet / iPad (Workshop Technician Screen):
+ *    - Two-column dashboard split: Live stopwatch & labor clock on left,
+ *      consumed spare parts & consumables ledger on right.
+ * 3. Desktop / Laptop (Job Evaluation & Billing Audit):
+ *    - Clear centered card layout with high-contrast emerald/amber status accents.
+ * ============================================================================
+ */
+
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { KeyRound, Timer, Plus, CheckCircle2, ArrowRight } from 'lucide-react';
+import { KeyRound, Timer, Plus, CheckCircle2, ArrowRight, Package, ShieldCheck } from 'lucide-react';
 
 export default function ActiveRepairPage() {
   const { id } = useParams();
@@ -15,71 +41,114 @@ export default function ActiveRepairPage() {
   };
 
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <div style={styles.iconCircle}>
-          <KeyRound size={32} color={pinVerified ? '#059669' : '#EA580C'} />
-        </div>
-        <span style={styles.screenBadge}>Stitch Screen 12 • Day 34</span>
-        <h1 style={styles.title}>
-          {pinVerified ? 'Active Repair in Progress' : 'Handshake PIN Verification'}
-        </h1>
-        <p style={styles.subtitle}>
-          {pinVerified 
-            ? 'Repair stopwatch clock running. Add any extra consumable parts used.'
-            : 'Ask the vehicle owner for their 4-digit Handshake PIN to begin repair.'}
-        </p>
-
-        {!pinVerified ? (
-          /* PIN Input Form */
-          <form onSubmit={handleVerify} style={styles.pinForm}>
-            <label style={styles.pinLabel}>Enter Customer's 4-Digit Handshake PIN:</label>
-            <input 
-              type="text" 
-              maxLength="4" 
-              placeholder="e.g. 4829" 
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value)}
-              style={styles.pinInput}
-            />
-            <button type="submit" style={styles.verifyButton}>
-              Verify Handshake PIN & Start Job
-            </button>
-          </form>
-        ) : (
-          /* Active Repair Stopwatch View */
-          <div style={styles.activeJobContainer}>
-            <div style={styles.verifiedBadge}>
-              <CheckCircle2 size={16} color="#059669" />
-              <span>PIN MATCHED & VERIFIED ✓</span>
+    <div className="responsive-page-container" style={styles.pageWrapper}>
+      <div className="responsive-page-centered" style={{ width: '100%' }}>
+        <div className="responsive-card" style={styles.repairCard}>
+          {/* Header Icon & Stitch Screen Badge */}
+          <div style={styles.header}>
+            <div style={{
+              ...styles.iconCircle,
+              backgroundColor: pinVerified ? '#ECFDF5' : '#FFF7ED'
+            }}>
+              <KeyRound size={28} color={pinVerified ? '#059669' : '#EA580C'} />
             </div>
-
-            <div style={styles.stopwatchBox}>
-              <p style={styles.stopwatchLabel}>ACTIVE REPAIR DURATION</p>
-              <p style={styles.stopwatchClock}>00:14:35</p>
-            </div>
-
-            <div style={styles.consumablesBox}>
-              <div style={styles.consumablesHeader}>
-                <span style={styles.consumablesTitle}>Extra Consumables Used</span>
-                <button type="button" style={styles.addPartBtn}>
-                  <Plus size={14} /> Add Part
-                </button>
-              </div>
-              <p style={styles.consumableItem}>• 2x Puncture Tubeless Strips (+₹100)</p>
-            </div>
+            <span style={{
+              ...styles.screenBadge,
+              color: pinVerified ? '#059669' : '#EA580C',
+              backgroundColor: pinVerified ? '#ECFDF5' : '#FFF7ED'
+            }}>
+              Stitch Screen 12 • Day 34
+            </span>
+            <h1 style={styles.title}>
+              {pinVerified ? 'Active Roadside Repair in Progress' : 'Physical Handshake PIN Verification'}
+            </h1>
+            <p style={styles.subtitle}>
+              {pinVerified 
+                ? 'Labor stopwatch running. Add any consumables or replacement parts used during repair.'
+                : 'Ask the stranded vehicle owner for their 4-digit Handshake PIN to authorize and begin repair.'}
+            </p>
           </div>
-        )}
 
-        <div style={styles.actions}>
-          {pinVerified && (
-            <Link to="/mechanic/earnings" style={styles.primaryButton}>
-              Complete Repair & Finalize Bill <ArrowRight size={18} />
-            </Link>
+          {!pinVerified ? (
+            /* Phase 1: PIN Input Form (Fluid, touch-optimized) */
+            <form onSubmit={handleVerify} style={styles.pinForm}>
+              <label style={styles.pinLabel}>Customer's 4-Digit Handshake PIN:</label>
+              <input 
+                type="text" 
+                maxLength="4" 
+                placeholder="4829" 
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
+                style={styles.pinInput}
+                inputMode="numeric"
+                autoFocus
+              />
+              <button 
+                type="submit" 
+                disabled={pinInput.length !== 4}
+                style={{
+                  ...styles.verifyButton,
+                  opacity: pinInput.length === 4 ? 1 : 0.6,
+                  cursor: pinInput.length === 4 ? 'pointer' : 'not-allowed'
+                }}
+              >
+                <ShieldCheck size={18} /> Verify Handshake PIN & Start Job
+              </button>
+            </form>
+          ) : (
+            /* Phase 2: Active Repair Dashboard (Responsive 2-Col Grid on Tablet/Desktop, 1-Col on Mobile) */
+            <div style={styles.activeJobContainer}>
+              <div style={styles.verifiedBanner}>
+                <CheckCircle2 size={18} color="#059669" />
+                <span>HANDSHAKE PIN VERIFIED • VEHICLE & OWNER AUTHENTICATED ✓</span>
+              </div>
+
+              <div className="responsive-grid-2" style={{ gap: '1rem', marginBottom: '1.5rem' }}>
+                {/* Left Column: Active Stopwatch Telemetry */}
+                <div style={styles.stopwatchBox}>
+                  <div style={styles.stopwatchHeader}>
+                    <Timer size={18} color="#EA580C" />
+                    <span style={styles.stopwatchLabel}>ACTIVE LABOR DURATION</span>
+                  </div>
+                  <p style={styles.stopwatchClock}>00:14:35</p>
+                  <p style={styles.stopwatchSub}>Elapsed time tracked for transparent billing</p>
+                </div>
+
+                {/* Right Column: Consumables & Parts Tracker */}
+                <div style={styles.consumablesBox}>
+                  <div style={styles.consumablesHeader}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <Package size={16} color="#1D4ED8" />
+                      <span style={styles.consumablesTitle}>Extra Consumables</span>
+                    </div>
+                    <button type="button" style={styles.addPartBtn}>
+                      <Plus size={14} /> Add Part
+                    </button>
+                  </div>
+                  <div style={styles.partItem}>
+                    <span>2x Tubeless Puncture Strips</span>
+                    <span style={styles.partPrice}>+₹100</span>
+                  </div>
+                  <div style={styles.partItem}>
+                    <span>CO2 High-Pressure Inflation</span>
+                    <span style={styles.partPrice}>+₹50</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
-          <Link to="/mechanic/dashboard" style={styles.secondaryButton}>
-            Back to Dashboard
-          </Link>
+
+          {/* Action Buttons (Responsive Button Group: Row on Desktop/Tablet, Full-width Stack on Mobile) */}
+          <div className="responsive-button-group" style={styles.actions}>
+            {pinVerified && (
+              <Link to="/mechanic/earnings" style={styles.primaryButton}>
+                Complete Repair & Finalize Bill <ArrowRight size={18} />
+              </Link>
+            )}
+            <Link to="/mechanic/dashboard" style={styles.secondaryButton}>
+              Back to Dashboard
+            </Link>
+          </div>
         </div>
       </div>
     </div>
@@ -87,188 +156,237 @@ export default function ActiveRepairPage() {
 }
 
 const styles = {
-  container: {
+  pageWrapper: {
     minHeight: 'calc(100vh - 70px)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: '2rem 1rem',
+    padding: 'clamp(1rem, 3vw, 2.5rem) 1rem',
     backgroundColor: '#FAF8FF'
   },
-  card: {
+  repairCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: '16px',
     border: '1px solid #E2E8F0',
-    padding: '2.5rem 2rem',
-    maxWidth: '520px',
+    padding: 'clamp(1.25rem, 3.5vw, 2.5rem)',
+    maxWidth: '720px',
     width: '100%',
     textAlign: 'center',
     boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)'
   },
+  header: {
+    textAlign: 'center',
+    marginBottom: '1.5rem'
+  },
   iconCircle: {
-    width: '64px',
-    height: '64px',
+    width: '56px',
+    height: '56px',
     borderRadius: '50%',
-    backgroundColor: '#FFF7ED',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    margin: '0 auto 1rem'
+    margin: '0 auto 0.75rem'
   },
   screenBadge: {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#EA580C',
-    backgroundColor: '#FFF7ED',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.75rem'
   },
   title: {
     fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: '1.4rem',
+    fontSize: 'clamp(1.25rem, 2.5vw, 1.6rem)',
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: '0.5rem'
   },
   subtitle: {
-    fontSize: '0.875rem',
+    fontSize: 'clamp(0.8rem, 1.8vw, 0.9rem)',
     color: '#64748B',
-    marginBottom: '1.5rem',
+    maxWidth: '540px',
+    margin: '0 auto',
     lineHeight: '1.5'
   },
   pinForm: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '0.75rem',
-    marginBottom: '1.5rem'
+    alignItems: 'center',
+    gap: '1rem',
+    marginBottom: '1.5rem',
+    width: '100%',
+    maxWidth: '380px',
+    margin: '0 auto 1.5rem'
   },
   pinLabel: {
-    fontSize: '0.8rem',
-    fontWeight: '700',
-    color: '#334155',
-    textAlign: 'left'
+    fontSize: '0.85rem',
+    fontWeight: '600',
+    color: '#475569'
   },
   pinInput: {
+    width: '100%',
+    maxWidth: '220px',
+    height: '54px',
     fontSize: '1.75rem',
     fontWeight: '800',
-    letterSpacing: '0.4em',
-    textAlign: 'center',
-    padding: '0.75rem',
-    borderRadius: '12px',
-    border: '2px solid #E2E8F0',
     fontFamily: "'Plus Jakarta Sans', sans-serif",
-    color: '#0F172A'
+    textAlign: 'center',
+    letterSpacing: '0.4rem',
+    borderRadius: '12px',
+    border: '2px solid #EA580C',
+    color: '#0F172A',
+    backgroundColor: '#FFF7ED',
+    outline: 'none',
+    boxSizing: 'border-box'
   },
   verifyButton: {
-    padding: '0.85rem',
+    width: '100%',
+    minHeight: '48px',
+    padding: '0.85rem 1.25rem',
     backgroundColor: '#EA580C',
     color: '#FFFFFF',
-    border: 'none',
-    borderRadius: '12px',
     fontWeight: '700',
-    cursor: 'pointer'
-  },
-  activeJobContainer: {
-    marginBottom: '1.5rem'
-  },
-  verifiedBadge: {
+    fontSize: '0.9rem',
+    borderRadius: '12px',
+    border: 'none',
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '0.4rem',
+    justifyContent: 'center',
+    gap: '0.5rem',
+    boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)',
+    transition: 'all 0.15s ease'
+  },
+  activeJobContainer: {
+    textAlign: 'left',
+    marginBottom: '1.5rem'
+  },
+  verifiedBanner: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '0.5rem',
     backgroundColor: '#ECFDF5',
     border: '1px solid #A7F3D0',
-    color: '#059669',
-    fontSize: '0.75rem',
+    borderRadius: '10px',
+    padding: '0.65rem 1rem',
+    fontSize: '0.78rem',
     fontWeight: '700',
-    padding: '0.35rem 0.75rem',
-    borderRadius: '9999px',
-    marginBottom: '1rem'
+    color: '#065F46',
+    marginBottom: '1.25rem',
+    textAlign: 'center'
   },
   stopwatchBox: {
     backgroundColor: '#0F172A',
-    borderRadius: '14px',
+    borderRadius: '12px',
     padding: '1.25rem',
-    marginBottom: '1rem'
+    textAlign: 'center',
+    color: '#FFFFFF',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center'
+  },
+  stopwatchHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '0.4rem',
+    marginBottom: '0.25rem'
   },
   stopwatchLabel: {
-    fontSize: '0.7rem',
+    fontSize: '0.68rem',
     fontWeight: '800',
-    color: '#94A3B8',
-    letterSpacing: '0.05em',
-    margin: '0 0 0.35rem'
+    color: '#FB923C',
+    letterSpacing: '0.05em'
   },
   stopwatchClock: {
-    fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: '2.25rem',
+    fontFamily: "'Plus Jakarta Sans', monospace",
+    fontSize: 'clamp(1.75rem, 3.5vw, 2.25rem)',
     fontWeight: '800',
-    color: '#22C55E',
-    margin: 0,
-    letterSpacing: '0.05em'
+    color: '#FFFFFF',
+    margin: '0.25rem 0'
+  },
+  stopwatchSub: {
+    fontSize: '0.72rem',
+    color: '#94A3B8',
+    margin: 0
   },
   consumablesBox: {
     backgroundColor: '#F8FAFC',
-    border: '1px solid #E2E8F0',
     borderRadius: '12px',
-    padding: '0.85rem 1rem',
-    textAlign: 'left'
+    border: '1px solid #E2E8F0',
+    padding: '1.25rem',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center'
   },
   consumablesHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: '0.5rem'
+    marginBottom: '0.75rem'
   },
   consumablesTitle: {
-    fontSize: '0.8rem',
+    fontSize: '0.85rem',
     fontWeight: '700',
-    color: '#334155'
+    color: '#0F172A'
   },
   addPartBtn: {
-    display: 'flex',
+    display: 'inline-flex',
     alignItems: 'center',
-    gap: '0.2rem',
-    fontSize: '0.7rem',
+    gap: '0.25rem',
+    padding: '0.3rem 0.6rem',
+    fontSize: '0.75rem',
     fontWeight: '600',
+    backgroundColor: '#EFF6FF',
     color: '#1D4ED8',
-    background: 'none',
-    border: 'none',
+    border: '1px solid #BFDBFE',
+    borderRadius: '6px',
     cursor: 'pointer'
   },
-  consumableItem: {
+  partItem: {
+    display: 'flex',
+    justifyContent: 'space-between',
     fontSize: '0.8rem',
-    color: '#64748B',
-    margin: 0
+    color: '#475569',
+    padding: '0.4rem 0',
+    borderBottom: '1px dashed #E2E8F0'
+  },
+  partPrice: {
+    fontWeight: '700',
+    color: '#0F172A'
   },
   actions: {
     display: 'flex',
-    flexDirection: 'column',
     gap: '0.75rem'
   },
   primaryButton: {
+    flex: 1.4,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.5rem',
-    width: '100%',
+    minHeight: '48px',
     padding: '0.85rem 1.25rem',
     backgroundColor: '#059669',
     color: '#FFFFFF',
     fontWeight: '700',
+    fontSize: '0.9rem',
     borderRadius: '12px',
     textDecoration: 'none',
     boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)'
   },
   secondaryButton: {
+    flex: 1,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
-    padding: '0.65rem 1.25rem',
-    backgroundColor: 'transparent',
-    color: '#64748B',
-    fontWeight: '500',
+    minHeight: '48px',
+    padding: '0.85rem 1.25rem',
+    backgroundColor: '#F1F5F9',
+    color: '#475569',
+    fontWeight: '600',
+    fontSize: '0.875rem',
     borderRadius: '12px',
     textDecoration: 'none'
   }

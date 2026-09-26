@@ -4,42 +4,46 @@ import { Wallet, BarChart3, TrendingUp, Download, ArrowLeft } from 'lucide-react
 
 export default function EarningsPage() {
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <div style={styles.iconCircle}>
-          <Wallet size={32} color="#059669" />
-        </div>
-        <span style={styles.screenBadge}>Stitch Screen 13 • Day 26</span>
-        <h1 style={styles.title}>Earnings & Performance Ledger</h1>
-        <p style={styles.subtitle}>
-          7-day daily earnings bar chart, performance breakdown, and weekly bank settlements.
-        </p>
-
-        {/* Earnings KPI Banner */}
-        <div style={styles.earningsSummary}>
-          <div style={styles.summaryItem}>
-            <p style={styles.summaryLabel}>WEEKLY EARNINGS</p>
-            <p style={styles.summaryVal}>₹8,450</p>
+    <div className="responsive-page-centered">
+      <div className="responsive-card" style={styles.card}>
+        <div style={styles.header}>
+          <div style={styles.iconCircle}>
+            <Wallet size={32} color="#059669" />
           </div>
-          <div style={styles.summaryDivider} />
-          <div style={styles.summaryItem}>
-            <p style={styles.summaryLabel}>NEXT PAYOUT</p>
-            <p style={styles.summaryValDate}>Monday (Auto)</p>
+          <span style={styles.screenBadge}>Stitch Screen 13 • Day 26</span>
+          <h1 style={styles.title}>Earnings & Performance Ledger</h1>
+          <p style={styles.subtitle}>
+            7-day daily earnings bar chart, performance breakdown, and weekly automated bank settlements.
+          </p>
+        </div>
+
+        {/* Responsive 2-Column Split: Summary + Payout Details */}
+        <div className="responsive-grid-2" style={{ marginBottom: '1.5rem' }}>
+          {/* Earnings KPI Banner */}
+          <div style={styles.earningsSummary}>
+            <div style={styles.summaryItem}>
+              <p style={styles.summaryLabel}>WEEKLY NET EARNINGS</p>
+              <p style={styles.summaryVal}>₹8,450.00</p>
+            </div>
+            <div style={styles.summaryDivider} />
+            <div style={styles.summaryItem}>
+              <p style={styles.summaryLabel}>DIRECT BANK TRANSFER</p>
+              <p style={styles.summaryValDate}>Monday 06:00 AM</p>
+            </div>
+          </div>
+
+          <div style={styles.specBox}>
+            <p style={styles.specTitle}>Ledger Breakdown & Settlement:</p>
+            <ul style={styles.specList}>
+              <li>Base labor revenue: ₹6,800.00 (80%)</li>
+              <li>Consumable parts markup: ₹1,650.00 (20%)</li>
+              <li>Customer tips: ₹450.00 (100% passed to partner)</li>
+              <li>Platform fee transparently itemized (15%)</li>
+            </ul>
           </div>
         </div>
 
-        <div style={styles.specBox}>
-          <p style={styles.specTitle}>Ledger Breakdown & Charts:</p>
-          <ul style={styles.specList}>
-            <li>7-day daily earnings interactive bar chart</li>
-            <li>Base labor revenue vs Consumable parts markup</li>
-            <li>Customer tip allocations (100% passed to mechanic)</li>
-            <li>Platform commission deduction transparent ledger (15%)</li>
-            <li>Download weekly PDF settlement statement</li>
-          </ul>
-        </div>
-
-        <div style={styles.actions}>
+        <div className="responsive-button-group" style={{ justifyContent: 'center' }}>
           <Link to="/mechanic/dashboard" style={styles.primaryButton}>
             Back to Shift Dashboard
           </Link>
@@ -62,14 +66,10 @@ const styles = {
     backgroundColor: '#FAF8FF'
   },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: '16px',
-    border: '1px solid #E2E8F0',
-    padding: '2.5rem 2rem',
-    maxWidth: '520px',
+    maxWidth: '860px',
     width: '100%',
-    textAlign: 'center',
-    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)'
+    padding: 'clamp(1.25rem, 3vw, 2.5rem)',
+    boxSizing: 'border-box'
   },
   iconCircle: {
     width: '64px',

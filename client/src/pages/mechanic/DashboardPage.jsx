@@ -28,13 +28,13 @@ export default function DashboardPage() {
   const [isOnDuty, setIsOnDuty] = useState(true);
 
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
+    <div className="responsive-page-centered">
+      <div className="responsive-card" style={styles.card}>
         {/* Duty Toggle Pill */}
-        <div style={styles.toggleRow}>
+        <div style={styles.toggleRow} className="responsive-flex-stack">
           <div style={styles.statusIndicator}>
             <span style={{ ...styles.dot, backgroundColor: isOnDuty ? '#059669' : '#94A3B8' }} />
-            <span style={styles.statusText}>{isOnDuty ? 'YOU ARE ONLINE' : 'OFFLINE'}</span>
+            <span style={styles.statusText}>{isOnDuty ? 'YOU ARE ONLINE • READY FOR DISPATCH' : 'OFFLINE'}</span>
           </div>
           <button 
             style={{ ...styles.toggleButton, backgroundColor: isOnDuty ? '#059669' : '#64748B' }}
@@ -45,13 +45,13 @@ export default function DashboardPage() {
         </div>
 
         <span style={styles.screenBadge}>Stitch Screen 9 • Day 23</span>
-        <h1 style={styles.title}>Mechanic Partner Shift Dashboard</h1>
+        <h1 style={styles.title}>Mechanic Partner Shift Console</h1>
         <p style={styles.subtitle}>
-          Real-time availability status, shift metrics, radar discovery, and local demand alerts.
+          Real-time availability status, shift performance metrics, radar discovery, and local high-demand alerts.
         </p>
 
-        {/* 4-Card Shift Stats Preview */}
-        <div style={styles.statsGrid}>
+        {/* 4-Card Shift Stats Responsive Grid */}
+        <div className="responsive-grid-4" style={{ margin: '1.5rem 0' }}>
           <div style={styles.statCard}>
             <p style={styles.statLabel}>Today's Payout</p>
             <p style={styles.statVal}>₹1,450</p>
@@ -72,11 +72,11 @@ export default function DashboardPage() {
 
         {/* Demand Hotspot Banner */}
         <div style={styles.hotspotBanner}>
-          <TrendingUp size={18} color="#D97706" />
-          <span>High demand hotspot: 5 breakdown requests near Peenya Industrial Area</span>
+          <TrendingUp size={18} color="#D97706" style={{ flexShrink: 0 }} />
+          <span>High demand hotspot: 5 breakdown requests waiting near Peenya Industrial Area NH48</span>
         </div>
 
-        <div style={styles.actions}>
+        <div className="responsive-button-group" style={{ justifyContent: 'center' }}>
           <Link to="/mechanic/alert" style={styles.primaryButton}>
             Simulate Incoming Emergency Alert (Screen 10) <ArrowRight size={18} />
           </Link>
@@ -90,23 +90,11 @@ export default function DashboardPage() {
 }
 
 const styles = {
-  container: {
-    minHeight: 'calc(100vh - 70px)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '2rem 1rem',
-    backgroundColor: '#FAF8FF'
-  },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: '16px',
-    border: '1px solid #E2E8F0',
-    padding: '2rem',
-    maxWidth: '560px',
+    maxWidth: '920px',
     width: '100%',
-    textAlign: 'center',
-    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)'
+    padding: 'clamp(1.25rem, 3vw, 2.5rem)',
+    boxSizing: 'border-box'
   },
   toggleRow: {
     display: 'flex',

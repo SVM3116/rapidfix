@@ -45,7 +45,7 @@ const apiLimiter = rateLimit({
 // Applied to /api/auth/verify-otp to prevent brute-force OTP guessing
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes window
-  max: 10, // Limit each IP to 10 OTP verification attempts per 15 minutes
+  max: process.env.NODE_ENV === 'development' ? 500 : 10, // 500 in dev, 10 in prod
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) => process.env.NODE_ENV === 'test',

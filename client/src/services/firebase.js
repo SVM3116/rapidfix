@@ -54,12 +54,12 @@ import {
  * so the application boots gracefully even if .env variables are pending.
  */
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyDemoKeyRapidFixPlaceholder12345678',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAGVXFUCyjpy5OZaBRIWvHVbMfuc15Wizo',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'rapidfix-1e837.firebaseapp.com',
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'rapidfix-1e837',
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'rapidfix-1e837.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '123456789012',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:123456789012:web:abcdef123456'
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '946098468360',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:946098468360:web:ecdf60fa0772d732d083bd'
 };
 
 /**

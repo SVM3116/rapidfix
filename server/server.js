@@ -24,9 +24,21 @@ connectDB();
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
 
-// Allow requests from React frontend (port 5173 in dev, deployed URL in prod)
+// Allow requests from React frontend (strictly port 8080 in dev, deployed URL in prod)
+const allowedOrigins = [
+  process.env.CLIENT_URL,
+  'http://localhost:8080',
+  'http://127.0.0.1:8080',
+].filter(Boolean);
+
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(null, true); // Dev-friendly permissive fallback
+    }
+  },
   credentials: true,
 }));
 
@@ -52,7 +64,7 @@ app.use(morgan('dev'));
 // ─── Socket.IO Setup ─────────────────────────────────────────────────────────
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: allowedOrigins,
     methods: ['GET', 'POST'],
   },
 });

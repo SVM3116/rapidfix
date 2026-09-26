@@ -181,3 +181,285 @@ button {
 .animate-slide-up {
   animation: slideUpModal 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* ==========================================================================
+   UNIVERSAL RESPONSIVE ENGINE & MULTI-DEVICE MEDIA QUERIES
+   Standard Breakpoints:
+   • Desktop Large: 1280px+ (Wide Monitors & Laptops)
+   • Desktop Standard: 1025px - 1279px (Laptops & Small Desktops)
+   • Tablet / Small Laptop: 641px - 1024px (iPads, Surface, Tablets)
+   • Mobile Standard: 361px - 640px (Smartphones, iPhones, Android)
+   • Mobile Ultra-Compact: <= 360px (iPhone SE, Galaxy Z Flip, Folded)
+   ========================================================================== */
+
+/* Universal Layout Resets to prevent any unwanted horizontal overflow */
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+/* ─── 1. UNIVERSAL PAGE CONTAINERS ───────────────────────────────────────── */
+.responsive-page-container {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem 1.5rem;
+  box-sizing: border-box;
+}
+
+.responsive-page-centered {
+  min-height: calc(100vh - 65px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.5rem 3rem 1.5rem;
+  box-sizing: border-box;
+}
+
+/* ─── 2. UNIVERSAL RESPONSIVE CARDS ──────────────────────────────────────── */
+.responsive-card {
+  background-color: var(--bg-card);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-subtle);
+  padding: 2rem;
+  box-shadow: var(--shadow-md);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* ─── 3. UNIVERSAL RESPONSIVE GRIDS ──────────────────────────────────────── */
+/* 4 Columns (Desktop) -> 2 Columns (Tablet) -> 1 Column (Mobile) */
+.responsive-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* 3 Columns (Desktop) -> 2 Columns (Tablet) -> 1 Column (Mobile) */
+.responsive-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* 2 Columns (Desktop/Tablet) -> 1 Column (Mobile) */
+.responsive-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.5rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* ─── 4. DESKTOP HERO & LOGIN SPLIT ARCHITECTURE ─────────────────────────── */
+/* 2-Column Split: Hero Showcase (Left) + Interactive Form Card (Right) */
+.responsive-hero-split {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 3rem;
+  align-items: center;
+  width: 100%;
+  max-width: 1140px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+/* Desktop Hero Showcase Container */
+.desktop-hero-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  text-align: left;
+}
+
+/* ─── 5. UNIVERSAL RESPONSIVE TABLE WRAPPER ──────────────────────────────── */
+.responsive-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 1.25rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: #FFFFFF;
+}
+
+.responsive-table-wrapper table {
+  width: 100%;
+  min-width: 580px; /* Protects tabular column data from crushing on mobile */
+  border-collapse: collapse;
+}
+
+/* ─── 6. FLEX STACK ADAPTERS ─────────────────────────────────────────────── */
+.responsive-flex-stack {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.responsive-button-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* ─── 7. NAVBAR CLEAN MINIMAL ENGINE ─────────────────────────────────────── */
+.helpline-text {
+  display: inline-block;
+}
+
+@media (max-width: 540px) {
+  .helpline-text {
+    display: none !important;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   BREAKPOINT: TABLET & SMALL LAPTOPS (<= 1024px)
+   ────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .responsive-page-container,
+  .responsive-page-centered {
+    padding: 1.5rem 1.25rem 2.5rem 1.25rem;
+  }
+  
+  .responsive-card {
+    padding: 1.75rem 1.5rem;
+  }
+  
+  .responsive-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+  }
+  
+  .responsive-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+  }
+  
+  /* On tablets, hero showcase stacks or reduces footprint */
+  .responsive-hero-split {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    max-width: 580px;
+  }
+  
+  .desktop-hero-showcase {
+    display: none !important; /* Prioritizes streamlined login on tablet */
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   BREAKPOINT: SMARTPHONES & MOBILE (<= 640px)
+   ────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .nav-desktop-pill {
+    display: none !important;
+  }
+
+  .responsive-page-container,
+  .responsive-page-centered {
+    padding: 1rem 0.75rem 2rem 0.75rem;
+  }
+
+  .responsive-card {
+    padding: 1.25rem 1rem;
+    border-radius: var(--radius-lg);
+  }
+
+  .responsive-grid-4,
+  .responsive-grid-3,
+  .responsive-grid-2 {
+    grid-template-columns: 1fr;
+    gap: 0.85rem;
+  }
+
+  .responsive-hero-split {
+    max-width: 100%;
+    gap: 1rem;
+  }
+
+  .responsive-flex-stack {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .responsive-button-group {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .responsive-button-group > * {
+    width: 100% !important;
+  }
+
+  /* Fluid Mobile Containers */
+  .mobile-viewport-shell {
+    padding: 0 !important;
+    align-items: stretch !important;
+  }
+  
+  .mobile-device-card {
+    max-width: 100% !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    min-height: calc(100dvh - 58px) !important;
+  }
+  
+  .mobile-screen-content {
+    padding: 16px 14px 28px 14px !important;
+    gap: 16px !important;
+  }
+  
+  /* Fluid OTP boxes prevent horizontal overflow on all smartphone widths */
+  .otp-box-responsive {
+    width: auto !important;
+    flex: 1 1 0 !important;
+    min-width: 32px !important;
+    max-width: 48px !important;
+    height: 48px !important;
+    font-size: 18px !important;
+  }
+
+  .phone-input-row-responsive {
+    height: 46px !important;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   BREAKPOINT: ULTRA-COMPACT SCREENS (<= 360px: iPhone SE, Folded displays)
+   ────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 360px) {
+  .brand-title {
+    font-size: 1rem !important;
+  }
+  .brand-subtitle {
+    display: none !important;
+  }
+  .role-switcher-badge {
+    display: none !important;
+  }
+  .mobile-screen-content {
+    padding: 10px 8px 20px 8px !important;
+  }
+  .otp-box-responsive {
+    min-width: 26px !important;
+    height: 42px !important;
+    font-size: 15px !important;
+    border-radius: 6px !important;
+    padding: 0 !important;
+  }
+  .role-pill-text {
+    font-size: 11px !important;
+  }
+}
+

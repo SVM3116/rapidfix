@@ -26,6 +26,7 @@
  */
 
 const mongoose = require('mongoose'); // Mongoose is the library that talks to MongoDB
+const bcrypt   = require('bcryptjs'); // Password hashing engine for admin security portal
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SUB-SCHEMA 1: Vehicle
@@ -207,6 +208,11 @@ const UserSchema = new mongoose.Schema(
       // We differentiate them by this 'role' field.
     },
 
+    password: {
+      type: String,
+      select: false, // Hidden by default from JSON outputs for enterprise security
+    },
+
     // ── SECTION 2: VEHICLES ──────────────────────────────────────────────────
     /**
      * A user can register multiple vehicles.
@@ -331,4 +337,12 @@ const UserSchema = new mongoose.Schema(
  *   const newUser = new User({ name: "Arihant", phone: "+91..." });
  *   await newUser.save();
  */
+/**
+ * Method to verify password for administrator authentication
+ */
+UserSchema.methods.matchPassword = async function (enteredPassword) {
+  if (!this.password) return false;
+  return await bcrypt.compare(enteredPassword, this.password);
+};
+
 module.exports = mongoose.model('User', UserSchema);

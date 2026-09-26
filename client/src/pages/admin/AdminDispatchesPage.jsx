@@ -1,62 +1,132 @@
+/**
+ * ============================================================================
+ * FILE: client/src/pages/admin/AdminDispatchesPage.jsx
+ * ============================================================================
+ *
+ * WHAT IS THIS SCREEN?
+ * This is Stitch Screen 16 (Day 36) — Live Citywide Dispatches Matrix.
+ * Operations command dispatchers monitor ongoing roadside emergency missions
+ * in real-time: matching status, customer identifiers, assigned mechanics,
+ * vehicle models, and live ETA countdowns across all municipal sectors.
+ *
+ * WHY IS MULTI-DEVICE RESPONSIVENESS CRITICAL HERE?
+ * 1. Mobile Phone (Incident Field Supervisor):
+ *    - Matrix tables have multiple columns (ID, Issue, Customer, Mechanic, Status).
+ *    - Wrapped inside `.responsive-table-wrapper` with an inner 540px minimum width,
+ *      allowing clean horizontal finger-swiping with ZERO page-level overflow.
+ * 2. Tablet / iPad (Operations Desk):
+ *    - Full table visibility with comfortable font hierarchy and status badges.
+ * 3. Desktop / Wall Display (Central Operations Center):
+ *    - Expansive 880px wide card with 2-column feature breakdown and quick-action links.
+ * ============================================================================
+ */
+
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Map, Table, Filter, ShieldAlert, ArrowLeft, RefreshCw } from 'lucide-react';
+import { Map, Table, Filter, ShieldAlert, ArrowLeft, RefreshCw, Radio, Layers, AlertTriangle } from 'lucide-react';
 
 export default function AdminDispatchesPage() {
+  const operationsFeatures = [
+    {
+      icon: Radio,
+      title: 'Live WebSocket Synchronization',
+      desc: 'Instant state transition pushes as mechanics accept alerts and arrive on site.'
+    },
+    {
+      icon: Layers,
+      title: '50/50 Map & Matrix Split',
+      desc: 'Dual-pane command interface with geospatial clustering on left, tabular grid on right.'
+    },
+    {
+      icon: Filter,
+      title: 'Multi-Status Filter Pipeline',
+      desc: 'Instantly isolate dispatches by Assigned, En Route, In Progress, or Completed.'
+    },
+    {
+      icon: AlertTriangle,
+      title: 'Emergency Reassignment',
+      desc: 'Manual dispatcher override to pass stalled requests to the next nearest mechanic.'
+    }
+  ];
+
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <div style={styles.iconCircle}>
-          <Map size={32} color="#1D4ED8" />
-        </div>
-        <span style={styles.screenBadge}>Stitch Screen 16 • Day 36</span>
-        <h1 style={styles.title}>Live Citywide Dispatches Matrix</h1>
-        <p style={styles.subtitle}>
-          50/50 split interface: Real-time map on the left, live tabular dispatch operations grid on the right.
-        </p>
-
-        {/* Live Matrix Preview Table */}
-        <div style={styles.tableBox}>
-          <div style={styles.tableHeader}>
-            <span>ID</span>
-            <span>Issue</span>
-            <span>Customer</span>
-            <span>Mechanic</span>
-            <span>Status</span>
+    <div className="responsive-page-container" style={styles.pageWrapper}>
+      <div className="responsive-page-centered" style={{ width: '100%' }}>
+        <div className="responsive-card" style={styles.mainCard}>
+          {/* Header Icon & Stitch Screen Badge */}
+          <div style={styles.header}>
+            <div style={styles.iconCircle}>
+              <Map size={28} color="#1D4ED8" />
+            </div>
+            <span style={styles.screenBadge}>Stitch Screen 16 • Day 36</span>
+            <h1 style={styles.title}>Live Citywide Dispatches Matrix</h1>
+            <p style={styles.subtitle}>
+              Real-time dispatch operations console with live GPS tracking,
+              incident status streams, and dispatcher manual override controls.
+            </p>
           </div>
-          <div style={styles.tableRow}>
-            <span>#RF-8429</span>
-            <span>Flat Tyre</span>
-            <span>Aditi R.</span>
-            <span>Raju M.</span>
-            <span style={styles.statusEnRoute}>En Route (6m)</span>
-          </div>
-          <div style={styles.tableRow}>
-            <span>#RF-8430</span>
-            <span>Battery Jump</span>
-            <span>Vikram S.</span>
-            <span>Kiran D.</span>
-            <span style={styles.statusActive}>In Progress</span>
-          </div>
-        </div>
 
-        <div style={styles.specBox}>
-          <p style={styles.specTitle}>Operations Center Features:</p>
-          <ul style={styles.specList}>
-            <li>Live WebSocket synchronization with active incident feed</li>
-            <li>50/50 split map & tabular matrix layout</li>
-            <li>Status filters: Assigned, En Route, In Progress, Critical SOS</li>
-            <li>Emergency reassign and manual override dispatch buttons</li>
-          </ul>
-        </div>
+          {/* Live Matrix Preview Table with Responsive Touch-Scroll Wrapper */}
+          <div className="responsive-table-wrapper" style={{ marginBottom: '1.5rem' }}>
+            <div style={styles.tableInnerBox}>
+              <div style={styles.tableHeader}>
+                <span>Dispatch ID</span>
+                <span>Issue Category</span>
+                <span>Customer</span>
+                <span>Mechanic</span>
+                <span>Live Status</span>
+              </div>
+              <div style={styles.tableRow}>
+                <span style={styles.monoId}>#RF-8429</span>
+                <span>Flat Tyre (4W)</span>
+                <span>Aditi R.</span>
+                <span>Raju M.</span>
+                <span style={styles.statusEnRoute}>En Route (6m)</span>
+              </div>
+              <div style={styles.tableRow}>
+                <span style={styles.monoId}>#RF-8430</span>
+                <span>Battery Jumpstart</span>
+                <span>Vikram S.</span>
+                <span>Kiran D.</span>
+                <span style={styles.statusActive}>In Progress</span>
+              </div>
+              <div style={{ ...styles.tableRow, borderBottom: 'none' }}>
+                <span style={styles.monoId}>#RF-8431</span>
+                <span>Engine Overheating</span>
+                <span>Deepak K.</span>
+                <span>Manjunath S.</span>
+                <span style={styles.statusEnRoute}>Dispatched (9m)</span>
+              </div>
+            </div>
+          </div>
 
-        <div style={styles.actions}>
-          <Link to="/invoice/test-req-1" style={styles.primaryButton}>
-            View Sample IRDAI Tax Invoice Dossier
-          </Link>
-          <Link to="/admin" style={styles.secondaryButton}>
-            <ArrowLeft size={16} /> Back to Overview
-          </Link>
+          {/* Operations Features (Responsive 2-Col Grid) */}
+          <div className="responsive-grid-2" style={{ marginBottom: '1.5rem', gap: '0.75rem' }}>
+            {operationsFeatures.map((feat, idx) => {
+              const IconComp = feat.icon;
+              return (
+                <div key={idx} style={styles.featCard}>
+                  <div style={styles.featIconBox}>
+                    <IconComp size={16} color="#1D4ED8" />
+                  </div>
+                  <div>
+                    <h4 style={styles.featTitle}>{feat.title}</h4>
+                    <p style={styles.featDesc}>{feat.desc}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Action Buttons (Responsive Button Group: Row on Desktop/Tablet, Full-width Stack on Mobile) */}
+          <div className="responsive-button-group" style={styles.actions}>
+            <Link to="/invoice/test-req-1" style={styles.primaryButton}>
+              View Sample IRDAI Tax Invoice Dossier
+            </Link>
+            <Link to="/admin" style={styles.secondaryButton}>
+              <ArrowLeft size={16} /> Back to Overview
+            </Link>
+          </div>
         </div>
       </div>
     </div>
@@ -64,33 +134,36 @@ export default function AdminDispatchesPage() {
 }
 
 const styles = {
-  container: {
+  pageWrapper: {
     minHeight: 'calc(100vh - 70px)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: '2rem 1rem',
+    padding: 'clamp(1rem, 3vw, 2.5rem) 1rem',
     backgroundColor: '#FAF8FF'
   },
-  card: {
+  mainCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: '16px',
     border: '1px solid #E2E8F0',
-    padding: '2.5rem 2rem',
-    maxWidth: '560px',
+    padding: 'clamp(1.25rem, 3.5vw, 2.5rem)',
+    maxWidth: '880px',
     width: '100%',
-    textAlign: 'center',
     boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)'
   },
+  header: {
+    textAlign: 'center',
+    marginBottom: '1.5rem'
+  },
   iconCircle: {
-    width: '64px',
-    height: '64px',
+    width: '56px',
+    height: '56px',
     borderRadius: '50%',
     backgroundColor: '#EFF6FF',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    margin: '0 auto 1rem'
+    margin: '0 auto 0.75rem'
   },
   screenBadge: {
     display: 'inline-block',
@@ -104,24 +177,25 @@ const styles = {
   },
   title: {
     fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: '1.4rem',
+    fontSize: 'clamp(1.25rem, 2.5vw, 1.6rem)',
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: '0.5rem'
   },
   subtitle: {
-    fontSize: '0.875rem',
+    fontSize: 'clamp(0.8rem, 1.8vw, 0.9rem)',
     color: '#64748B',
-    marginBottom: '1.25rem',
+    maxWidth: '580px',
+    margin: '0 auto',
     lineHeight: '1.5'
   },
-  tableBox: {
+  tableInnerBox: {
+    minWidth: '540px',
     backgroundColor: '#F8FAFC',
     borderRadius: '12px',
     border: '1px solid #E2E8F0',
     overflow: 'hidden',
-    marginBottom: '1.25rem',
-    fontSize: '0.75rem'
+    fontSize: '0.8rem'
   },
   tableHeader: {
     display: 'grid',
@@ -129,75 +203,107 @@ const styles = {
     backgroundColor: '#0F172A',
     color: '#FFFFFF',
     fontWeight: '700',
-    padding: '0.6rem 0.75rem',
+    padding: '0.75rem 1rem',
     textAlign: 'left'
   },
   tableRow: {
     display: 'grid',
     gridTemplateColumns: '1.2fr 1.5fr 1.2fr 1.2fr 1.8fr',
-    padding: '0.6rem 0.75rem',
+    alignItems: 'center',
+    padding: '0.75rem 1rem',
     borderBottom: '1px solid #E2E8F0',
     textAlign: 'left',
     color: '#334155'
   },
+  monoId: {
+    fontFamily: 'monospace',
+    fontWeight: '700',
+    color: '#1D4ED8'
+  },
   statusEnRoute: {
     color: '#D97706',
-    fontWeight: '700'
+    fontWeight: '700',
+    backgroundColor: '#FEF3C7',
+    padding: '0.2rem 0.5rem',
+    borderRadius: '6px',
+    display: 'inline-block',
+    fontSize: '0.75rem'
   },
   statusActive: {
     color: '#059669',
-    fontWeight: '700'
-  },
-  specBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
-    padding: '1rem',
-    textAlign: 'left',
-    marginBottom: '1.5rem',
-    border: '1px solid #E2E8F0'
-  },
-  specTitle: {
-    fontSize: '0.8rem',
     fontWeight: '700',
-    color: '#334155',
-    marginBottom: '0.5rem'
+    backgroundColor: '#ECFDF5',
+    padding: '0.2rem 0.5rem',
+    borderRadius: '6px',
+    display: 'inline-block',
+    fontSize: '0.75rem'
   },
-  specList: {
-    fontSize: '0.8rem',
+  featCard: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '0.75rem',
+    backgroundColor: '#F8FAFC',
+    borderRadius: '10px',
+    border: '1px solid #E2E8F0',
+    padding: '0.85rem',
+    textAlign: 'left'
+  },
+  featIconBox: {
+    width: '32px',
+    height: '32px',
+    borderRadius: '8px',
+    backgroundColor: '#EFF6FF',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    marginTop: '2px'
+  },
+  featTitle: {
+    fontSize: '0.825rem',
+    fontWeight: '700',
+    color: '#0F172A',
+    margin: '0 0 0.2rem'
+  },
+  featDesc: {
+    fontSize: '0.75rem',
     color: '#64748B',
-    paddingLeft: '1.2rem',
     margin: 0,
-    lineHeight: '1.6'
+    lineHeight: '1.35'
   },
   actions: {
     display: 'flex',
-    flexDirection: 'column',
     gap: '0.75rem'
   },
   primaryButton: {
+    flex: 1.4,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
-    padding: '0.75rem 1.25rem',
+    minHeight: '48px',
+    padding: '0.85rem 1.25rem',
     backgroundColor: '#1D4ED8',
     color: '#FFFFFF',
     fontWeight: '600',
+    fontSize: '0.875rem',
     borderRadius: '12px',
     textDecoration: 'none',
     boxShadow: '0 2px 8px rgba(29, 78, 216, 0.25)'
   },
   secondaryButton: {
+    flex: 1,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.4rem',
-    width: '100%',
-    padding: '0.65rem 1.25rem',
-    backgroundColor: 'transparent',
-    color: '#64748B',
-    fontWeight: '500',
+    minHeight: '48px',
+    padding: '0.85rem 1.25rem',
+    backgroundColor: '#F1F5F9',
+    color: '#475569',
+    fontWeight: '600',
+    fontSize: '0.875rem',
     borderRadius: '12px',
     textDecoration: 'none'
   }
 };
+

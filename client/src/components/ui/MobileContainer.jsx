@@ -77,7 +77,7 @@ export default function MobileContainer({
 
   return (
     <div style={outerWrapperStyle} className={`mobile-viewport-shell ${className}`}>
-      <div style={mobileFrameStyle}>
+      <div style={mobileFrameStyle} className="mobile-device-card">
         {children}
       </div>
     </div>

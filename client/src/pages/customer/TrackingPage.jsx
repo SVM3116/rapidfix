@@ -35,42 +35,51 @@ export default function TrackingPage() {
   const { id } = useParams();
 
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <div style={styles.iconCircle}>
-          <Navigation size={32} color="#1D4ED8" />
-        </div>
-        <span style={styles.screenBadge}>Stitch Screen 5 • Day 32</span>
-        <h1 style={styles.title}>Customer Live Tracking</h1>
-        <p style={styles.subtitle}>
-          Live map polyline, driving ETA, milestone stepper, and in-app dynamic handshake PIN.
-        </p>
-
-        {/* Dynamic PIN Display Box */}
-        <div style={styles.pinContainer}>
-          <p style={styles.pinLabel}>YOUR HANDSHAKE PIN</p>
-          <div style={styles.pinBoxes}>
-            <div style={styles.pinBox}>4</div>
-            <div style={styles.pinBox}>8</div>
-            <div style={styles.pinBox}>2</div>
-            <div style={styles.pinBox}>9</div>
+    <div className="responsive-page-centered">
+      <div className="responsive-card" style={styles.card}>
+        <div style={styles.header}>
+          <div style={styles.iconCircle}>
+            <Navigation size={32} color="#1D4ED8" />
           </div>
-          <p style={styles.pinWarning}>
-            Share with mechanic only upon physical arrival to unlock repair.
+          <span style={styles.screenBadge}>Stitch Screen 5 • Day 32</span>
+          <h1 style={styles.title}>Customer Live Tracking & Zero-Trust PIN</h1>
+          <p style={styles.subtitle}>
+            Live GPS polyline, 60fps moving mechanic telemetry, and dynamic arrival handshake verification PIN.
           </p>
         </div>
 
-        {/* Quick Chat Chips */}
-        <div style={styles.chipContainer}>
-          <p style={styles.chipHeader}>One-Tap Quick Chat Chips:</p>
-          <div style={styles.chips}>
-            <span style={styles.chip}>"Parked near toll booth"</span>
-            <span style={styles.chip}>"Hazard lights are ON"</span>
-            <span style={styles.chip}>"Call when at landmark"</span>
+        {/* Responsive 2-Column Split: PIN Code Card + Route & Quick Chat */}
+        <div className="responsive-grid-2" style={{ marginBottom: '1.5rem' }}>
+          {/* Dynamic PIN Display Box */}
+          <div style={styles.pinContainer}>
+            <p style={styles.pinLabel}>YOUR IN-APP HANDSHAKE PIN</p>
+            <div style={styles.pinBoxes}>
+              <div style={styles.pinBox}>4</div>
+              <div style={styles.pinBox}>8</div>
+              <div style={styles.pinBox}>2</div>
+              <div style={styles.pinBox}>9</div>
+            </div>
+            <p style={styles.pinWarning}>
+              Do NOT share over call. Disclose to Ramesh Kumar ONLY when physically standing beside your vehicle.
+            </p>
+          </div>
+
+          {/* Quick Chat Chips & ETA Info */}
+          <div style={styles.chipContainer}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+              <p style={styles.chipHeader}>One-Tap Quick Chat Chips:</p>
+              <span style={styles.etaBadge}>ETA 8 Mins</span>
+            </div>
+            <div style={styles.chips}>
+              <span style={styles.chip}>"Parked near toll booth"</span>
+              <span style={styles.chip}>"Hazard lights are ON"</span>
+              <span style={styles.chip}>"Tyre punctured on left rear"</span>
+              <span style={styles.chip}>"Standing beside white Creta"</span>
+            </div>
           </div>
         </div>
 
-        <div style={styles.actions}>
+        <div className="responsive-button-group" style={{ justifyContent: 'center' }}>
           <Link to={`/request/${id || 'test-req-1'}/bill`} style={styles.primaryButton}>
             Simulate Repair Completed <ArrowRight size={18} />
           </Link>
@@ -84,33 +93,25 @@ export default function TrackingPage() {
 }
 
 const styles = {
-  container: {
-    minHeight: 'calc(100vh - 70px)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '2rem 1rem',
-    backgroundColor: '#FAF8FF'
-  },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: '16px',
-    border: '1px solid #E2E8F0',
-    padding: '2.5rem 2rem',
-    maxWidth: '520px',
+    maxWidth: '860px',
     width: '100%',
+    padding: 'clamp(1.25rem, 3vw, 2.5rem)',
+    boxSizing: 'border-box'
+  },
+  header: {
     textAlign: 'center',
-    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)'
+    marginBottom: '1.25rem'
   },
   iconCircle: {
-    width: '64px',
-    height: '64px',
+    width: '60px',
+    height: '60px',
     borderRadius: '50%',
     backgroundColor: '#EFF6FF',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    margin: '0 auto 1rem'
+    margin: '0 auto 0.75rem'
   },
   screenBadge: {
     display: 'inline-block',
@@ -120,109 +121,120 @@ const styles = {
     backgroundColor: '#EFF6FF',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
-    marginBottom: '0.75rem'
+    marginBottom: '0.5rem'
   },
   title: {
     fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: '1.5rem',
+    fontSize: 'clamp(1.25rem, 2.5vw, 1.75rem)',
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: '0.5rem'
   },
   subtitle: {
-    fontSize: '0.875rem',
+    fontSize: '0.9rem',
     color: '#64748B',
-    marginBottom: '1.25rem',
+    maxWidth: '560px',
+    margin: '0 auto',
     lineHeight: '1.5'
   },
   pinContainer: {
-    backgroundColor: '#F8FAFC',
-    border: '2px dashed #93C5FD',
-    borderRadius: '14px',
+    backgroundColor: '#EFF6FF',
+    borderRadius: '12px',
+    border: '1.5px dashed #93C5FD',
     padding: '1.25rem',
-    marginBottom: '1.25rem'
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   pinLabel: {
     fontSize: '0.75rem',
     fontWeight: '800',
+    color: '#1E40AF',
     letterSpacing: '0.08em',
-    color: '#1D4ED8',
-    marginBottom: '0.75rem'
+    marginBottom: '0.5rem'
   },
   pinBoxes: {
     display: 'flex',
-    justifyContent: 'center',
-    gap: '0.75rem',
-    marginBottom: '0.75rem'
+    gap: '0.5rem',
+    marginBottom: '0.5rem'
   },
   pinBox: {
-    width: '46px',
-    height: '52px',
+    width: '42px',
+    height: '46px',
+    borderRadius: '8px',
     backgroundColor: '#FFFFFF',
-    border: '2px solid #2563EB',
-    borderRadius: '10px',
+    border: '1.5px solid #3B82F6',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '1.5rem',
+    fontSize: '1.35rem',
     fontWeight: '800',
-    color: '#0F172A',
-    boxShadow: '0 2px 6px rgba(37, 99, 235, 0.15)'
+    color: '#1E3A8A',
+    boxShadow: '0 2px 4px rgba(29, 78, 216, 0.1)'
   },
   pinWarning: {
-    fontSize: '0.75rem',
-    color: '#64748B',
-    margin: 0
+    fontSize: '0.725rem',
+    color: '#3B82F6',
+    margin: 0,
+    lineHeight: '1.4'
   },
   chipContainer: {
-    textAlign: 'left',
-    marginBottom: '1.5rem'
+    backgroundColor: '#F8FAFC',
+    borderRadius: '12px',
+    border: '1px solid #E2E8F0',
+    padding: '1.25rem',
+    textAlign: 'left'
   },
   chipHeader: {
-    fontSize: '0.75rem',
+    fontSize: '0.8rem',
     fontWeight: '700',
-    color: '#475569',
-    marginBottom: '0.5rem'
+    color: '#334155',
+    margin: 0
+  },
+  etaBadge: {
+    fontSize: '0.75rem',
+    fontWeight: '800',
+    color: '#059669',
+    backgroundColor: '#ECFDF5',
+    padding: '0.2rem 0.5rem',
+    borderRadius: '6px'
   },
   chips: {
     display: 'flex',
-    flexWrap: 'wrap',
-    gap: '0.5rem'
+    flexDirection: 'column',
+    gap: '0.5rem',
+    marginTop: '0.5rem'
   },
   chip: {
-    fontSize: '0.75rem',
-    color: '#1D4ED8',
-    backgroundColor: '#EFF6FF',
-    border: '1px solid #BFDBFE',
-    padding: '0.35rem 0.65rem',
-    borderRadius: '9999px',
+    fontSize: '0.8rem',
+    color: '#475569',
+    backgroundColor: '#FFFFFF',
+    padding: '0.45rem 0.75rem',
+    borderRadius: '8px',
+    border: '1px solid #E2E8F0',
     fontWeight: '500'
-  },
-  actions: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.75rem'
   },
   primaryButton: {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.5rem',
-    width: '100%',
-    padding: '0.75rem 1.25rem',
-    backgroundColor: '#1D4ED8',
+    padding: '0.75rem 1.5rem',
+    backgroundColor: '#EA580C',
     color: '#FFFFFF',
     fontWeight: '600',
     borderRadius: '12px',
     textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(29, 78, 216, 0.25)'
+    boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)',
+    transition: 'all 0.15s ease'
   },
   secondaryButton: {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
-    padding: '0.65rem 1.25rem',
+    padding: '0.75rem 1.25rem',
     backgroundColor: 'transparent',
     color: '#64748B',
     fontWeight: '500',

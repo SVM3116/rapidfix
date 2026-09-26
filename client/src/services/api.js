@@ -136,14 +136,18 @@ export const authAPI = {
    * @param {string} firebaseToken - Cryptographic token from Firebase Phone Auth
    * @param {string} [role='customer'] - Desired role: 'customer' | 'mechanic' | 'admin'
    * @param {string|null} [fcmToken=null] - Device token for push notifications
+   * @param {string|null} [phone=null] - Phone number for demo/simulated bypass
    * @returns {Promise<{success: boolean, token: string, user: Object}>}
    */
-  verifyToken: async (firebaseToken, role = 'customer', fcmToken = null) => {
-    const res = await api.post('/auth/verify-token', {
+  verifyToken: async (firebaseToken, role = 'customer', fcmToken = null, phone = null) => {
+    const payload = {
       firebaseToken,
-      role,
-      fcmToken
-    });
+      role: role === 'customer' ? 'user' : role,
+    };
+    if (fcmToken) payload.fcmToken = fcmToken;
+    if (phone) payload.phone = phone;
+
+    const res = await api.post('/auth/verify-token', payload);
     return res.data;
   },
 
@@ -155,6 +159,18 @@ export const authAPI = {
    */
   getMe: async () => {
     const res = await api.get('/auth/me');
+    return res.data;
+  },
+
+  /**
+   * Enterprise Administrator Login with Email and Password.
+   *
+   * @param {string} email - Admin email (e.g. svmmdrpu@gmail.com)
+   * @param {string} password - Master admin password
+   * @returns {Promise<{success: boolean, token: string, user: Object}>}
+   */
+  adminLogin: async (email, password) => {
+    const res = await api.post('/auth/admin-login', { email, password });
     return res.data;
   }
 };

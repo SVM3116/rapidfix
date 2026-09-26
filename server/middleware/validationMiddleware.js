@@ -37,6 +37,7 @@ const { body, query, param, validationResult } = require('express-validator');
 const validate = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
+    console.error(`[Validation Error] ${req.method} ${req.originalUrl}:`, errors.array());
     return res.status(400).json({
       success: false,
       message: 'Validation failed. Please correct the specified fields.',
@@ -58,11 +59,16 @@ const validateVerifyOtp = [
     .notEmpty()
     .withMessage('Firebase ID token is required for authentication'),
   body('role')
-    .optional()
-    .isIn(['user', 'mechanic'])
-    .withMessage("Role must be either 'user' or 'mechanic'"),
+    .optional({ nullable: true, checkFalsy: true })
+    .customSanitizer((val) => (val === 'customer' ? 'user' : val))
+    .isIn(['user', 'customer', 'mechanic', 'admin'])
+    .withMessage("Role must be 'user', 'customer', 'mechanic', or 'admin'"),
   body('fcmToken')
-    .optional()
+    .optional({ nullable: true, checkFalsy: true })
+    .isString()
+    .trim(),
+  body('phone')
+    .optional({ nullable: true, checkFalsy: true })
     .isString()
     .trim(),
   validate,

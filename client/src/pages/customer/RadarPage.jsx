@@ -4,29 +4,43 @@ import { Radio, Compass, ArrowRight } from 'lucide-react';
 
 export default function RadarPage() {
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <div style={styles.iconCircle}>
-          <Radio size={32} color="#059669" />
-        </div>
-        <span style={styles.screenBadge}>Stitch Screen 4 • Day 28</span>
-        <h1 style={styles.title}>Finding Nearby Mechanics Radar</h1>
-        <p style={styles.subtitle}>
-          Interactive vector map centered on customer GPS with animated 5 km concentric sonar ripples.
-        </p>
-
-        <div style={styles.specBox}>
-          <p style={styles.specTitle}>Radar & Matching Telemetry:</p>
-          <ul style={styles.specList}>
-            <li>Google Maps JS API centered on user coordinate</li>
-            <li>5 km radius animated pulse waves & sweep beam</li>
-            <li>Real-time scanning counter: "Scanning certified mechanics within 5 km..."</li>
-            <li>Mechanic markers with trust score halo colors (Green, Amber, Red)</li>
-            <li>Automated fallback queue if no mechanic accepts in 60s</li>
-          </ul>
+    <div className="responsive-page-centered">
+      <div className="responsive-card" style={styles.card}>
+        <div style={styles.header}>
+          <div style={styles.iconCircle}>
+            <Radio size={32} color="#059669" />
+          </div>
+          <span style={styles.screenBadge}>Stitch Screen 4 • Day 28</span>
+          <h1 style={styles.title}>Finding Nearby Mechanics Radar</h1>
+          <p style={styles.subtitle}>
+            Interactive vector map centered on customer GPS with animated 5 km concentric sonar ripples.
+          </p>
         </div>
 
-        <div style={styles.actions}>
+        {/* Responsive Telemetry & Matching Matrix */}
+        <div className="responsive-grid-2" style={{ marginBottom: '1.5rem', textAlign: 'left' }}>
+          <div style={styles.specBox}>
+            <p style={styles.specTitle}>Live 5km Sonar Radar Scan:</p>
+            <ul style={styles.specList}>
+              <li>GPS Coordinates: 12.9716° N, 77.5946° E</li>
+              <li>Scan Status: Active (3 Certified Mechanics Pinging)</li>
+              <li>Dynamic Concentric Sonar Pulses (1km, 3km, 5km)</li>
+              <li>ETA Forecast: 8 - 12 Minutes</li>
+            </ul>
+          </div>
+
+          <div style={styles.specBox}>
+            <p style={styles.specTitle}>Auto-Dispatch Governance:</p>
+            <ul style={styles.specList}>
+              <li>Anti-Extortion: Fixed Upfront Rate Card Enforced</li>
+              <li>Aadhaar & Police Verified Mechanic Partners Only</li>
+              <li>60-Second Auto-Escalation if unacknowledged</li>
+              <li>Highway Emergency Police Sync (112 API Ready)</li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="responsive-button-group" style={{ justifyContent: 'center' }}>
           <Link to="/tracking/test-req-1" style={styles.primaryButton}>
             Simulate Mechanic Matched <ArrowRight size={18} />
           </Link>
@@ -40,33 +54,25 @@ export default function RadarPage() {
 }
 
 const styles = {
-  container: {
-    minHeight: 'calc(100vh - 70px)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '2rem 1rem',
-    backgroundColor: '#FAF8FF'
-  },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: '16px',
-    border: '1px solid #E2E8F0',
-    padding: '2.5rem 2rem',
-    maxWidth: '520px',
+    maxWidth: '820px',
     width: '100%',
+    padding: 'clamp(1.25rem, 3vw, 2.5rem)',
+    boxSizing: 'border-box'
+  },
+  header: {
     textAlign: 'center',
-    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)'
+    marginBottom: '1rem'
   },
   iconCircle: {
-    width: '64px',
-    height: '64px',
+    width: '60px',
+    height: '60px',
     borderRadius: '50%',
     backgroundColor: '#ECFDF5',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    margin: '0 auto 1rem'
+    margin: '0 auto 0.75rem'
   },
   screenBadge: {
     display: 'inline-block',
@@ -76,67 +82,63 @@ const styles = {
     backgroundColor: '#ECFDF5',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
-    marginBottom: '0.75rem'
+    marginBottom: '0.5rem'
   },
   title: {
     fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: '1.5rem',
+    fontSize: 'clamp(1.25rem, 2.5vw, 1.75rem)',
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: '0.5rem'
   },
   subtitle: {
-    fontSize: '0.875rem',
+    fontSize: '0.9rem',
     color: '#64748B',
-    marginBottom: '1.5rem',
+    maxWidth: '560px',
+    margin: '0 auto',
     lineHeight: '1.5'
   },
   specBox: {
     backgroundColor: '#F8FAFC',
     borderRadius: '12px',
-    padding: '1rem',
-    textAlign: 'left',
-    marginBottom: '1.5rem',
-    border: '1px solid #E2E8F0'
+    padding: '1.25rem',
+    border: '1px solid #E2E8F0',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.5rem'
   },
   specTitle: {
-    fontSize: '0.8rem',
+    fontSize: '0.85rem',
     fontWeight: '700',
     color: '#334155',
-    marginBottom: '0.5rem'
+    margin: 0
   },
   specList: {
-    fontSize: '0.8rem',
+    fontSize: '0.825rem',
     color: '#64748B',
     paddingLeft: '1.2rem',
     margin: 0,
     lineHeight: '1.6'
-  },
-  actions: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.75rem'
   },
   primaryButton: {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.5rem',
-    width: '100%',
-    padding: '0.75rem 1.25rem',
+    padding: '0.75rem 1.5rem',
     backgroundColor: '#059669',
     color: '#FFFFFF',
     fontWeight: '600',
     borderRadius: '12px',
     textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(5, 150, 105, 0.25)'
+    boxShadow: '0 2px 8px rgba(5, 150, 105, 0.25)',
+    transition: 'all 0.15s ease'
   },
   secondaryButton: {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
-    padding: '0.65rem 1.25rem',
+    padding: '0.75rem 1.25rem',
     backgroundColor: 'transparent',
     color: '#64748B',
     fontWeight: '500',

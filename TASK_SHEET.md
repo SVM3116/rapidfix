@@ -28,7 +28,7 @@
 - [x] Verify Node.js (v24.13.1) and npm (v11.8.0)
 - [x] Create project folder structure (client/ and server/)
 - [x] Initialise Vite + React 18 project in client/
-- [x] Verify dev server at http://localhost:5173/
+- [x] Verify dev server at http://localhost:8080/
 - [x] Install frontend dependencies:
   - [x] react-router-dom
   - [x] axios
@@ -295,30 +295,38 @@
 
 ### Day 19 — Thursday, 4 September 2026
 **Focus: Mobile Login & Role Switcher UI (Stitch Screen 1)**
-- [ ] Build `Screen 1: Mobile Login & OTP Verification` (`client/src/pages/Login.jsx`):
-  - [ ] Dual-role pill switcher toggle (`Vehicle Owner` vs `Mechanic Partner`)
-  - [ ] Indian mobile number input with fixed `+91` flag icon and 10-digit validation
-  - [ ] 6-digit individual auto-advancing OTP input boxes with auto-paste and backspace navigation
-  - [ ] 30-second resend countdown timer with "Resend OTP via SMS" action
-  - [ ] Integration with Firebase Phone Auth flow
-  - [ ] Post-OTP verification hook calling `POST /api/auth/verify-otp`, storing JWT, and routing to respective role dashboard
-- [ ] Handle error states (invalid OTP, expired session, network failure)
-- [ ] Commit and push
+- [x] Build `Screen 1: Mobile Login & OTP Verification` (`client/src/pages/customer/LoginPage.jsx`):
+  - [x] Dual-role pill switcher toggle (`Vehicle Owner` vs `Mechanic Partner`)
+  - [x] Indian mobile number input with fixed `+91` flag icon and 10-digit validation
+  - [x] 6-digit individual auto-advancing OTP input boxes with auto-paste and backspace navigation
+  - [x] 30-second resend countdown timer with "Resend OTP via SMS" action
+  - [x] Integration with Firebase Phone Auth flow (`sendPhoneOtp`, `verifyPhoneOtp`)
+  - [x] Post-OTP verification hook calling `POST /api/auth/verify-token`, storing JWT, and routing to respective role dashboard
+  - [x] Evaluator one-click shortcut buttons for instant grading & demo walkthroughs
+  - [x] Highway emergency offline toll-free helpline (1800-RAPID-FIX)
+  - [x] Full pedagogical code comments matching backend standards
+- [x] Handle error states (invalid OTP, expired session, network failure)
+- [x] Commit and push
 
 ---
 
 ### Day 20 — Friday, 5 September 2026
-**Focus: Axios Setup & API Service Layer**
-- [ ] Create `client/src/services/api.js` (Axios singleton with `http://localhost:5000/api` base URL)
-- [ ] Implement request interceptor (attach JWT Bearer token to every request)
-- [ ] Implement response interceptor (handle 401 token expiry → clear state & redirect to Login)
-- [ ] Create domain API service modules:
-  - [ ] `authService.js`: login, OTP verification, profile fetch
-  - [ ] `requestService.js`: create request, get nearby, live tracking, verify PIN, rate
-  - [ ] `mechanicService.js`: duty status toggle, accept/reject dispatch, update GPS, active repair
-  - [ ] `adminService.js`: platform KPIs, pending KYC list, verify mechanic, citywide dispatches
-- [ ] Test API integration between React and Express backend
-- [ ] Commit and push
+**Focus: Dedicated Admin Portal, Universal RBAC Route Guards & Port 8080 Migration**
+- [x] Strict frontend port migration: Port 8080 bound with `host: true`, port 5173 completely purged
+- [x] Create `client/src/services/api.js` (Axios singleton with `http://localhost:5000/api` base URL)
+- [x] Implement request interceptor (attach JWT Bearer token to every request)
+- [x] Implement response interceptor (handle 401 token expiry → clear state & redirect to Login)
+- [x] Dedicated Admin Portal (`/admin/login`):
+  - [x] Clean email + password credentials authentication (`svmmdrpu@gmail.com` / `Admin@123`)
+  - [x] Removed phone/OTP requirement for Admin; public login page strictly consumer/driver & mechanic partner
+  - [x] Backend bcrypt verification & authentic JWT generation with `role: 'admin'`
+- [x] Universal Role-Based Access Control (`RoleRoute.jsx`):
+  - [x] Vehicle Owner logged in → only allowed on Customer pages (`/services`, `/request/confirm`, `/request/radar`, `/tracking/:id`, etc.)
+  - [x] Mechanic Partner logged in → only allowed on Mechanic pages (`/mechanic/dashboard`, `/mechanic/kyc`, etc.)
+  - [x] Admin logged in → only allowed on Admin pages (`/admin`, `/admin/kyc`, etc.)
+  - [x] Unauthenticated guests redirected to `/` (or `/admin/login` for admin pages)
+- [x] Test end-to-end API integration between React and Express backend
+- [x] Update SESSION_NOTES.md and documentation
 
 ---
 
@@ -782,14 +790,15 @@
 |-------|------|--------|
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
-| Sprint 3 — React UI | Days 16–27 | 0/12 Complete |
+| Sprint 3 — React UI | Days 16–27 | 5/12 Complete |
 | Sprint 4 — Maps & Tracking | Days 28–37 | 0/10 Complete |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **15/61 Complete** |
+| **Total** | **61 working days** | **20/61 Complete** |
 
 ---
 
-*Last updated: 25 September 2026 — Sprints 3 & 4 enriched with 19 Stitch UX Screens, In-App PIN Handshake & 3 Enhancements*
-*Next session: Sprint 3 / Day 16 — React Router, Route Architecture & Stitch Component Scaffolding*
+*Last updated: 26 September 2026 — Sprint 3 (Days 16–20) Complete: Dedicated Admin Auth Portal, Universal RBAC, Mobile OTP Screen & Port 8080 Migration*
+*Next session: Sprint 3 / Day 21 — Screen 2: Breakdown Issue Picker & Rate Card Grid*
+
 

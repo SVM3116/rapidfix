@@ -9,7 +9,7 @@
  *
  * WHY IS THIS COMPONENT CRITICAL?
  * Without route guards, anyone could manually type:
- * `http://localhost:5173/admin` or `http://localhost:5173/mechanic/dashboard`
+ * `http://localhost:8080/admin` or `http://localhost:8080/mechanic/dashboard`
  * and view private internal dashboards without authenticating or possessing
  * the proper role.
  *
