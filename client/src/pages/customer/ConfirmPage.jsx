@@ -268,10 +268,7 @@ export default function ConfirmPage() {
             <ArrowLeft size={20} color="#0F172A" />
           </button>
           
-          <div style={styles.stepTitleCol}>
-            <span style={styles.stepBadge}>Stitch Screen 3 • Dispatch Bridge</span>
-            <h2 style={styles.stepTitle}>Confirm Breakdown</h2>
-          </div>
+          <h2 style={styles.stepTitle}>Confirm Breakdown</h2>
 
           <div style={{ width: '36px' }} /> {/* Spacer for symmetry */}
         </div>
@@ -678,24 +675,13 @@ const styles = {
     cursor: 'pointer',
     transition: 'all 0.15s ease',
   },
-  stepTitleCol: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-  },
-  stepBadge: {
-    fontSize: '10px',
-    fontWeight: 700,
-    color: '#64748B',
-    textTransform: 'uppercase',
-    letterSpacing: '0.04em',
-  },
   stepTitle: {
     fontFamily: 'var(--font-heading)',
-    fontSize: '15px',
+    fontSize: '16px',
     fontWeight: 800,
     color: '#0F172A',
-    margin: '2px 0 0 0',
+    margin: 0,
+    letterSpacing: '-0.01em',
   },
 
   // 2. Scrollable Body
