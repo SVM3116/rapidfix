@@ -3405,6 +3405,140 @@ Automatically clears `'rapidfix_breakdown_draft'` upon successful dispatch to pr
    - Truthfully returns `0` when mechanic has completed 0 rated jobs.
    - Frontend renders `"New"` and `"No jobs serviced yet"` with clean slate star outline until real user ratings are recorded.
 
+---
+
+## 25 October 2026
+
+### Day 24 — Mechanic Registration & KYC Multi-Step Form (Stitch Screen 8)
+
+#### 1. Architectural Overview & Context
+To ensure safety, regulatory compliance, and platform integrity, roadside assistance mechanics must complete a rigorous multi-step KYC (Know Your Customer) onboarding flow before being dispatched to stranded motorists. The onboarding wizard was implemented across `client/src/pages/mechanic/KYCPage.jsx` and `client/src/pages/MechanicKYC.jsx`, adhering strictly to the RapidFix Master Design System (Midnight Slate `#0F172A`, Canvas `#F8FAFC`, Borders `#E2E8F0`).
+
+#### 2. Key Engineering Decisions & Implementation Details
+
+1. **6-Step Progressive Onboarding Flow**:
+   - **Step 1: Personal & Workshop Profile**: Mechanic full legal name, phone number, registered workshop/garage name, physical operating address, and years of automotive repair experience.
+   - **Step 2: Vehicle Specializations & Capabilities**: Multi-select specialization matrix (2-Wheeler Motorcycles & Scooters, 4-Wheeler Passenger Cars, Commercial & Heavy Vehicles, Emergency Towing & Crane Recovery).
+   - **Step 3: Identity Verification (Aadhaar)**: Government Aadhaar 12-digit UID verification with front/back document photo/PDF upload.
+   - **Step 4: Commercial Driving Licence**: Commercial DL number entry with state-issued driving licence scan.
+   - **Step 5: Workshop & Mobile Toolkit Inspection**: Verification of essential roadside diagnostic equipment and physical storefront/mobile repair van photo.
+   - **Step 6: Police Verification & Background Declaration**: Police clearance certificate upload status and legal self-declaration of zero pending criminal cases.
+
+2. **Multipart Form-Data Handling & Storage Integration**:
+   - Integrated with backend `POST /api/mechanics/register` and `PATCH /api/mechanics/kyc` utilizing `multer` upload middleware.
+   - Documents are securely stored with unique timestamps and file paths, linking to the mechanic's MongoDB document.
+   - Sets mechanic `verificationStatus: 'pending'` upon initial submission.
+
+3. **Authoritative Post-Submission Verification Gate**:
+   - Real-time review status banners:
+     - `PENDING_REVIEW`: Informs mechanic that their application is under administrative moderation (typically within 24 hours).
+     - `APPROVED`: Displays verified gold partner badge and grants immediate access to the Online/Offline duty toggle switch.
+     - `REJECTED`: Outlines specific administrative rejection reasons with a direct "Resubmit Corrections" action.
+   - **Duty Safety Enforcement**: Mechanics with `verificationStatus !== 'approved'` are strictly blocked by both frontend gatekeepers and backend middleware from going online to receive emergency dispatches.
+
+---
+
+### Day 25 — Admin Operations Command HQ & KYC Moderation (Option A Rebuild)
+
+#### 1. Architectural Overview & Design Directive
+Prior to this session, administrative operations were fragmented across disparate mock routes with static hardcoded arrays (`#RF-8429`, `Aditi R.`, `Raju M.`) in `AdminDispatchesPage.jsx`, and lacked unified telemetry. Per user directive, the entire Admin Dashboard was rebuilt from the ground up as a unified, high-density **Operations Command HQ** (Option A architecture) backed 100% by live MongoDB Atlas queries.
+
+#### 2. Key Engineering Implementations
+
+1. **Dedicated Operations HQ Navbar (`client/src/components/layout/Navbar.jsx`)**:
+   - Conditioned on `role === 'admin'`.
+   - Completely removed customer-facing breakdown location selector (`Bangalore, KA`).
+   - Installed an authoritative **"OPERATIONS HQ LIVE"** beacon with an animated pulsating green signal dot.
+   - Added clean administrative navigation links and profile dropdown with zero UI clutter.
+
+2. **Unified 5-Tab Operations Command Center (`client/src/pages/admin/AdminOverviewPage.jsx`)**:
+   - **Tab 1: Live Command Center & Dispatches Matrix (`?tab=command`)**:
+     - Real-time KPI telemetry cards: Active Breakdown Dispatches, Mechanics on Duty, 24h Emergency Requests, Total Platform Revenue.
+     - Live filterable Dispatches Matrix with search by Vehicle, Customer, Location, or Emergency ID.
+     - Slide-over Incident Dossier drawer displaying full breakdown specifics, live status stepper, and customer contact.
+     - Forwarded legacy `AdminDispatchesPage.jsx` directly to `/admin?tab=command`, completely purging static mockups.
+   - **Tab 2: Embedded KYC Moderation Inspector (`?tab=kyc`)**:
+     - Embedded `AdminKYCPage.jsx` into the master console.
+     - Forensic document viewer supporting 1x to 4x optical zoom, 90° rotation, and pan inspection for Aadhaar, DL, and Workshop photos.
+     - Direct Approve / Reject moderation actions updating MongoDB via `PATCH /api/admin/kyc/:id`.
+   - **Tab 3: Mechanics & Fleet Directory (`?tab=fleet`)**:
+     - Complete roster of registered technicians fetched via `GET /api/admin/mechanics`.
+     - Displays live online duty status, specialization badges, completed jobs, and trust scores.
+     - One-click administrative compliance suspension/reactivation toggle (`PATCH /api/admin/mechanics/:id/toggle-suspension`).
+   - **Tab 4: Service Requests Historical Audit Ledger (`?tab=requests`)**:
+     - Chronological audit ledger of all historical and active breakdown requests.
+     - Security handshake verification log (4-digit OTP), customer contact, assigned mechanic, and incident resolution notes.
+   - **Tab 5: Platform Revenue, Convenience Fees & Statutory GST 18% Ledger (`?tab=revenue`)**:
+     - Real-time financial calculations powered by `GET /api/admin/revenue`.
+     - Displays Gross Merchandise Value (GMV), RapidFix platform convenience fee (15%), statutory GST 18%, and net partner disbursements.
+     - Complete transaction ledger with gateway payment IDs and settlement statuses.
+
+3. **Backend Controllers & Routes (`server/controllers/adminController.js`, `server/routes/adminRoutes.js`)**:
+   - Implemented `getAllDispatches`: Aggregates service requests with customer, mechanic, vehicle, and incident details.
+   - Implemented `getAllMechanics`: Aggregates mechanic fleet with KYC status, duty state, and ratings.
+   - Implemented `toggleMechanicSuspension`: Admin compliance toggle updating `isSuspended` and logging audit notes.
+   - Implemented `getFinancialLedger`: Calculates live platform GMV, 15% platform take, 18% GST liability, and partner balances.
+
+---
+
+### Critical Bug Fixes & Responsive Overhaul (Day 25 Post-Build)
+
+#### 1. Mongoose Schema Population Error (Active Dispatches Restored)
+- **Symptom**: The Active Dispatches KPI card indicated `3` active emergency requests, but the Dispatches table rendered completely blank.
+- **Forensic Root Cause Analysis**:
+  - `server/models/ServiceRequest.js` defines foreign key relationships as `userId` (pointing to `'User'`) and `mechanicId` (pointing to `'Mechanic'`).
+  - `server/controllers/adminController.js` in `getAllDispatches` and `getFinancialLedger` was attempting to execute `.populate('user')` and `.populate('mechanic')`.
+  - Mongoose 9.x strictly rejects populating paths that do not exist on the schema, throwing:
+    `StrictPopulateError: Cannot populate path 'user' because it is not in your schema.`
+  - This 500 error broke the fetch call, returning an empty data payload to the frontend.
+- **Resolution**:
+  - Corrected populate calls in `server/controllers/adminController.js` to:
+    `.populate('userId', 'name phone email profilePhoto')`
+    `.populate('mechanicId', 'name phone workshopName specializations')`
+  - Mapped `user: r.userId` and `mechanic: r.mechanicId` in the response payload.
+  - Verified via Node test script: all 3 active breakdown dispatches (`Manoj Kumar V`, `+917975464020`, etc.) now load with 100% fidelity.
+
+#### 2. Zero-Scroll Responsive Design Overhaul (Tab Bar & Tables)
+- **Symptom**:
+  1. On desktop Windows browsers, the top tab navigation bar rendered an obtrusive horizontal scrollbar due to `overflowX: 'auto'` and `whiteSpace: 'nowrap'`.
+  2. Tables with fixed `minWidth: '780px'` forced horizontal scrolling on tablets and mobile screens, breaking user experience.
+- **Resolution**:
+  - **Tab Navigation**:
+    - Replaced `overflowX: 'auto'` and `whiteSpace: 'nowrap'` with `.admin-tab-bar-wrap` (`flex-wrap: wrap; overflow: visible; scrollbar-width: none`).
+    - Added `.admin-tab-btn-responsive`. On desktop, tabs wrap cleanly without scrollbars. On mobile screens (`<= 640px`), tabs automatically reflow into a clean 2-column segmented pill grid (`min-width: calc(50% - 0.25rem)`).
+  - **Dual-Mode Fluid Table / Mobile Card Architecture**:
+    - Removed rigid `minWidth: '780px'` from all admin tables.
+    - Implemented `.admin-desktop-table-view` for screens `>= 900px`: 100% fluid, responsive dense table layout.
+    - Implemented `.admin-mobile-card-view` for viewports `< 900px`: Automatically transforms tabular rows into high-density touch-optimized cards (Incident cards, Mechanic partner cards, Audit trail cards, and Financial transaction cards) with zero horizontal scrolling.
+
+---
+
+### File Inventory (Day 24 & Day 25)
+
+| File Path | Action | Description |
+| :--- | :--- | :--- |
+| `client/src/pages/mechanic/KYCPage.jsx` | **Enhanced** | 6-step mechanic onboarding wizard with document uploads and review status gates |
+| `client/src/pages/MechanicKYC.jsx` | **Maintained** | Canonical route alias for mechanic KYC onboarding |
+| `client/src/pages/admin/AdminOverviewPage.jsx` | **Rebuilt** | Unified 5-Tab Operations Command HQ (Option A) with zero-scroll mobile cards |
+| `client/src/pages/admin/AdminKYCPage.jsx` | **Enhanced** | Added `isEmbedded` support with 1x-4x optical zoom and 90° rotation |
+| `client/src/pages/admin/AdminDispatchesPage.jsx` | **Refactored** | Purged static mockups; forwarded directly to live `/admin?tab=command` |
+| `client/src/components/layout/Navbar.jsx` | **Enhanced** | Replaced customer location selector with Operations HQ live beacon for admins |
+| `client/src/index.css` | **Enhanced** | Added responsive tab bar wrapping, 2-column mobile pill grid, and mobile card view rules |
+| `server/controllers/adminController.js` | **Enhanced / Fixed** | Added `getAllDispatches`, `getAllMechanics`, `toggleMechanicSuspension`, `getFinancialLedger`; fixed Mongoose populate schema paths |
+| `server/routes/adminRoutes.js` | **Enhanced** | Registered administrative operational endpoints |
+| `TASK_SHEET.md` | **Modified** | Updated Day 24 & Day 25 status, Summary Tracker (25/61 Complete, Sprint 3: 10/12) |
+| `SESSION_NOTES.md` | **Modified** | Forensic architectural documentation for Day 24 and Day 25 |
+
+---
+
+### Verification & Quality Assurance Summary
+
+- **Backend Syntax Validation**: `node -c server/controllers/adminController.js server/routes/adminRoutes.js` passed with code **0**.
+- **Frontend Production Build**: `npm run build` compiled 1,994 modules in **501ms** with **0 errors**.
+- **Database Population Test**: Verified direct query to `getAllDispatches` returns all 3 active dispatches populated with user and mechanic information.
+- **Repository State**: All changes maintained strictly local per user directive (no `git push`).
+
+
 
 
 

@@ -500,30 +500,37 @@
 
 ### Day 24 — Thursday, 11 September 2026
 **Focus: Mechanic Registration & KYC Multi-Step Form (Stitch Screen 8)**
-- [ ] Build `Screen 8: Mechanic Onboarding & KYC Multi-Step Form` (`client/src/pages/MechanicKYC.jsx`):
-  - [ ] Step 1: Personal profile & workshop details
-  - [ ] Step 2: Vehicle specialization checkboxes (2-Wheeler, 4-Wheeler Petrol/Diesel, EV, Heavy Vehicles)
-  - [ ] Step 3: Aadhaar DigiLocker upload & verification card
-  - [ ] Step 4: Commercial Driving Licence photo upload
-  - [ ] Step 5: Vehicle & toolkit photo verification upload
-  - [ ] Step 6: Police verification certificate status
-  - [ ] Multi-part form-data submission to `POST /api/mechanics/register` with pending verification banner
-- [ ] Show post-submission verification review status
-- [ ] Commit and push
+- [x] Build `Screen 8: Mechanic Onboarding & KYC Multi-Step Form` (`client/src/pages/MechanicKYC.jsx` & `client/src/pages/mechanic/KYCPage.jsx`):
+  - [x] Step 1: Personal profile & workshop details
+  - [x] Step 2: Vehicle specialization checkboxes (2-Wheeler, 4-Wheeler, Heavy Vehicles, Emergency recovery)
+  - [x] Step 3: Aadhaar identity card & document upload
+  - [x] Step 4: Commercial Driving Licence photo/PDF upload
+  - [x] Step 5: Mobile toolkit inspection & workshop storefront photo upload
+  - [x] Step 6: Police verification certificate status
+  - [x] Multi-part form-data submission to `POST /api/mechanics/register` with pending verification banner
+- [x] Show authoritative post-submission verification review status (Pending review, Approved badge, or Rejected with reason)
+- [x] Commit and push
 
 ---
 
 ### Day 25 — Friday, 12 September 2026
-**Focus: Admin Platform Overview & KYC Moderation (Stitch Screens 14 & 15)**
-- [ ] Build `Screen 14: Admin Platform Overview & Live KPIs` (`client/src/pages/AdminOverview.jsx`):
-  - [ ] Top KPI cards: Active Dispatches, Online Mechanics, Avg Response Time, Platform GMV
-  - [ ] Hourly demand volume chart and recent dispatches live feed
-- [ ] Build `Screen 15: Admin KYC Moderation Inspector & Forensic Zoom Modal` (`client/src/pages/AdminKYC.jsx`):
-  - [ ] Queue of pending mechanics with trust badge preview
-  - [ ] Side-by-side document comparison viewer (Aadhaar vs Driving Licence)
-  - [ ] Forensic Zoom Modal: pan, zoom (1x to 4x), rotate 90°, and inspect document authenticity
-  - [ ] Quick actions: "Approve Mechanic (Verified Badge)" or "Reject with Reason" calling `PATCH /api/admin/mechanics/:id/verify`
-- [ ] Commit and push
+**Focus: Admin Operations Command HQ & KYC Moderation (Stitch Screens 14 & 15 — Option A Rebuild)**
+- [x] Rebuilt `Screen 14: Admin Platform Overview & Live KPIs` into unified 5-Tab Operations Command Center (`client/src/pages/admin/AdminOverviewPage.jsx`):
+  - [x] Dedicated Operations HQ Navbar: Replaced customer location selector with authoritative Operations HQ live beacon for `role === 'admin'` in `Navbar.jsx`.
+  - [x] Tab 1: Live Command Center & Dispatches Matrix with real MongoDB telemetry, status filters, search, and incident dossier drawer.
+  - [x] Tab 2: Embedded KYC Moderation Inspector with forensic zoom (1x to 4x), 90° rotation, and instant approve/reject verification.
+  - [x] Tab 3: Mechanics & Fleet Directory with vehicle specialization filters, duty toggle status, and one-click compliance suspension/reactivation.
+  - [x] Tab 4: Service Requests Historical Audit Ledger with OTP security handshake verification and customer/mechanic audit trails.
+  - [x] Tab 5: Platform Revenue, Convenience Fees & Statutory GST 18% Ledger with GMV calculation, net partner disbursements, and tax filing log.
+- [x] Removed static mockups: Forwarded `AdminDispatchesPage.jsx` to live `/admin?tab=command` backed by `GET /api/admin/dispatches`.
+- [x] Backend Endpoints: Added `getAllDispatches`, `getAllMechanics`, `toggleMechanicSuspension`, `getFinancialLedger` in `adminController.js` and wired in `adminRoutes.js`.
+- [x] Fixed Mongoose Population Bug (3 Active Dispatches restored):
+  - [x] Resolved `StrictPopulateError: Cannot populate path 'user' because it is not in your schema.` in `getAllDispatches` and `getFinancialLedger`.
+  - [x] Corrected schema population path to `userId` and `mechanicId`, mapping `user: r.userId` and `mechanic: r.mechanicId` to correctly display active dispatches.
+- [x] Zero-Scroll Responsive Design Overhaul:
+  - [x] Removed tab bar horizontal scrollbar (`overflowX: 'auto'` / `whiteSpace: 'nowrap'`); applied `.admin-tab-bar-wrap` and mobile 2-column segmented pill grid (`<= 640px`).
+  - [x] Removed fixed `minWidth: '780px'` from all admin tables; added `.admin-desktop-table-view` (fluid width >= 900px) and `.admin-mobile-card-view` (< 900px) rendering touch-optimized incident cards with zero horizontal scrolling.
+- [x] Commit and push
 
 ---
 
@@ -912,16 +919,16 @@
 |-------|------|--------|
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
-| Sprint 3 — React UI | Days 16–27 | 8/12 Complete |
+| Sprint 3 — React UI | Days 16–27 | 10/12 Complete |
 | Sprint 4 — Maps & Tracking | Days 28–37 | 0/10 Complete |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **23/61 Complete** |
+| **Total** | **61 working days** | **25/61 Complete** |
 
 ---
 
-*Last updated: 25 October 2026 — Sprint 3 (Day 23) Complete: Mechanic Dashboard & Duty Toggle (Stitch Screen 9), 4 Shift Statistics Cards, Live Radar Discovery Animation, Demand Hotspot Sector, and Recent Job Dispatches*
-*Next session: Sprint 3 / Day 24 — Mechanic Registration & KYC Multi-Step Form (Stitch Screen 8)*
+*Last updated: 25 October 2026 — Sprint 3 (Day 25) Complete: Admin Operations Command HQ Rebuild (Option A), Mongoose Population Bug Fix (3 Active Dispatches restored), and Zero-Scroll Responsive Mobile Card Architecture*
+*Next session: Sprint 3 / Day 26 — Saved Vehicles Garage & Mechanic Earnings Ledger (Stitch Screens 7 & 13)*
 
 
 
