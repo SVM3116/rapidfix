@@ -3034,12 +3034,12 @@ Strictly adhered to the master design system tokens:
 - **Driver's Symptom Notes**: Motorist's entered description formatted as a quoted driver note.
 
 #### E. Anti-Extortion Transparent Upfront Fare Ledger
-- **Itemized Ledger**:
-  - Base Roadside Diagnostic & Labor: Fixed rate (e.g. ₹350.00).
-  - Consumables & Essential Parts Reserve: Transparent upfront estimate (₹100.00).
-  - Statutory GST (18%): Auto-calculated (₹81.00).
-  - **Total Estimated Payable**: Bold highlighted sum (₹531.00).
-- **Anti-Extortion Guarantee**: Built-in consumer shield informing motorists that labor fare is locked and mechanics cannot demand unauthorized spot surcharges.
+- **Simplified Itemized Ledger (100% Consistent with Stepper Math)**:
+  - Base Roadside Diagnostic & Labor: Fixed rate (e.g. ₹199.00 for Bike puncture, ₹599.00 for Car brake).
+  - Statutory GST (18%): Auto-calculated (e.g. ₹36.00 for Bike, ₹108.00 for Car).
+  - **Total Estimated Payable**: Clear upfront sum (e.g. ₹235.00 for Bike, ₹707.00 for Car).
+- **Consumables Streamlining**: Per user feedback, eliminated the extra "Consumables & Essential Parts Reserve (₹100)" line item, keeping the presentation clean, transparent, and direct without surprise additions.
+- **Anti-Extortion Guarantee**: Built-in consumer shield informing motorists that labor fare is fixed and mechanics cannot demand unauthorized spot surcharges.
 
 #### F. Low-Network Highway Fallback Banner
 - **Offline / Highway Dead-Zone Resilience**: Prominent top banner informing the motorist that IndexedDB queueing is active, safeguarding request dispatch even if cellular signal drops in unlit rural or highway cuts.

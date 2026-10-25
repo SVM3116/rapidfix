@@ -102,11 +102,10 @@ export default function ConfirmPage() {
   const issuePhotos = state.issuePhotos || [];
   const notes = state.notes || '';
 
-  // Fare calculations
+  // Fare calculations (Base Labor + Statutory 18% GST)
   const basePrice = state.basePrice || 350;
-  const consumablesReserve = 100;
-  const gst = Math.round((basePrice + consumablesReserve) * 0.18);
-  const totalFare = basePrice + consumablesReserve + gst;
+  const gst = Math.round(basePrice * 0.18);
+  const totalFare = basePrice + gst;
 
   // Local Interactive States
   const [customLandmark, setCustomLandmark] = useState(landmark);
@@ -478,10 +477,6 @@ export default function ConfirmPage() {
               <div style={styles.pricingRow}>
                 <span style={styles.pricingItemName}>Base Roadside Diagnostic & Labor</span>
                 <span style={styles.pricingItemPrice}>₹{basePrice}.00</span>
-              </div>
-              <div style={styles.pricingRow}>
-                <span style={styles.pricingItemName}>Consumables & Essential Parts Reserve</span>
-                <span style={styles.pricingItemPrice}>₹{consumablesReserve}.00</span>
               </div>
               <div style={styles.pricingRow}>
                 <span style={styles.pricingItemName}>Statutory GST (18%)</span>
