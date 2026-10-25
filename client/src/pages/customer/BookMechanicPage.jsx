@@ -442,6 +442,11 @@ export default function BookMechanicPage() {
         .filter(Boolean);
       const primaryIssueType = selectedObjs[0]?.backendIssueType || 'other';
       const problemTitle = selectedObjs.map((p) => p.title).join(', ');
+      const selectedProblemItems = selectedObjs.map((p) => ({
+        id: p.id,
+        title: p.title,
+        price: Math.round(p.basePrice * vehicleObj.multiplier),
+      }));
 
       // Consolidate final media for database
       const finalMedia = [...mediaList];
@@ -466,6 +471,7 @@ export default function BookMechanicPage() {
           vehiclePlatePreview: vehiclePlatePhoto.previewUrl,
           issueType: primaryIssueType,
           problems: selectedProblems,
+          selectedProblemItems,
           problemTitle,
           serviceTitle: problemTitle,
           notes: problemDescription,

@@ -3027,18 +3027,21 @@ Strictly adhered to the master design system tokens:
 - **Urgent** (`high`): Stalled in active traffic lane or narrow shoulder with elevated dispatch priority.
 - **Critical Highway SOS** (`critical`): Stranded alone at night or high-speed expressway danger zone with immediate priority broadcast and crimson highlighting (`#DC2626`).
 
-#### D. Diagnostic Summary & Recorded Evidence
-- **Issue Category**: Selected breakdown issue name (e.g. *Puncture / Flat Tyre*, *Battery Jumpstart*).
-- **Voice Note Evidence**: Audio indicator chip when voice diagnostic note is attached.
+#### D. Diagnostic Summary & Multi-Issue Checklist
+- **Stacked Problem Checklist**: Eliminated text collision by rendering each selected breakdown issue as a dedicated card with a mint-green check badge (`✓`).
+- **Voice Diagnostic Note**: Audio indicator chip when voice diagnostic note is attached.
 - **Photo / Video Counter**: Count of diagnostic multimedia attachments.
 - **Driver's Symptom Notes**: Motorist's entered description formatted as a quoted driver note.
 
 #### E. Anti-Extortion Transparent Upfront Fare Ledger
-- **Simplified Itemized Ledger (100% Consistent with Stepper Math)**:
-  - Base Roadside Diagnostic & Labor: Fixed rate (e.g. ₹199.00 for Bike puncture, ₹599.00 for Car brake).
-  - Statutory GST (18%): Auto-calculated (e.g. ₹36.00 for Bike, ₹108.00 for Car).
-  - **Total Estimated Payable**: Clear upfront sum (e.g. ₹235.00 for Bike, ₹707.00 for Car).
-- **Consumables Streamlining**: Per user feedback, eliminated the extra "Consumables & Essential Parts Reserve (₹100)" line item, keeping the presentation clean, transparent, and direct without surprise additions.
+- **Itemized Service-Wise Ledger**:
+  - Individual problem line items rendered with their exact rates (e.g. *Flat tyre: ₹199.00*, *Self-start failure: ₹239.00*, *Under-seat key unlock: ₹279.00*, *CVT belt: ₹319.00*).
+  - Subtotal (Labor & Service): Explicitly computed sum (e.g. ₹1036.00).
+  - Statutory GST (18%): Auto-calculated (e.g. ₹186.00).
+  - **Total Estimated Payable**: Clear upfront sum (e.g. ₹1222.00).
+- **Roadside SLA & Workmanship Guarantee Strip**:
+  - Estimated Service Time: `~30–45 mins on-spot service`.
+  - Workmanship Assurance: `48-Hour RapidFix Guarantee`.
 - **Anti-Extortion Guarantee**: Built-in consumer shield informing motorists that labor fare is fixed and mechanics cannot demand unauthorized spot surcharges.
 
 #### F. Low-Network Highway Fallback Banner

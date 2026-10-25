@@ -37,8 +37,9 @@ import {
   Clock, 
   AlertTriangle, 
   CheckCircle2, 
+  Check,
   Car, 
-  Camera,
+  Camera, 
   Loader2,
   FileText,
   Volume2,
@@ -83,6 +84,17 @@ export default function ConfirmPage() {
   const vehicleNumber = (state.vehicleNumber || 'KA 04 MB 1234').toUpperCase();
   const vehicleModel = state.vehicleModel || vehicleType;
 
+  // Extract individual itemized breakdown problems
+  const basePrice = state.basePrice || 350;
+  const selectedProblemItems = state.selectedProblemItems || (
+    state.problemTitle ? state.problemTitle.split(', ').map((t, idx, arr) => ({
+      title: t.trim(),
+      price: arr.length === 1 ? basePrice : Math.round(basePrice / arr.length),
+    })) : [
+      { title: serviceTitle, price: basePrice }
+    ]
+  );
+
   // Prefer active blob preview for zero-lag local display, or resolve backend uploads path
   const rawPlatePhoto = state.vehiclePlatePreview || state.vehiclePlatePhoto || null;
   const resolvePhotoUrl = (url) => {
@@ -103,7 +115,6 @@ export default function ConfirmPage() {
   const notes = state.notes || '';
 
   // Fare calculations (Base Labor + Statutory 18% GST)
-  const basePrice = state.basePrice || 350;
   const gst = Math.round(basePrice * 0.18);
   const totalFare = basePrice + gst;
 
@@ -430,25 +441,36 @@ export default function ConfirmPage() {
             </div>
 
             <div style={styles.issueSummaryBox}>
-              <div style={styles.issueRow}>
-                <span style={styles.issueLabel}>Selected Issue:</span>
-                <span style={styles.issueValue}>{serviceTitle}</span>
+              <div style={styles.issueSectionCol}>
+                <span style={styles.issueSectionLabel}>
+                  Selected Problems ({selectedProblemItems.length}):
+                </span>
+                <div style={styles.problemListWrap}>
+                  {selectedProblemItems.map((item, idx) => (
+                    <div key={idx} style={styles.problemItemCard}>
+                      <div style={styles.problemCheckCircle}>
+                        <Check size={11} color="#16A34A" />
+                      </div>
+                      <span style={styles.problemItemText}>{item.title}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               {issueAudio && (
-                <div style={styles.issueRow}>
-                  <span style={styles.issueLabel}>Audio Voice Note:</span>
+                <div style={styles.issueMetaRow}>
+                  <span style={styles.issueMetaLabel}>Voice Diagnostic:</span>
                   <div style={styles.voiceNoteChip}>
-                    <Volume2 size={14} color="#0F172A" />
+                    <Volume2 size={13} color="#0F172A" />
                     <span>Voice Note Attached</span>
                   </div>
                 </div>
               )}
 
               {issueMedia.length > 0 && (
-                <div style={styles.issueRow}>
-                  <span style={styles.issueLabel}>Attached Media:</span>
-                  <span style={styles.issueValue}>
+                <div style={styles.issueMetaRow}>
+                  <span style={styles.issueMetaLabel}>Attached Media:</span>
+                  <span style={styles.issueMetaValue}>
                     {issueMedia.filter((m) => m.mediaType === 'image').length} Photos,{' '}
                     {issueMedia.filter((m) => m.mediaType === 'video').length} Videos
                   </span>
@@ -456,8 +478,8 @@ export default function ConfirmPage() {
               )}
 
               {notes && (
-                <div style={styles.issueRowCol}>
-                  <span style={styles.issueLabel}>Driver's Symptom Notes:</span>
+                <div style={styles.issueNotesCol}>
+                  <span style={styles.issueMetaLabel}>Driver's Symptom Notes:</span>
                   <p style={styles.issueNotesText}>"{notes}"</p>
                 </div>
               )}
@@ -474,10 +496,28 @@ export default function ConfirmPage() {
             </div>
 
             <div style={styles.pricingLedger}>
-              <div style={styles.pricingRow}>
-                <span style={styles.pricingItemName}>Base Roadside Diagnostic & Labor</span>
-                <span style={styles.pricingItemPrice}>₹{basePrice}.00</span>
+              {/* Itemized Service Rows */}
+              <div style={styles.itemizedServicesList}>
+                {selectedProblemItems.map((item, idx) => (
+                  <div key={idx} style={styles.itemizedRow}>
+                    <div style={styles.itemizedTitleCol}>
+                      <span style={styles.itemizedBullet}>•</span>
+                      <span style={styles.itemizedTitle}>{item.title}</span>
+                    </div>
+                    <span style={styles.itemizedPrice}>₹{item.price}.00</span>
+                  </div>
+                ))}
               </div>
+
+              <div style={styles.pricingDividerSubtle} />
+
+              {/* Subtotal row */}
+              <div style={styles.pricingRow}>
+                <span style={styles.pricingSubtotalLabel}>Subtotal (Labor & Service)</span>
+                <span style={styles.pricingSubtotalPrice}>₹{basePrice}.00</span>
+              </div>
+
+              {/* Statutory GST row */}
               <div style={styles.pricingRow}>
                 <span style={styles.pricingItemName}>Statutory GST (18%)</span>
                 <span style={styles.pricingItemPrice}>₹{gst}.00</span>
@@ -485,6 +525,7 @@ export default function ConfirmPage() {
 
               <div style={styles.pricingDivider} />
 
+              {/* Total row */}
               <div style={styles.pricingTotalRow}>
                 <div>
                   <span style={styles.pricingTotalLabel}>Total Estimated Payable</span>
@@ -500,6 +541,24 @@ export default function ConfirmPage() {
               <p style={styles.guaranteeText}>
                 <strong>Anti-Extortion Guarantee:</strong> Upfront labor fare is fixed. Mechanics cannot demand unauthorized on-spot surcharges.
               </p>
+            </div>
+
+            {/* Roadside SLA & Workmanship Assurance Strip */}
+            <div style={styles.slaTrustGrid}>
+              <div style={styles.slaTrustCard}>
+                <Clock size={16} color="#0F172A" style={{ flexShrink: 0 }} />
+                <div>
+                  <span style={styles.slaTrustTitle}>Est. Service Time</span>
+                  <p style={styles.slaTrustSub}>~30–45 mins on-spot</p>
+                </div>
+              </div>
+              <div style={styles.slaTrustCard}>
+                <ShieldCheck size={16} color="#16A34A" style={{ flexShrink: 0 }} />
+                <div>
+                  <span style={styles.slaTrustTitle}>Workmanship Assurance</span>
+                  <p style={styles.slaTrustSub}>48-Hour RapidFix Guarantee</p>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -921,31 +980,79 @@ const styles = {
   issueSummaryBox: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px',
+    gap: '10px',
     backgroundColor: '#F8FAFC',
     borderRadius: '12px',
     border: '1px solid #E2E8F0',
-    padding: '10px 12px',
+    padding: '12px',
   },
-  issueRow: {
+  issueSectionCol: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+  },
+  issueSectionLabel: {
+    fontSize: '11px',
+    fontWeight: 800,
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+  },
+  problemListWrap: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+  },
+  problemItemCard: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    borderRadius: '8px',
+    padding: '7px 10px',
+  },
+  problemCheckCircle: {
+    width: '18px',
+    height: '18px',
+    borderRadius: '50%',
+    backgroundColor: '#DCFCE7',
+    border: '1px solid #BBF7D0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  problemItemText: {
+    fontSize: '12px',
+    fontWeight: 700,
+    color: '#0F172A',
+    lineHeight: 1.3,
+  },
+  issueMetaRow: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingTop: '6px',
+    borderTop: '1px solid #E2E8F0',
     fontSize: '12px',
   },
-  issueRowCol: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '2px',
-    fontSize: '12px',
-  },
-  issueLabel: {
+  issueMetaLabel: {
     color: '#64748B',
     fontWeight: 600,
+    fontSize: '11px',
   },
-  issueValue: {
+  issueMetaValue: {
     color: '#0F172A',
     fontWeight: 800,
+    fontSize: '11px',
+  },
+  issueNotesCol: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px',
+    paddingTop: '6px',
+    borderTop: '1px solid #E2E8F0',
   },
   voiceNoteChip: {
     display: 'inline-flex',
@@ -972,6 +1079,59 @@ const styles = {
     flexDirection: 'column',
     gap: '8px',
     marginBottom: '12px',
+  },
+  itemizedServicesList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+    marginBottom: '4px',
+  },
+  itemizedRow: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: '10px',
+    fontSize: '12px',
+  },
+  itemizedTitleCol: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '6px',
+    flex: 1,
+    minWidth: 0,
+  },
+  itemizedBullet: {
+    color: '#0F172A',
+    fontWeight: 800,
+    fontSize: '13px',
+    lineHeight: 1,
+  },
+  itemizedTitle: {
+    color: '#334155',
+    fontWeight: 600,
+    fontSize: '12px',
+    lineHeight: 1.35,
+  },
+  itemizedPrice: {
+    color: '#0F172A',
+    fontWeight: 700,
+    fontSize: '12px',
+    flexShrink: 0,
+  },
+  pricingDividerSubtle: {
+    height: '1px',
+    backgroundColor: '#F1F5F9',
+    margin: '4px 0',
+  },
+  pricingSubtotalLabel: {
+    fontSize: '12px',
+    fontWeight: 700,
+    color: '#0F172A',
+  },
+  pricingSubtotalPrice: {
+    fontSize: '12px',
+    fontWeight: 800,
+    color: '#0F172A',
   },
   pricingRow: {
     display: 'flex',
@@ -1027,6 +1187,34 @@ const styles = {
     color: '#334155',
     margin: 0,
     lineHeight: 1.4,
+  },
+  slaTrustGrid: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: '8px',
+    marginTop: '12px',
+  },
+  slaTrustCard: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '8px 10px',
+    backgroundColor: '#F8FAFC',
+    border: '1px solid #E2E8F0',
+    borderRadius: '10px',
+  },
+  slaTrustTitle: {
+    fontSize: '10px',
+    fontWeight: 800,
+    color: '#0F172A',
+    display: 'block',
+    lineHeight: 1.2,
+  },
+  slaTrustSub: {
+    fontSize: '9px',
+    color: '#64748B',
+    margin: '2px 0 0 0',
+    lineHeight: 1.2,
   },
 
   // 8. Sticky Bottom Bar
