@@ -3380,6 +3380,28 @@ Automatically clears `'rapidfix_breakdown_draft'` upon successful dispatch to pr
 | `758cf3b` | `docs` | document active flow hardcoded fallback and auth bypass sanitization in SESSION_NOTES.md and TASK_SHEET.md |
 | `8ebe85d` | `feat` | implement mechanic partner shift dashboard, duty toggle, and telemetry APIs (day 23) |
 | `02d3947` | `feat` | refine Stitch Screen 9 shift dashboard with compact grid, sliding switch, and partner nav |
+| `b4a8e29` | `fix` | anchor live radar marker to GPS coordinates, evaluate truthful trust score, eliminate radar green tint |
+
+---
+
+### 6. Day 23 Live Radar & Trust Telemetry Refinements
+
+1. **Hardware-Accelerated Native Marker Anchoring**:
+   - Replaced fragile DOM `OverlayView` with Google Maps native `maps.Marker` using custom high-DPI SVG badge.
+   - Pinned exact mathematical anchor `Point(46, 20)` directly onto `coords.latitude, coords.longitude`.
+   - Guaranteed zero drift on pan, drag, scroll wheel, pinch, and zoom in/out.
+2. **Mathematical Radar Pulse Animation**:
+   - Implemented native `maps.Circle` centered directly at the live GPS coordinates.
+   - Smooth pulse radius animation (60m to 180m) in neutral slate (`#0F172A`) with translucent opacity.
+3. **Zero Green Tint / Natural Map Clarity**:
+   - Completely eliminated green 5 km coverage circle fill.
+   - Natural, crystal-clear Google Maps street imagery matching RapidFix master design system.
+   - Standardized status pill to `#F1F5F9` / `#0F172A`.
+4. **Truthful Trust Score Telemetry**:
+   - Removed arbitrary `5.0` fallback in `server/controllers/mechanicController.js`.
+   - Truthfully returns `0` when mechanic has completed 0 rated jobs.
+   - Frontend renders `"New"` and `"No jobs serviced yet"` with clean slate star outline until real user ratings are recorded.
+
 
 
 

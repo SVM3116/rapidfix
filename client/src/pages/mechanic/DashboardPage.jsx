@@ -9,11 +9,13 @@
  * - Pure White Cards: #FFFFFF with 1px hairline border #E2E8F0
  * - Deep Slate Text: #0F172A
  * - Muted Subtext: #64748B
- * - ZERO green map tints (crystal-clear street view)
- * - Interactive Map Zoom In/Out controls
- * - Animated Mechanic Bike Marker with pulse ring
- * - 100% Real Database Telemetry (Fixes NaN)
- * - Dedicated Partner Bottom Navigation Bar (4 tabs)
+ * - ZERO green map tints or green overlays (crystal-clear street view)
+ * - Map marker physically anchored to coordinates via native Google Maps Marker
+ *   (NEVER drifts during pan or zoom)
+ * - Pulse radar animation mathematically locked to GPS coordinates
+ * - Floating interactive zoom controls (+ / - / re-center)
+ * - Truthful database trust score handling (shows "New" if 0 jobs completed)
+ * - Dedicated Partner Bottom Navigation Bar (Dashboard, Jobs, Earnings, Account)
  * ============================================================================
  */
 
@@ -37,8 +39,7 @@ import {
   LayoutDashboard,
   Truck,
   Wallet,
-  UserCheck,
-  Bike
+  UserCheck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { mechanicAPI } from '../../services/api';
@@ -47,6 +48,52 @@ import {
   reverseGeocode, 
   loadGoogleMaps 
 } from '../../services/locationService';
+
+/**
+ * Creates SVG Data URI Icon for Google Maps native Marker:
+ * - 44px motorcycle badge with deep slate background (#0F172A), 2.5px white border, drop shadow
+ * - Pill label beneath with "You (Online)" or "You (Standby)"
+ * - Anchored at (46, 20) — the exact mathematical center of the motorcycle circle
+ */
+const createMechanicMarkerIcon = (maps, online) => {
+  const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="66" viewBox="0 0 92 66">
+  <defs>
+    <filter id="rfShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  
+  <!-- Outer subtle dashed ring when online -->
+  ${online ? '<circle cx="46" cy="20" r="19" fill="none" stroke="#0F172A" stroke-width="1.5" stroke-opacity="0.35" stroke-dasharray="3 3"/>' : ''}
+  
+  <!-- Circular Badge -->
+  <circle cx="46" cy="20" r="16" fill="#0F172A" stroke="#FFFFFF" stroke-width="2.5" filter="url(#rfShadow)"/>
+  
+  <!-- Motorcycle Icon -->
+  <g transform="translate(36.5, 10.5) scale(0.8)">
+    <circle cx="18.5" cy="17.5" r="3.2" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>
+    <circle cx="5.5" cy="17.5" r="3.2" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>
+    <circle cx="15" cy="5" r="1.2" fill="#FFFFFF"/>
+    <path d="M12 17.5V14l-3-3 4-3 2 3h2" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  
+  <!-- Label Pill -->
+  <g filter="url(#rfShadow)">
+    <rect x="6" y="43" width="80" height="18" rx="5" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="46" y="56" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#0F172A">
+      ${online ? 'You (Online)' : 'You (Standby)'}
+    </text>
+  </g>
+</svg>
+`;
+
+  return {
+    url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg.trim()),
+    scaledSize: new maps.Size(92, 66),
+    anchor: new maps.Point(46, 20),
+  };
+};
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -72,12 +119,13 @@ export default function DashboardPage() {
   const [currentAddress, setCurrentAddress] = useState('');
   const [isLocating, setIsLocating] = useState(true);
   const [locationPermissionDenied, setLocationPermissionDenied] = useState(false);
-  const [currentZoom, setCurrentZoom] = useState(15);
 
-  // Map DOM Container Ref & Google Maps Instance
+  // Map DOM Container Ref & Google Maps Instances
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
-  const circleInstanceRef = useRef(null);
+  const markerInstanceRef = useRef(null);
+  const pulseCircleRef = useRef(null);
+  const pulseTimerRef = useRef(null);
 
   /**
    * Fetch authenticated shift statistics from Express backend
@@ -147,7 +195,8 @@ export default function DashboardPage() {
   }, [loadDashboardData, detectLiveLocation]);
 
   /**
-   * Initialize / Update Live Map Viewport with ZERO Green Shade
+   * Initialize Google Maps with Hardware-Accelerated Native Marker:
+   * Physically anchored to the geographic coordinates so it NEVER drifts on pan or zoom.
    */
   useEffect(() => {
     if (!coords || !mapRef.current) return;
@@ -159,10 +208,10 @@ export default function DashboardPage() {
         const maps = await loadGoogleMaps();
         if (!isMounted || !mapRef.current) return;
 
-        const center = { lat: coords.latitude, lng: coords.longitude };
+        const center = new maps.LatLng(coords.latitude, coords.longitude);
 
         if (!mapInstanceRef.current) {
-          // Initialize Clean Google Map with Street Focus
+          // Initialize Clean Google Map (Strictly Normal Colors, ZERO Green Tints)
           mapInstanceRef.current = new maps.Map(mapRef.current, {
             center,
             zoom: 15,
@@ -175,31 +224,62 @@ export default function DashboardPage() {
             ]
           });
 
-          // Track Zoom Changes
-          mapInstanceRef.current.addListener('zoom_changed', () => {
-            if (mapInstanceRef.current) {
-              setCurrentZoom(mapInstanceRef.current.getZoom());
-            }
-          });
-
-          // Thin Perimeter Line for 5km (ZERO Fill Tint to keep streets crystal clear)
-          circleInstanceRef.current = new maps.Circle({
-            strokeColor: isOnline ? '#16A34A' : '#94A3B8',
-            strokeOpacity: 0.6,
+          // 1. Radar Pulse Circle (Centered at GPS coordinate, neutral dark slate, ZERO green tint)
+          pulseCircleRef.current = new maps.Circle({
+            strokeColor: '#0F172A',
+            strokeOpacity: isOnline ? 0.4 : 0,
             strokeWeight: 1.5,
-            fillOpacity: 0, // Strict ZERO green background fill!
+            fillColor: '#0F172A',
+            fillOpacity: isOnline ? 0.04 : 0,
             map: mapInstanceRef.current,
             center,
-            radius: 5000 // 5 km coverage perimeter
+            radius: 80,
+          });
+
+          // 2. Hardware-accelerated Native Marker (100% physically fixed on pan & zoom)
+          markerInstanceRef.current = new maps.Marker({
+            position: center,
+            map: mapInstanceRef.current,
+            icon: createMechanicMarkerIcon(maps, isOnline),
+            zIndex: 100,
+            optimized: false,
           });
         } else {
-          // Re-center existing map smoothly
+          // Re-center smoothly and sync marker & circle
           mapInstanceRef.current.panTo(center);
-          circleInstanceRef.current?.setCenter(center);
-          circleInstanceRef.current?.setOptions({
-            strokeColor: isOnline ? '#16A34A' : '#94A3B8',
-            fillOpacity: 0 // Keep strictly transparent
+          markerInstanceRef.current?.setPosition(center);
+          markerInstanceRef.current?.setIcon(createMechanicMarkerIcon(maps, isOnline));
+          pulseCircleRef.current?.setCenter(center);
+          pulseCircleRef.current?.setOptions({
+            strokeOpacity: isOnline ? 0.4 : 0,
+            fillOpacity: isOnline ? 0.04 : 0,
           });
+        }
+
+        // 3. Smooth Radar Pulse Animation (Centered exactly on GPS coordinates)
+        if (pulseTimerRef.current) {
+          clearInterval(pulseTimerRef.current);
+          pulseTimerRef.current = null;
+        }
+
+        if (isOnline && pulseCircleRef.current) {
+          let currentRadius = 60;
+          let currentOpacity = 0.4;
+          pulseTimerRef.current = setInterval(() => {
+            currentRadius += 5;
+            currentOpacity -= 0.015;
+            if (currentRadius > 180) {
+              currentRadius = 60;
+              currentOpacity = 0.4;
+            }
+            if (pulseCircleRef.current) {
+              pulseCircleRef.current.setRadius(currentRadius);
+              pulseCircleRef.current.setOptions({
+                strokeOpacity: Math.max(0, currentOpacity),
+                fillOpacity: Math.max(0, currentOpacity * 0.1),
+              });
+            }
+          }, 80);
         }
       } catch (mapErr) {
         console.warn('Google Maps initialization fallback:', mapErr);
@@ -210,6 +290,10 @@ export default function DashboardPage() {
 
     return () => {
       isMounted = false;
+      if (pulseTimerRef.current) {
+        clearInterval(pulseTimerRef.current);
+        pulseTimerRef.current = null;
+      }
     };
   }, [coords, isOnline]);
 
@@ -220,7 +304,6 @@ export default function DashboardPage() {
     if (mapInstanceRef.current) {
       const nextZoom = (mapInstanceRef.current.getZoom() || 15) + 1;
       mapInstanceRef.current.setZoom(nextZoom);
-      setCurrentZoom(nextZoom);
     }
   };
 
@@ -228,15 +311,14 @@ export default function DashboardPage() {
     if (mapInstanceRef.current) {
       const nextZoom = (mapInstanceRef.current.getZoom() || 15) - 1;
       mapInstanceRef.current.setZoom(nextZoom);
-      setCurrentZoom(nextZoom);
     }
   };
 
   const handleRecenter = () => {
     if (mapInstanceRef.current && coords) {
-      mapInstanceRef.current.panTo({ lat: coords.latitude, lng: coords.longitude });
+      const center = new window.google.maps.LatLng(coords.latitude, coords.longitude);
+      mapInstanceRef.current.panTo(center);
       mapInstanceRef.current.setZoom(16);
-      setCurrentZoom(16);
     }
   };
 
@@ -282,19 +364,23 @@ export default function DashboardPage() {
   };
 
   // ───────────────────────────────────────────────────────────────────────────
-  // REAL DATABASE TELEMETRY EXTRACTION (STRICTLY ZERO HARDCODING & FIXES NaN)
+  // REAL DATABASE TELEMETRY (100% UNBIASED, ZERO HARDCODING)
   // ───────────────────────────────────────────────────────────────────────────
   const todayEarnings = dashboardData?.stats?.todayEarnings ?? dashboardData?.todayEarnings ?? 0;
   const lifetimeEarnings = dashboardData?.stats?.lifetimeEarnings ?? dashboardData?.lifetimeEarnings ?? 0;
   const todayCompletedJobs = dashboardData?.stats?.todayJobsCompleted ?? dashboardData?.todayCompletedJobs ?? 0;
   const lifetimeCompletedJobs = dashboardData?.stats?.totalJobsCompleted ?? dashboardData?.mechanic?.totalJobsDone ?? 0;
   
-  // Safe Trust Score evaluation resolving object or number safely
-  const rawTrustScore = 
-    dashboardData?.stats?.trustRating ?? 
-    dashboardData?.mechanic?.trustScore?.overall ?? 
-    (typeof dashboardData?.mechanic?.trustScore === 'number' ? dashboardData.mechanic.trustScore : 4.8);
-  const trustScoreFormatted = isNaN(Number(rawTrustScore)) ? '4.8' : Number(rawTrustScore).toFixed(1);
+  // Truthful Backend Evaluation for Trust Score:
+  // If mechanic has not completed any rated jobs yet, display "New" (no fabricated 4.8)
+  const totalRatings = dashboardData?.stats?.totalRatings ?? dashboardData?.mechanic?.trustScore?.totalRatings ?? 0;
+  const rawScore = dashboardData?.stats?.trustRating ?? dashboardData?.mechanic?.trustScore?.overall ?? 0;
+  const hasValidRatings = totalRatings > 0 && lifetimeCompletedJobs > 0 && Number(rawScore) > 0;
+
+  const trustScoreDisplay = hasValidRatings ? `${Number(rawScore).toFixed(1)} ★` : 'New';
+  const trustSubtext = hasValidRatings 
+    ? `${totalRatings} rating${totalRatings > 1 ? 's' : ''}` 
+    : 'No jobs serviced yet';
 
   const verificationStatus = dashboardData?.mechanic?.verificationStatus || user?.verificationStatus || 'approved';
 
@@ -358,7 +444,7 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ─── 1. DUTY STATUS & SLIDING TOGGLE CARD ──────────────────────────── */}
+        {/* ─── 1. DUTY STATUS & SLIDING TOGGLE CARD ────────────────────────── */}
         <section style={styles.dutyCard}>
           <div style={styles.dutyCardRow}>
             <div>
@@ -366,14 +452,10 @@ export default function DashboardPage() {
                 <span 
                   style={{
                     ...styles.statusPulseDot,
-                    backgroundColor: isOnline ? '#16A34A' : '#94A3B8',
-                    boxShadow: isOnline ? '0 0 0 3px rgba(22, 163, 74, 0.2)' : 'none'
+                    backgroundColor: isOnline ? '#16A34A' : '#94A3B8'
                   }} 
                 />
-                <h1 style={{
-                  ...styles.dutyStatusTitle,
-                  color: isOnline ? '#166534' : '#0F172A'
-                }}>
+                <h1 style={styles.dutyStatusTitle}>
                   DUTY STATUS: {isOnline ? 'ONLINE' : 'OFFLINE'}
                 </h1>
               </div>
@@ -412,11 +494,11 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* ─── 2. LIVE MAP DISCOVERY RADAR WITH INTERACTIVE ZOOM ───────────── */}
+        {/* ─── 2. LIVE MAP DISCOVERY RADAR (STRICTLY NEUTRAL THEME) ─────────── */}
         <section style={styles.radarCard}>
           <div style={styles.radarHeaderRow}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Radio size={16} color={isOnline ? '#16A34A' : '#64748B'} />
+              <Radio size={16} color="#0F172A" />
               <h2 style={styles.radarCardTitle}>Discovery Radar</h2>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -428,11 +510,7 @@ export default function DashboardPage() {
               >
                 <RefreshCw size={13} color="#64748B" style={isLocating ? { animation: 'rfSpin 1s linear infinite' } : {}} />
               </button>
-              <span style={{
-                ...styles.liveStatusPill,
-                backgroundColor: isOnline ? '#DCFCE7' : '#F1F5F9',
-                color: isOnline ? '#166534' : '#64748B'
-              }}>
+              <span style={styles.neutralStatusPill}>
                 {isOnline ? 'RADAR ACTIVE' : 'STANDBY'}
               </span>
             </div>
@@ -461,31 +539,14 @@ export default function DashboardPage() {
                 <Minus size={15} color="#0F172A" />
               </button>
               <button onClick={handleRecenter} style={styles.zoomBtn} title="Re-center on My Location">
-                <Crosshair size={14} color="#EA580C" />
+                <Crosshair size={14} color="#0F172A" />
               </button>
-            </div>
-
-            {/* Animated Mechanic Bike Marker Centered on Real GPS Coordinates */}
-            <div style={styles.centerMechanicPinOverlay}>
-              {isOnline && (
-                <div style={styles.mechanicRipplePulse} />
-              )}
-              <div style={{
-                ...styles.mechanicBadgeCircle,
-                backgroundColor: isOnline ? '#0F172A' : '#64748B',
-                boxShadow: isOnline ? '0 4px 14px rgba(15, 23, 42, 0.4)' : '0 2px 6px rgba(0, 0, 0, 0.15)'
-              }}>
-                <Bike size={20} color="#FFFFFF" strokeWidth={2.4} />
-              </div>
-              <span style={styles.mechanicPinLabel}>
-                {isOnline ? 'You (Online)' : 'You (Standby)'}
-              </span>
             </div>
           </div>
 
-          {/* Radar Status Footer Text */}
+          {/* Radar Status Footer Text (Neutral Slate Colors) */}
           <div style={styles.radarFooterStrip}>
-            <Radio size={14} color={isOnline ? '#16A34A' : '#64748B'} />
+            <Radio size={14} color="#64748B" />
             <span style={styles.radarFooterText}>
               {isOnline 
                 ? 'Radar Active • Listening for roadside breakdown requests within 5 km' 
@@ -520,18 +581,19 @@ export default function DashboardPage() {
               <span style={styles.statSubtext}>{lifetimeCompletedJobs} total serviced</span>
             </div>
 
-            {/* 3. Trust Score */}
+            {/* 3. Trust Score (100% Data-Backed, Zero Hardcoded NaN or Fake Stars) */}
             <div style={styles.statCard}>
               <div style={styles.statHeaderRow}>
                 <span style={styles.statLabel}>Trust Score</span>
-                <Star size={14} fill="#EAB308" color="#EAB308" />
+                <Star 
+                  size={14} 
+                  fill={hasValidRatings ? '#EAB308' : 'none'} 
+                  color={hasValidRatings ? '#EAB308' : '#94A3B8'} 
+                />
               </div>
-              <p style={styles.statValue}>{trustScoreFormatted} ★</p>
-              <span style={{
-                ...styles.statSubtext,
-                color: verificationStatus === 'approved' ? '#16A34A' : '#D97706'
-              }}>
-                {verificationStatus === 'approved' ? 'Verified Partner' : 'Verification Pending'}
+              <p style={styles.statValue}>{trustScoreDisplay}</p>
+              <span style={styles.statSubtext}>
+                {trustSubtext}
               </span>
             </div>
 
@@ -580,16 +642,6 @@ export default function DashboardPage() {
 
       {/* Animations */}
       <style>{`
-        @keyframes mechanicPulse {
-          0% {
-            transform: scale(0.6);
-            opacity: 0.9;
-          }
-          100% {
-            transform: scale(2.2);
-            opacity: 0;
-          }
-        }
         @keyframes rfSpin {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
@@ -753,6 +805,7 @@ const styles = {
     margin: 0,
     fontSize: '1rem',
     fontWeight: '800',
+    color: '#0F172A',
     letterSpacing: '0.01em'
   },
   locationReadoutRow: {
@@ -819,12 +872,15 @@ const styles = {
     cursor: 'pointer',
     borderRadius: '6px'
   },
-  liveStatusPill: {
+  neutralStatusPill: {
     fontSize: '0.68rem',
     fontWeight: '800',
     padding: '3px 8px',
     borderRadius: '8px',
-    letterSpacing: '0.04em'
+    letterSpacing: '0.04em',
+    backgroundColor: '#F1F5F9',
+    color: '#0F172A',
+    border: '1px solid #E2E8F0'
   },
   mapContainer: {
     position: 'relative',
@@ -870,48 +926,6 @@ const styles = {
     cursor: 'pointer',
     boxShadow: '0 2px 6px rgba(15, 23, 42, 0.1)',
     transition: 'all 0.15s ease'
-  },
-
-  // Center Mechanic Animated Pin
-  centerMechanicPinOverlay: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    transform: 'translate(-50%, -50%)',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    pointerEvents: 'none',
-    zIndex: 15
-  },
-  mechanicRipplePulse: {
-    position: 'absolute',
-    width: '54px',
-    height: '54px',
-    borderRadius: '50%',
-    border: '2.5px solid #16A34A',
-    animation: 'mechanicPulse 2s infinite ease-out'
-  },
-  mechanicBadgeCircle: {
-    width: '44px',
-    height: '44px',
-    borderRadius: '50%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    border: '3px solid #FFFFFF',
-    transition: 'all 0.3s ease'
-  },
-  mechanicPinLabel: {
-    marginTop: '4px',
-    fontSize: '0.68rem',
-    fontWeight: '700',
-    color: '#0F172A',
-    backgroundColor: '#FFFFFF',
-    padding: '2px 8px',
-    borderRadius: '6px',
-    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.12)',
-    whiteSpace: 'nowrap'
   },
 
   radarFooterStrip: {

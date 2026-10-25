@@ -744,6 +744,11 @@ const getMechanicDashboard = async (req, res, next) => {
       createdAt: { $gte: threeHoursAgo },
     });
 
+    // Truthful Trust Score evaluation based on genuine completed jobs & ratings:
+    const ratingsCount = mechanic.trustScore?.totalRatings || 0;
+    const overallScore = ratingsCount > 0 ? (mechanic.trustScore?.overall || 0) : 0;
+    const trustTier = mechanic.trustScore?.trustLevel || 'Bronze';
+
     res.status(200).json({
       success: true,
       data: {
@@ -756,7 +761,11 @@ const getMechanicDashboard = async (req, res, next) => {
           isOnDuty: Boolean(mechanic.isOnDuty),
           verificationStatus: mechanic.verificationStatus || 'pending',
           isVerified: Boolean(mechanic.isVerified),
-          trustScore: mechanic.trustScore || { overall: 5.0, totalRatings: 0, trustLevel: 'Bronze' },
+          trustScore: {
+            overall: overallScore,
+            totalRatings: ratingsCount,
+            trustLevel: trustTier,
+          },
           skills: mechanic.skills || [],
           currentLocation: mechanic.currentLocation || null,
         },
@@ -766,9 +775,9 @@ const getMechanicDashboard = async (req, res, next) => {
           totalJobsCompleted: completedJobsAll.length,
           lifetimeEarnings,
           activeHours: null, // Honest: Active shift duration logging is not recorded as session blocks
-          trustRating: mechanic.trustScore?.overall || 5.0,
-          trustLevel: mechanic.trustScore?.trustLevel || 'Bronze',
-          totalRatings: mechanic.trustScore?.totalRatings || 0,
+          trustRating: overallScore,
+          trustLevel: trustTier,
+          totalRatings: ratingsCount,
         },
         hotspot: {
           available: pendingNearCount > 0,
