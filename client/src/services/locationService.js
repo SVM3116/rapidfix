@@ -53,7 +53,7 @@ export const loadGoogleMaps = () => {
     const script = document.createElement('script');
     script.id = 'rapidfix-google-maps-script';
     script.type = 'text/javascript';
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry,marker&loading=async`;
     script.async = true;
     script.defer = true;
 

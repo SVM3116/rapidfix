@@ -198,12 +198,14 @@ const verifyOtp = async (req, res, next) => {
     let account;
 
     if (targetRole === 'mechanic') {
-      // MECHANIC FLOW
+      // MECHANIC FLOW — Always default to OFFLINE on login
       account = await Mechanic.findOne({ phone });
 
       if (account) {
         account.firebaseUID = firebaseUID;
         account.lastLoginAt = new Date();
+        account.isOnline = false; // Always OFFLINE by default on login
+        account.isOnDuty = false;
         if (fcmToken) account.fcmToken = fcmToken;
         await account.save();
       } else {
@@ -214,6 +216,8 @@ const verifyOtp = async (req, res, next) => {
           name: 'Mechanic Partner',
           verificationStatus: 'pending',
           isVerified: false,
+          isOnline: false, // Default OFFLINE
+          isOnDuty: false,
         });
       }
     } else if (targetRole === 'admin') {
