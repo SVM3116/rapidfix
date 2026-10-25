@@ -95,37 +95,6 @@ const createMechanicMarkerIcon = (maps, online) => {
   };
 };
 
-/**
- * Creates custom DOM element for Google Maps AdvancedMarkerElement:
- * Native HTML DOM element rendered with GPU acceleration on vector maps.
- */
-const createMarkerDomElement = (online) => {
-  const container = document.createElement('div');
-  container.style.position = 'relative';
-  container.style.display = 'flex';
-  container.style.flexDirection = 'column';
-  container.style.alignItems = 'center';
-  container.style.cursor = 'default';
-
-  container.innerHTML = `
-    <div style="position: relative; display: flex; align-items: center; justify-content: center;">
-      ${online ? '<div style="position: absolute; width: 44px; height: 44px; border-radius: 50%; border: 1.5px dashed #0F172A; opacity: 0.35;"></div>' : ''}
-      <div style="width: 36px; height: 36px; border-radius: 50%; background-color: #0F172A; display: flex; align-items: center; justify-content: center; border: 2.5px solid #FFFFFF; box-shadow: 0 4px 10px rgba(15, 23, 42, 0.35);">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="18.5" cy="17.5" r="3.5"/>
-          <circle cx="5.5" cy="17.5" r="3.5"/>
-          <circle cx="15" cy="5" r="1"/>
-          <path d="M12 17.5V14l-3-3 4-3 2 3h2"/>
-        </svg>
-      </div>
-    </div>
-    <div style="margin-top: 4px; font-size: 10px; font-weight: 700; color: #0F172A; background-color: #FFFFFF; padding: 2px 8px; border-radius: 6px; border: 1px solid #E2E8F0; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1); white-space: nowrap; font-family: Inter, sans-serif;">
-      ${online ? 'You (Online)' : 'You (Standby)'}
-    </div>
-  `;
-  return container;
-};
-
 export default function DashboardPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -242,11 +211,10 @@ export default function DashboardPage() {
         const center = new maps.LatLng(coords.latitude, coords.longitude);
 
         if (!mapInstanceRef.current) {
-          // Initialize Clean Google Map with modern vector engine mapId
+          // Initialize Clean Google Map (Strictly Normal Colors, ZERO Green Tints)
           mapInstanceRef.current = new maps.Map(mapRef.current, {
             center,
             zoom: 15,
-            mapId: 'rapidfix_radar_map',
             disableDefaultUI: true,
             zoomControl: false,
             gestureHandling: 'greedy',
@@ -268,35 +236,19 @@ export default function DashboardPage() {
             radius: 80,
           });
 
-          // 2. Hardware-accelerated Marker (AdvancedMarkerElement modern API with maps.Marker fallback)
-          if (maps.marker && maps.marker.AdvancedMarkerElement) {
-            markerInstanceRef.current = new maps.marker.AdvancedMarkerElement({
-              position: center,
-              map: mapInstanceRef.current,
-              content: createMarkerDomElement(isOnline),
-              zIndex: 100,
-            });
-          } else {
-            markerInstanceRef.current = new maps.Marker({
-              position: center,
-              map: mapInstanceRef.current,
-              icon: createMechanicMarkerIcon(maps, isOnline),
-              zIndex: 100,
-              optimized: false,
-            });
-          }
+          // 2. Hardware-accelerated Marker (Native Google Maps Marker pinned to GPS coordinates)
+          markerInstanceRef.current = new maps.Marker({
+            position: center,
+            map: mapInstanceRef.current,
+            icon: createMechanicMarkerIcon(maps, isOnline),
+            zIndex: 100,
+            optimized: false,
+          });
         } else {
           // Re-center smoothly and sync marker & circle
           mapInstanceRef.current.panTo(center);
-          if (markerInstanceRef.current) {
-            if (maps.marker && markerInstanceRef.current instanceof maps.marker.AdvancedMarkerElement) {
-              markerInstanceRef.current.position = center;
-              markerInstanceRef.current.content = createMarkerDomElement(isOnline);
-            } else if (markerInstanceRef.current.setPosition) {
-              markerInstanceRef.current.setPosition(center);
-              markerInstanceRef.current.setIcon(createMechanicMarkerIcon(maps, isOnline));
-            }
-          }
+          markerInstanceRef.current?.setPosition(center);
+          markerInstanceRef.current?.setIcon(createMechanicMarkerIcon(maps, isOnline));
           pulseCircleRef.current?.setCenter(center);
           pulseCircleRef.current?.setOptions({
             strokeOpacity: isOnline ? 0.4 : 0,
