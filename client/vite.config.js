@@ -8,5 +8,11 @@ export default defineConfig({
     port: 8080,
     strictPort: true,
     host: true,
+    proxy: {
+      '/uploads': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+    },
   },
 })

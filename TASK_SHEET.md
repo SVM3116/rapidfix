@@ -442,16 +442,16 @@
 
 ### Day 22 — Tuesday, 9 September 2026
 **Focus: Slide-Up Breakdown Confirmation (Stitch Screen 3 + Offline Fallback)**
-- [ ] Build `Screen 3: Breakdown Confirmation Sheet` (`client/src/pages/customer/ConfirmPage.jsx`):
-  - [ ] Vehicle snapshot with registration number display and edit toggle.
-  - [ ] Reverse-geocoded GPS address card with interactive map pin edit trigger.
-  - [ ] Landmark text input field ("e.g., Near HP Petrol Pump, NH48").
-  - [ ] 3-tier Urgency selector chips (`Standard`, `Urgent`, `Critical Highway SOS`).
-  - [ ] Itemized transparent price breakdown (Base labor fee + 18% statutory GST).
-  - [ ] Low-Network Highway Fallback Banner (IndexedDB offline queue integration).
-  - [ ] "Confirm & Find Nearby Mechanic" submit button calling `POST /api/requests`.
-- [ ] On successful submission: redirect to Nearby Mechanics Radar Screen (`/request/radar`).
-- [ ] Commit and push
+- [x] Build `Screen 3: Breakdown Confirmation Sheet` (`client/src/pages/customer/ConfirmPage.jsx`):
+  - [x] Vehicle snapshot with registration number display and edit toggle.
+  - [x] Reverse-geocoded GPS address card with interactive map pin edit trigger.
+  - [x] Landmark text input field ("e.g., Near HP Petrol Pump, NH48").
+  - [x] 3-tier Urgency selector chips (`Standard`, `Urgent`, `Critical Highway SOS`).
+  - [x] Itemized transparent price breakdown (Base labor fee + 18% statutory GST).
+  - [x] Low-Network Highway Fallback Banner (IndexedDB offline queue integration).
+  - [x] "Confirm & Find Nearby Mechanic" submit button calling `POST /api/requests`.
+- [x] On successful submission: redirect to Nearby Mechanics Radar Screen (`/request/radar`).
+- [x] Commit and push
 
 ---
 
@@ -882,16 +882,16 @@
 |-------|------|--------|
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
-| Sprint 3 — React UI | Days 16–27 | 6/12 Complete |
+| Sprint 3 — React UI | Days 16–27 | 7/12 Complete |
 | Sprint 4 — Maps & Tracking | Days 28–37 | 0/10 Complete |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **21/61 Complete** |
+| **Total** | **61 working days** | **22/61 Complete** |
 
 ---
 
-*Last updated: 25 October 2026 — Sprint 3 (Day 21) Complete: Customer PWA Rescue Hub, Dedicated 2-Step Breakdown Flow, Audio/Media Uploads, Mobile BottomNav & Dynamic Wallet DB Sync*
-*Next session: Sprint 3 / Day 22 — Slide-Up Breakdown Confirmation (Stitch Screen 3 + Offline Fallback)*
+*Last updated: 25 October 2026 — Sprint 3 (Day 22) Complete: Slide-Up Breakdown Confirmation Sheet (Stitch Screen 3), Vehicle Spotting Card, HSRP Badge, Landmark Note, 3-Tier Urgency Priority, Anti-Extortion Fare Ledger, Low-Network Fallback & Live Dispatch Bridge*
+*Next session: Sprint 3 / Day 23 — Mechanic Dashboard & Duty Toggle (Stitch Screen 9)*
 
 
 

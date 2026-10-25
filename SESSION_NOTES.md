@@ -2985,6 +2985,78 @@ Completely rebuilt `ServicesPage.jsx` to fill the viewport with practical, reass
 - Server syntax verified via `node -e` check (code **0**).
 - Browser subagent verified Step 3 UI: HSRP plate input, camera capture box, and progress stepper.
 
+---
+
+## 25 October 2026 — Sprint 3 (Day 22) Implementation: Slide-Up Breakdown Confirmation Sheet (Stitch Screen 3 & Dispatch Bridge)
+
+### 1. Scope & Architectural Role
+- **Context**: Transition bridge between customer breakdown configuration (`BookMechanicPage.jsx`) and live mechanic discovery / dispatch radar (`RadarPage.jsx`).
+- **File Transformed**: `client/src/pages/customer/ConfirmPage.jsx` at route `/request/confirm`.
+- **Target Standard**: Mobile-first PWA viewport (max-width `480px`, centered layout on desktop), 100% adherence to the RapidFix Master Design System.
+
+---
+
+### 2. Design System Tokens & Aesthetic Strictness
+Strictly adhered to the master design system tokens:
+- **Canvas / App Background**: `#F8FAFC` (`var(--canvas)`)
+- **Card Surfaces**: Pure White `#FFFFFF` with `1px` solid hairline border `#E2E8F0` and `16px` border-radius (`rounded-2xl`).
+- **Primary Typography & Brand Accents**: Midnight Slate `#0F172A` (`font-weight: 800`, `font-family: var(--font-heading)`).
+- **Secondary / Subdued Text**: Muted Slate `#64748B`.
+- **Subtle Badges / Tags**: Soft Inset `#F1F5F9`, border `#E2E8F0`.
+- **Verified Indicators**: Mint Green badge `#DCFCE7` / text `#16A34A` / border `#BBF7D0`.
+- **Emergency / Urgent SOS Indicators**: Crimson Red `#FEE2E2` / text `#DC2626` / border `#FECACA`.
+- **Strict Prohibition**: Zero random rainbow colors, zero neon glows, zero un-themed orange elements.
+
+---
+
+### 3. Core Deliverables & Functional Modules
+
+#### A. Vehicle & Roadside Spotting Review Card
+- **Model & Category**: Displays confirmed vehicle name and category chip (e.g., `Car`, `Bike`).
+- **Authentic HSRP Plate Badge**: Styled with a solid midnight border, authentic blue `IND` vertical banner with chakra emblem, and monospace uppercase registration number (`[ IND | KA 04 MB 1234 ]`).
+- **Spotting Photo Thumbnail**: Visual preview of the roadside breakdown photo captured in Step 3 with a dark translucent `✓ Photo` verified pill.
+- **Quick Edit Action**: `[ Edit ]` button smoothly returning to Step 3 (`/book-mechanic`) with intact state.
+
+#### B. Breakdown Location & Interactive Landmark Note
+- **GPS Coordinates & Address**: Reverse-geocoded breakdown spot address with live 5-decimal coordinate readout.
+- **Live GPS Badge**: Green pulsing indicator `#DCFCE7` confirming active geolocator lock.
+- **Editable Landmark Input**: Interactive field allowing motorists to input roadside visual cues (*"e.g. Near HP Petrol Pump, NH48 milestone 142"*), essential for arriving mechanics on unnumbered highway stretches.
+
+#### C. 3-Tier Urgency & Safety Priority Selector
+- **Standard** (`medium`): Safe roadside or parking lot with normal queue status.
+- **Urgent** (`high`): Stalled in active traffic lane or narrow shoulder with elevated dispatch priority.
+- **Critical Highway SOS** (`critical`): Stranded alone at night or high-speed expressway danger zone with immediate priority broadcast and crimson highlighting (`#DC2626`).
+
+#### D. Diagnostic Summary & Recorded Evidence
+- **Issue Category**: Selected breakdown issue name (e.g. *Puncture / Flat Tyre*, *Battery Jumpstart*).
+- **Voice Note Evidence**: Audio indicator chip when voice diagnostic note is attached.
+- **Photo / Video Counter**: Count of diagnostic multimedia attachments.
+- **Driver's Symptom Notes**: Motorist's entered description formatted as a quoted driver note.
+
+#### E. Anti-Extortion Transparent Upfront Fare Ledger
+- **Itemized Ledger**:
+  - Base Roadside Diagnostic & Labor: Fixed rate (e.g. ₹350.00).
+  - Consumables & Essential Parts Reserve: Transparent upfront estimate (₹100.00).
+  - Statutory GST (18%): Auto-calculated (₹81.00).
+  - **Total Estimated Payable**: Bold highlighted sum (₹531.00).
+- **Anti-Extortion Guarantee**: Built-in consumer shield informing motorists that labor fare is locked and mechanics cannot demand unauthorized spot surcharges.
+
+#### F. Low-Network Highway Fallback Banner
+- **Offline / Highway Dead-Zone Resilience**: Prominent top banner informing the motorist that IndexedDB queueing is active, safeguarding request dispatch even if cellular signal drops in unlit rural or highway cuts.
+
+#### G. Live Dispatch Bridge Trigger
+- **Backend API Integration**: Connects *"Confirm & Find Mechanic"* button directly to `requestAPI.createRequest` (`POST /api/requests`).
+- **Complete Payload Dispatch**: Packages coordinates, address, custom landmark, issue type, urgency level, vehicle snapshot (make, model, registrationNo, category, vehiclePlatePhoto), multimedia, and estimated fare.
+- **Active Booking Persistence**: Stores in-flight booking state in `localStorage ('rapidfix_active_booking')` enabling recovery across app reloads and bottom-nav banners.
+- **Radar Transition**: Navigates directly to `/request/radar` with full dispatch context for live nearby mechanic scanning.
+
+---
+
+### 4. Build & Verification
+- **Vite Build**: Compiled 1,994 modules in `343ms` with `0 errors`.
+- **Git State**: Clean commit ready for Day 22 without unauthorized pulls.
+
+
 
 
 

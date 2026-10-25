@@ -41,8 +41,8 @@ export default function BottomNav() {
     return null;
   }
 
-  // Hide on multi-step booking page to give full room to Step 2 action tray
-  const hideOnRoutes = ['/book-mechanic', '/', '/login', '/admin/login'];
+  // Hide on multi-step booking & confirmation pages to give full room to action tray
+  const hideOnRoutes = ['/book-mechanic', '/request/confirm', '/', '/login', '/admin/login'];
   if (hideOnRoutes.includes(location.pathname)) {
     return null;
   }
