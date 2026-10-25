@@ -79,9 +79,9 @@ const {
  * Middleware chain: protect → uploadMechanicDocs → validateMechanicRegister → register
  *
  * Body (text fields):
- *   name, skills, experienceYears, languagesSpoken, serviceCity,
+ *   name, skills, experienceYears, languagesSpoken,
  *   shopName, shopAddress, aadharNumber, panNumber, drivingLicenceNo,
- *   ownVehicleType, ownVehicleNumber, ownVehicleModel
+ *   ownVehicleTypes, ownVehicleNumber, ownVehicleModel
  *
  * Files:
  *   aadhaar        — Aadhaar card photo (required)

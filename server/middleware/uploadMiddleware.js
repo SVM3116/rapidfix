@@ -29,16 +29,16 @@ const storage = multer.diskStorage({
   },
 });
 
-// ─── File Filter: Images Only ─────────────────────────────────────────────────
+// ─── File Filter: Images & PDFs ───────────────────────────────────────────────
 const imageFilter = (req, file, cb) => {
-  const allowedTypes = /jpeg|jpg|png|webp/;
-  const isValidMime = allowedTypes.test(file.mimetype);
+  const allowedTypes = /jpeg|jpg|png|webp|pdf/;
+  const isValidMime = allowedTypes.test(file.mimetype) || file.mimetype === 'application/pdf';
   const isValidExt = allowedTypes.test(path.extname(file.originalname).toLowerCase());
 
   if (isValidMime && isValidExt) {
     cb(null, true); // Accept file
   } else {
-    cb(new Error('Only image files (JPEG, JPG, PNG, WebP) are allowed'), false);
+    cb(new Error('Only image files (JPEG, JPG, PNG, WebP) and PDFs are allowed'), false);
   }
 };
 
@@ -52,15 +52,18 @@ const uploadSingle = (fieldName) =>
     limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
   }).single(fieldName);
 
-// Multiple fields upload (e.g., mechanic registration — Aadhaar + Driving Licence)
+// Multiple fields upload (e.g., mechanic registration — Aadhaar, Driving Licence, Workshop, Toolkit, Police)
 const uploadMechanicDocs = multer({
   storage,
   fileFilter: imageFilter,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB per file
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB per file
 }).fields([
   { name: 'aadhaar', maxCount: 1 },
   { name: 'drivingLicence', maxCount: 1 },
-  { name: 'vehicleRC', maxCount: 1 }, // Optional
+  { name: 'vehicleRC', maxCount: 1 },
+  { name: 'workshopPhoto', maxCount: 1 },
+  { name: 'toolkitPhoto', maxCount: 1 },
+  { name: 'policeCertificate', maxCount: 1 },
 ]);
 
 // ─── File Filter: Breakdown Issue Media (Images, Videos, Audio Notes) ──────

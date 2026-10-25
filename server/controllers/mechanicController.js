@@ -62,13 +62,12 @@ const ServiceRequest = require('../models/ServiceRequest');
  *   skills           — "puncture_repair,battery_jumpstart" (comma-separated, required)
  *   experienceYears  — "5" (optional, default 0)
  *   languagesSpoken  — "Kannada,Hindi,English" (comma-separated, optional)
- *   serviceCity      — "Bengaluru" (optional)
  *   shopName         — "Shiva Auto Works" (optional)
  *   shopAddress      — "MG Road, Bengaluru" (optional)
  *   aadharNumber     — "123456789012" (optional)
  *   panNumber        — "ABCDE1234F" (optional)
  *   drivingLicenceNo — "KA0120200001234" (optional)
- *   ownVehicleType   — "bike" (optional)
+ *   ownVehicleTypes  — "bike,scooter" (comma-separated, optional)
  *   ownVehicleNumber — "KA-01-AB-1234" (optional)
  *   ownVehicleModel  — "Honda Activa" (optional)
  *
@@ -109,13 +108,13 @@ const register = async (req, res, next) => {
       skills,
       experienceYears,
       languagesSpoken,
-      serviceCity,
       shopName,
       shopAddress,
       aadharNumber,
       panNumber,
       drivingLicenceNo,
       ownVehicleType,
+      ownVehicleTypes,
       ownVehicleNumber,
       ownVehicleModel,
     } = req.body;
@@ -154,51 +153,32 @@ const register = async (req, res, next) => {
       : ['Kannada', 'Hindi']; // Default languages
 
     // ── Step 7: Process uploaded files ────────────────────────────────────
+    // Retain existing documents if this is a re-submission/update
     const documents = (mechanic.documents && mechanic.documents.length > 0) ? [...mechanic.documents] : [];
 
-    if (req.files && req.files.aadhaar && req.files.aadhaar[0]) {
-      const filtered = documents.filter(d => d.type !== 'aadhar');
-      filtered.push({
-        type: 'aadhar',
-        fileUrl: `/uploads/${req.files.aadhaar[0].filename}`,
+    const upsertDoc = (type, file) => {
+      if (!file) return;
+      const idx = documents.findIndex(d => d.type === type);
+      const docEntry = {
+        type,
+        fileUrl: `/uploads/${file.filename}`,
         status: 'pending',
-      });
-      documents.length = 0;
-      documents.push(...filtered);
-    } else if (documents.filter(d => d.type === 'aadhar').length === 0) {
-      // Mock fallback for automated API testing where multipart files are not attached in Postman
-      documents.push({
-        type: 'aadhar',
-        fileUrl: '/uploads/sample-aadhaar.jpg',
-        status: 'pending',
-      });
-    }
+        uploadedAt: new Date(),
+      };
+      if (idx >= 0) {
+        documents[idx] = docEntry;
+      } else {
+        documents.push(docEntry);
+      }
+    };
 
-    if (req.files && req.files.drivingLicence && req.files.drivingLicence[0]) {
-      const filtered = documents.filter(d => d.type !== 'driving_licence');
-      filtered.push({
-        type: 'driving_licence',
-        fileUrl: `/uploads/${req.files.drivingLicence[0].filename}`,
-        status: 'pending',
-      });
-      documents.length = 0;
-      documents.push(...filtered);
-    } else if (documents.filter(d => d.type === 'driving_licence').length === 0) {
-      // Mock fallback for automated API testing where multipart files are not attached in Postman
-      documents.push({
-        type: 'driving_licence',
-        fileUrl: '/uploads/sample-driving-licence.jpg',
-        status: 'pending',
-      });
-    }
-
-    // Add Vehicle RC if provided (optional)
-    if (req.files && req.files.vehicleRC && req.files.vehicleRC[0]) {
-      documents.push({
-        type: 'other',
-        fileUrl: `/uploads/${req.files.vehicleRC[0].filename}`,
-        status: 'pending',
-      });
+    if (req.files) {
+      if (req.files.aadhaar?.[0]) upsertDoc('aadhar', req.files.aadhaar[0]);
+      if (req.files.drivingLicence?.[0]) upsertDoc('driving_licence', req.files.drivingLicence[0]);
+      if (req.files.vehicleRC?.[0]) upsertDoc('other', req.files.vehicleRC[0]);
+      if (req.files.workshopPhoto?.[0]) upsertDoc('workshop_photo', req.files.workshopPhoto[0]);
+      if (req.files.toolkitPhoto?.[0]) upsertDoc('toolkit_photo', req.files.toolkitPhoto[0]);
+      if (req.files.policeCertificate?.[0]) upsertDoc('police_clearance', req.files.policeCertificate[0]);
     }
 
     // ── Step 8: Update the mechanic document with all registration data ──
@@ -206,17 +186,37 @@ const register = async (req, res, next) => {
     mechanic.skills            = skillsArray;
     mechanic.experienceYears   = experienceYears ? Number(experienceYears) : 0;
     mechanic.languagesSpoken   = languagesArray;
-    mechanic.serviceCity       = serviceCity || '';
     mechanic.shopName          = shopName || '';
+    mechanic.workshopName      = shopName || '';
     mechanic.shopAddress       = shopAddress || '';
+    mechanic.address           = shopAddress || '';
     mechanic.aadharNumber      = aadharNumber || '';
     mechanic.panNumber         = panNumber || '';
     mechanic.drivingLicenceNo  = drivingLicenceNo || '';
-    mechanic.ownVehicleType    = ownVehicleType || undefined;
+
+    // Multiple service vehicles handling
+    let parsedVehicleTypes = [];
+    if (ownVehicleTypes) {
+      parsedVehicleTypes = Array.isArray(ownVehicleTypes)
+        ? ownVehicleTypes
+        : (typeof ownVehicleTypes === 'string' ? ownVehicleTypes.split(',').map(v => v.trim()).filter(Boolean) : []);
+    } else if (ownVehicleType) {
+      parsedVehicleTypes = Array.isArray(ownVehicleType)
+        ? ownVehicleType
+        : (typeof ownVehicleType === 'string' ? ownVehicleType.split(',').map(v => v.trim()).filter(Boolean) : []);
+    }
+    if (parsedVehicleTypes.length === 0) {
+      parsedVehicleTypes = ['bike'];
+    }
+    mechanic.ownVehicleTypes   = parsedVehicleTypes;
+    mechanic.ownVehicleType    = parsedVehicleTypes[0];
+
     mechanic.ownVehicleNumber  = ownVehicleNumber || '';
     mechanic.ownVehicleModel   = ownVehicleModel || '';
     mechanic.documents         = documents;
     mechanic.verificationStatus = 'pending';
+    mechanic.isVerified        = false;
+    mechanic.rejectionReason   = ''; // Clear any previous rejection note on fresh submission
 
     // ── Step 9: Save to MongoDB ──────────────────────────────────────────
     await mechanic.save();
@@ -234,8 +234,9 @@ const register = async (req, res, next) => {
         skills: mechanic.skills,
         experienceYears: mechanic.experienceYears,
         languagesSpoken: mechanic.languagesSpoken,
-        serviceCity: mechanic.serviceCity,
         shopName: mechanic.shopName,
+        ownVehicleTypes: mechanic.ownVehicleTypes,
+        ownVehicleType: mechanic.ownVehicleType,
         verificationStatus: mechanic.verificationStatus,
         documentsCount: mechanic.documents.length,
       },
@@ -366,7 +367,7 @@ const getNearbyMechanics = async (req, res, next) => {
     const mechanics = await Mechanic.find(query)
       .select(
         'name phone skills experienceYears languagesSpoken ' +
-        'shopName serviceCity currentLocation ownVehicleType ' +
+        'shopName currentLocation ownVehicleType ownVehicleTypes ' +
         'trustScore profilePhoto'
       )
       .limit(20);

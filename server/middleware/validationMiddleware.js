@@ -110,23 +110,28 @@ const validateMechanicRegister = [
     .notEmpty()
     .withMessage('At least one mechanical skill is required'),
   body('experienceYears')
-    .optional()
-    .isInt({ min: 0, max: 50 })
-    .withMessage('Experience years must be an integer between 0 and 50'),
+    .optional({ checkFalsy: true })
+    .isInt({ min: 0, max: 75 })
+    .withMessage('Experience years must be an integer between 0 and 75'),
   body('serviceRadius')
-    .optional()
+    .optional({ checkFalsy: true })
     .isInt({ min: 1, max: 50 })
     .withMessage('Service radius must be an integer between 1 and 50 km'),
   body('aadharNumber')
-    .optional()
-    .trim()
-    .matches(/^\d{12}$/)
+    .optional({ checkFalsy: true })
+    .customSanitizer(val => (val ? val.replace(/[\s-]/g, '') : ''))
+    .custom(val => {
+      if (!val) return true;
+      return /^\d{12}$/.test(val);
+    })
     .withMessage('Aadhaar number must be a 12-digit number'),
   body('panNumber')
-    .optional()
-    .trim()
-    .toUpperCase()
-    .matches(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/)
+    .optional({ checkFalsy: true })
+    .customSanitizer(val => (val ? val.replace(/[\s-]/g, '').toUpperCase() : ''))
+    .custom(val => {
+      if (!val) return true;
+      return /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(val);
+    })
     .withMessage('PAN must follow the standard 10-character Indian format (e.g. ABCDE1234F)'),
   validate,
 ];

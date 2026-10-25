@@ -54,12 +54,24 @@ const mongoose = require('mongoose');
 const DocumentSchema = new mongoose.Schema({
   type: {
     type: String,
-    enum: ['aadhar', 'pan', 'driving_licence', 'mechanic_certificate', 'other'],
+    enum: [
+      'aadhar',
+      'pan',
+      'driving_licence',
+      'mechanic_certificate',
+      'workshop_photo',
+      'toolkit_photo',
+      'police_clearance',
+      'other',
+    ],
     required: true,
     // 'aadhar'               — mandatory identity proof
     // 'pan'                  — optional, needed for tax when earnings > ₹50,000/year
     // 'driving_licence'      — needed if mechanic uses their own vehicle to travel
     // 'mechanic_certificate' — proof of skill (ITI, NSDC certificate, etc.)
+    // 'workshop_photo'       — proof of physical workshop / service location
+    // 'toolkit_photo'        — inspection of mobile emergency tools & equipment
+    // 'police_clearance'     — state police background verification certificate
     // 'other'                — insurance, vehicle registration, etc.
   },
 
@@ -343,6 +355,7 @@ const MechanicSchema = new mongoose.Schema(
         'key_unlock',          // Open locked vehicle
         'electrical_repair',   // Wiring, alternator, fuse issues
         'general',             // General minor repairs
+        'other',               // Other emergency breakdown issues
       ],
       default: [],
       // Skills are empty at OTP login — filled during registration (Day 7)
@@ -353,7 +366,7 @@ const MechanicSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
-      max: 50,
+      max: 75,
       // Self-reported years of experience
       // Example: 5 means "5 years as a mechanic"
     },
@@ -460,6 +473,18 @@ const MechanicSchema = new mongoose.Schema(
       // When verification was completed
     },
 
+    rejectionReason: {
+      type: String,
+      trim: true,
+      // Clear explanation provided by admin if application is rejected
+    },
+
+    adminNote: {
+      type: String,
+      trim: true,
+      // Internal review notes from operations moderation team
+    },
+
     // ── SECTION 5: REAL-TIME LOCATION & AVAILABILITY ──────────────────────────
     /**
      * MOST CRITICAL SECTION — Powers the map feature.
@@ -500,13 +525,6 @@ const MechanicSchema = new mongoose.Schema(
       // Default: 10km. A mechanic can increase this to get more jobs.
     },
 
-    serviceCity: {
-      type: String,
-      trim: true,
-      // Example: "Bangalore", "Mysore"
-      // Used for city-level filtering before geo query
-    },
-
     isOnline: {
       type: Boolean,
       default: false,
@@ -531,17 +549,22 @@ const MechanicSchema = new mongoose.Schema(
       // Updated every time mechanic opens the app (tokens can change)
     },
 
-    // ── SECTION 6: MECHANIC'S OWN VEHICLE ─────────────────────────────────────
+    // ── SECTION 6: MECHANIC'S OWN VEHICLE(S) ──────────────────────────────────
     /**
-     * The vehicle the mechanic uses to travel to customers.
-     * Different from the USER's vehicle (which is broken down).
-     * A mechanic on a bike can't tow a car — so vehicle type matters.
+     * The recovery vehicles the mechanic uses to travel to and service customers.
+     * Supports multiple vehicle selection (e.g. Motorcycle, Scooter, Service Van, Recovery Truck).
      */
+    ownVehicleTypes: {
+      type: [String],
+      enum: ['bike', 'scooter', 'car', 'truck', 'auto', 'cycle'],
+      default: ['bike'],
+    },
+
     ownVehicleType: {
       type: String,
-      enum: ['bike', 'auto', 'car', 'truck', 'cycle'],
-      // 'bike'  — most common, can do puncture/battery/fuel jobs
-      // 'truck' — needed for towing heavy vehicles
+      enum: ['bike', 'scooter', 'car', 'truck', 'auto', 'cycle'],
+      default: 'bike',
+      // Primary vehicle retained for backward compatibility
     },
 
     ownVehicleNumber: {
@@ -644,9 +667,6 @@ MechanicSchema.index({ currentLocation: '2dsphere' });
 
 // Filter: only show verified + online mechanics
 MechanicSchema.index({ isVerified: 1, isOnline: 1, isOnDuty: 1 });
-
-// Filter by city (used before geo query to narrow results)
-MechanicSchema.index({ serviceCity: 1 });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EXPORT
