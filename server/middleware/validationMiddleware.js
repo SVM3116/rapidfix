@@ -186,6 +186,12 @@ const validateCreateRequest = [
 ];
 
 const validateUpdateStatus = [
+  (req, res, next) => {
+    if (!req.body.otp && req.body.arrivalOtp) {
+      req.body.otp = req.body.arrivalOtp;
+    }
+    next();
+  },
   param('id')
     .isMongoId()
     .withMessage('Invalid service request ID format'),
@@ -245,6 +251,15 @@ const validateRateRequest = [
 // MODULE 4: ADMIN VALIDATORS
 // ─────────────────────────────────────────────────────────────────────────────
 const validateVerifyMechanic = [
+  (req, res, next) => {
+    if (!req.body.status && typeof req.body.isApproved === 'boolean') {
+      req.body.status = req.body.isApproved ? 'approved' : 'rejected';
+    }
+    if (!req.body.note && req.body.rejectionReason) {
+      req.body.note = req.body.rejectionReason;
+    }
+    next();
+  },
   param('id')
     .isMongoId()
     .withMessage('Invalid mechanic ID format'),
@@ -261,6 +276,13 @@ const validateVerifyMechanic = [
 // MODULE 5: MECHANIC PROFILE & LIVE TRACKING VALIDATORS (Day 14)
 // ─────────────────────────────────────────────────────────────────────────────
 const validateMechanicLocation = [
+  (req, res, next) => {
+    if (Array.isArray(req.body.coordinates) && req.body.coordinates.length === 2) {
+      if (req.body.lng === undefined) req.body.lng = req.body.coordinates[0];
+      if (req.body.lat === undefined) req.body.lat = req.body.coordinates[1];
+    }
+    next();
+  },
   body('lat')
     .notEmpty()
     .withMessage('Latitude (lat) is required')

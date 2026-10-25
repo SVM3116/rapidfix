@@ -100,10 +100,11 @@ export const AuthProvider = ({ children }) => {
            */
           try {
             const profileRes = await authAPI.getMe();
-            if (profileRes.success && profileRes.data) {
-              setUser(profileRes.data);
-              setRole(profileRes.data.role || 'customer');
-              localStorage.setItem('rapidfix_user', JSON.stringify(profileRes.data));
+            const fetchedUser = profileRes.user || profileRes.data;
+            if (profileRes.success && fetchedUser) {
+              setUser(fetchedUser);
+              setRole(fetchedUser.role || 'customer');
+              localStorage.setItem('rapidfix_user', JSON.stringify(fetchedUser));
             }
           } catch {
             // If server is unreachable (offline roadside), retain cached credentials
@@ -189,18 +190,39 @@ export const AuthProvider = ({ children }) => {
     });
   };
 
+  /**
+   * Persists profile updates to MongoDB via PATCH /api/auth/profile
+   * and synchronizes local authentication state.
+   */
+  const updateUserProfile = async (profileData) => {
+    try {
+      const res = await authAPI.updateProfile(profileData);
+      if (res.success && res.user) {
+        setUser(res.user);
+        localStorage.setItem('rapidfix_user', JSON.stringify(res.user));
+        return { success: true, user: res.user };
+      }
+      return { success: false, message: res.message || 'Failed to update profile' };
+    } catch (err) {
+      const errMsg = err.response?.data?.message || err.message || 'Failed to update profile';
+      return { success: false, message: errMsg };
+    }
+  };
+
   // The shared context value accessible by useAuth() everywhere
   const value = {
     user,
     token,
     role,
     isAuthenticated: !!token,
+    isProfileIncomplete: !!(user && (!user.name || !user.email)),
     loading,
     error,
     login,
     logout,
     switchRoleDev,
-    updateUser
+    updateUser,
+    updateUserProfile,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

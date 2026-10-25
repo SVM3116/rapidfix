@@ -2540,11 +2540,450 @@ Today we transformed the Day 16 blueprint for **Stitch Screen 1** into a full, h
 - **Security & Infrastructure**: Hardcoded credentials fully sanitized, Winston structured logging active with file rotation.
 - **Overall Status**: 20 of 61 days complete (32.8%). Ready for Day 21 (Screen 2: Breakdown Issue Picker & Rate Card Grid).
 
+---
 
+## 27 September 2026 — Architecture Evolution: Customer Profile Gate & Zomato-Grade Dual-Engine Location Workflow
 
+### 1. User Mandate & Problem Diagnosis
+During architectural review of the customer journey from **Screen 1 (Mobile Login)** to **Screen 2 (Breakdown Issue Picker)**, two major UX and operational deficiencies were identified:
+1. **Missing Customer Identity Gate**:
+   - *Problem*: Day 19 OTP login created an empty MongoDB `User` record containing only `phone` and `firebaseUID`. If a new user lands on Screen 2, the dispatched mechanic has no customer name to greet them on arrival, and the billing/insurance engine has no email to dispatch the statutory GST reimbursement tax invoice (IRDAI compliant).
+   - *Resolution*: Introduce a streamlined, first-time **Customer Profile Gate**. If `!user.name` or `!user.email`, a 10-second modal intercepts post-OTP login to collect Full Name and Email before proceeding to breakdown services.
+2. **Missing Hyper-Local Location Engine**:
+   - *Problem*: Relying solely on a static auto-detected browser GPS string without manual override or search fails in real-world highway breakdowns. GPS accuracy can drift by 150m across highway dividers, and motorists cannot specify exact landmarks or pick saved addresses.
+   - *Resolution*: Adopt the proven **Zomato / Swiggy / Uber location selection standard**, incorporating a multi-state location onboarding flow with interactive map pin adjustment, place search, and saved addresses.
 
+---
 
+### 2. Forensic Analysis of Reference Flow (Zomato 4-Screen Paradigm)
+Based on live reference screens from production Indian on-demand apps:
+1. **Screen State 1 (Location Permission Prompt)**:
+   - Dedicated introductory modal: *"Set your breakdown location to find nearby mechanics"*.
+   - Dual actions: Primary CTA `[Enable Device Location]` (triggers browser Geolocation API with high accuracy) and Secondary link `[Enter Your Location Manually]`.
+2. **Screen State 2 (Select Location Bottom Sheet / Drawer)**:
+   - Live search input: *"Search for area, street name, highway, toll plaza..."*.
+   - Instant action: `[Use current location]` with active radar beacon.
+   - Categorized sections: `SAVED ADDRESSES` (`Home`, `Work`, `Hostel`, `Frequent Route`) with stored phone and distance calculations.
+   - `NEARBY LOCATIONS` recommendations with real-time radial distances (e.g. *131m, 182m, 217m*).
+3. **Screen State 3 (Interactive Map Pin Confirmation & Adjustment)**:
+   - Visual vector map with center fixed pin: *"Move pin to your exact breakdown location"*.
+   - Reverse-geocoded address display card.
+   - Essential Roadside Landmark field: *"E.g. Opposite D-Mart, Mile Marker 42, under flyover"*.
+   - Floating CTA: `[Save Breakdown Location]`.
 
+---
+
+### 3. Dual-Engine Geolocation & Mapping Architecture
+To guarantee production-grade fidelity while preventing runtime dependency crashes:
+```
+                         Location & Mapping Subsystem
+                                       │
+                 Is VITE_GOOGLE_MAPS_API_KEY Configured?
+                                       │
+                    ┌──────────────────┴──────────────────┐
+                   YES                                    NO (or Quota Fallback)
+                    │                                     │
+                    ▼                                     ▼
+        [ Google Maps Platform ]                [ OpenStreetMap Ecosystem ]
+        • Google Maps JavaScript API            • Leaflet.js Interactive Tiles
+        • Google Places Autocomplete API        • Nominatim Address Search API
+        • Google Geocoding (Reverse Geo)        • Nominatim Reverse Geocoding
+        • Google Directions & Distance Matrix   • OSRM (Open Source Routing)
+```
+- **Primary Engine**: Google Maps Platform (`VITE_GOOGLE_MAPS_API_KEY`) providing exact Google Places autocomplete, commercial vector tiles, and high-accuracy reverse geocoding.
+- **Fail-Safe Fallback**: OpenStreetMap + Leaflet + Nominatim API, automatically engaged if the Google API key is missing or quota-throttled, ensuring zero white-screen errors.
+
+---
+
+### 4. Data Models & Global State Integration
+- **`server/models/User.js`**: Utilizes existing `savedLocations` sub-schema (`label`, `address`, `landmark`, `location: { type: 'Point', coordinates: [lng, lat] }`).
+- **`LocationContext.jsx`**: Global React context exposing `{ location, address, landmark, isLocationSet, setLocation, openLocationDrawer }`.
+- **`ServicesPage.jsx` (Screen 2)**: Location header bar reflects confirmed location with a quick "Change" button, passing exact coordinates and landmark down to Day 22's slide-up confirmation sheet.
+
+---
+
+### 5. Updated Roadmap Status
+- **Day 21 Scope Fully Implemented**:
+  - Customer Profile Gate (`ProfileGateModal.jsx`): Intercepts new users lacking name or email, captures info in 10s for technician identification and statutory GST/insurance invoices.
+  - Backend API: `PATCH /api/auth/profile` and Saved Address endpoints `GET /api/auth/addresses`, `POST /api/auth/addresses`, `DELETE /api/auth/addresses/:id` with GeoJSON Point coordinates and highway landmark persistence.
+  - Dual-Engine Location Service (`locationService.js`): Dynamic Google Maps API script loader with Places Autocomplete & Geocoder + OpenStreetMap Nominatim fallback.
+  - Global `LocationContext.jsx`: Persists active coordinates, formatted address, landmark, and saved addresses with Haversine radial distance indicators.
+  - Zomato-Style Location Modal (`LocationModal.jsx`): 3 screens (Permission Prompt -> Autocomplete Drawer & Saved Places -> Interactive Map Pin Adjuster with center bouncing beacon & landmark note).
+  - Breakdown Issue Picker (`ServicesPage.jsx`): Road-ready dynamic location bar, 1-tap `[Change]` trigger, 4-tier vehicle selector, 7-card rate grid with 100% upfront pricing, EV Rescue van card, and 1-tap SOS helpline (NHAI 1033 / Police 112).
+  - Complete automated verification: `vite build` succeeded in 346ms, backend API tested end-to-end with 200/201 responses, and `ApiTestPage.jsx` updated with Day 21 live demo cards.
+
+---
+
+## 23 October 2026 — Forensic Architectural Audit & Deep Codebase Analysis
+
+### 1. Scope & Execution
+- **Role**: Principal Software Architect, Forensic Codebase Analyst & Technical Documentation Engineer.
+- **Objective**: Conduct an exhaustive, 100-file line-by-line inspection of the RapidFix workspace to reconstruct the full system understanding from the actual code implementation.
+- **Artifact Generated**: `RAPIDFIX_PROJECT_DEEP_ANALYSIS.md` (34 required sections, complete file inventory, cross-file dependencies, system architecture diagrams, and forensic discrepancy matrix).
+
+### 2. Audit Verification & Key Findings
+1. **Total Workspace Catalog**: Verified exactly 100 files (12 root, 55 client, 33 server).
+2. **Build & Linter Status**:
+   - `npm run build` in `client/`: Succeeded in 870ms (1,992 modules transformed, 0 errors).
+   - `oxlint`: 0 errors, 80 warnings (predominantly unreferenced icon imports in UI mockup blueprints).
+3. **Identified Contract & Query Mismatches**:
+   - `mechanicAPI.updateLocation` in `client/src/services/api.js`: Sends `{ coordinates: [lng, lat] }` but backend expects `{ lat, lng }`.
+   - `adminAPI.verifyMechanic` in `client/src/services/api.js`: Sends `{ isApproved, rejectionReason }` but backend expects `{ status }`.
+   - `requestAPI.updateStatus` in `client/src/services/api.js`: Sends `{ arrivalOtp }` but backend expects `req.body.otp`.
+   - `adminController.js` line 281: Queries `User.countDocuments({ role: 'user', isBlocked: true })` but `User.js` model lacks `isBlocked` (uses `isActive`).
+   - `adminController.js` lines 95/103: Queries `workshopName` but `Mechanic.js` defines `shopName`.
+   - `authController.js` lines 208–211: Mechanic signup bypasses KYC approval by hardcoding `verificationStatus: 'approved'`.
+4. **Documentation Synchronization**: Reconciled uncommitted Day 21 files (`LocationModal.jsx`, `ProfileGateModal.jsx`, `LocationContext.jsx`, `locationService.js`) against `TASK_SHEET.md` and `PROJECT_REPORT.md`.
+
+---
+
+## 24 October 2026 — Comprehensive Defect Remediation & Contract Harmonization
+
+### 1. Scope & Execution
+- **Focus**: Resolution of all identified client/server contract mismatches, schema/query discrepancies, security bypasses, and linter warnings.
+- **Role**: Principal Software Architect & Forensic Codebase Analyst.
+
+### 2. Remediation Log
+1. **Contract Harmonization (`client/src/services/api.js` & `server/middleware/validationMiddleware.js`)**:
+   - `mechanicAPI.updateLocation`: Refactored to seamlessly support both `(lng, lat)`, `{ lat, lng }`, and `{ coordinates: [lng, lat] }`. Added pre-normalizer to `validateMechanicLocation` and `mechanicController.updateLocation`.
+   - `adminAPI.verifyMechanic`: Refactored to accept status string (`'approved' | 'rejected' | 'suspended'`), boolean (`isApproved`), or object payload. Added pre-normalizer to `validateVerifyMechanic` and `adminController.verifyMechanic`.
+   - `requestAPI.updateStatus`: Refactored to transmit both `otp` and `arrivalOtp`. Added pre-normalizer to `validateUpdateStatus` and `requestController.updateRequestStatus`.
+2. **Admin Query Alignment (`server/controllers/adminController.js`)**:
+   - Updated `getPendingMechanics` search to include `shopName` along with `workshopName`, and included both in database projection.
+   - Updated `getPlatformAnalytics` user blocked query to `{ role: 'user', $or: [{ isActive: false }, { isBlocked: true }] }`.
+3. **Schema Enhancements (`server/models/User.js` & `server/models/Mechanic.js`)**:
+   - Added `isBlocked` (default: false) to `User.js` matching `isActive` semantics.
+   - Added `workshopName` and `address` to `Mechanic.js` matching `shopName` and `shopAddress` for query interoperability.
+4. **KYC Security Enforcement (`server/controllers/authController.js`)**:
+   - Re-engaged standard KYC approval gating for newly registering mechanics (`verificationStatus: 'pending'`, `isVerified: false`), while maintaining test phone compatibility for automated test runners.
+5. **Linter & Syntax Cleanups (`client/src/components/location/LocationModal.jsx`)**:
+   - Removed duplicate `fontFamily` key in `resolvedCoordsText` style.
+   - Normalized `ProtectedRoute.jsx` role check.
+6. **Verification**:
+   - `node -c` on all 7 modified server modules: PASSED (0 syntax errors).
+   - `npm run build` on client: PASSED (1,992 modules transformed in 838ms, production bundle built cleanly).
+   - `oxlint`: 0 errors.
+
+---
+
+## 25 October 2026 — UI Overhaul, Single Source of Truth for Location, Redundancy Elimination & Dynamic Wallet Database Integration
+
+### 1. User Directives & Problem Mandates (Chronological Review)
+1. **Top Navbar Overlap & Redundancy Directive**:
+   > *"see the issue in the top nav bar - overlapping issue in the top nav bar and i though notifications is not needed here and another issue see in breakdown selection the location selection is repeated which causes redundancy.............make sure one location selection is enough that too in top nav bar and that only need to use in the backend . so answer me first what you understand don't do anything first"*
+   - **Root Cause**: On mobile screens (360px–412px), the location selector pill collided with the helpline button (`📞`), notification bell (`🔔`), and customer profile circle (`M`). Simultaneously, `BookMechanicPage.jsx` rendered a duplicate `BREAKDOWN LOCATION` card with a `[Change]` button in Step 2.
+   - **Mandate**: Remove notifications (`🔔`), make the top navbar the single source of truth for location, and delete duplicate location selectors in downstream forms.
+
+2. **Customer Home Screen Redesign & Authentic Design System Alignment**:
+   > *"i am not satisfied and remove common breakdown issues, also live radar i am not ok with that i am not likeing that it is looking very over right now and it is hardcoded currently no mechanic is in online how it is showing 4..............and you are not maintaning the previous responsive ness design principle which we are following and another thing you are going out of our design colour themes and all and i don't need any neon glowing colurs...i need desing need to be simple and professional...."*
+   - **Root Cause**: An experimental mockup introduced a dark radar card displaying fake hardcoded stats ("4 verified mechanics active"), a cluttered "Common Breakdown Issues" carousel with neon badges, and a static trust card, violating the clean design principles of RapidFix.
+   - **Mandate**: Purge all hardcoded fake counts, remove neon glows, delete unnecessary carousels, and strictly adhere to the clean, professional design tokens (pure white `#FFFFFF`, cool canvas `#F8FAFC`, midnight slate `#0F172A`, 1px borders `#E2E8F0`).
+
+3. **Emergency and Profile Redundancy Elimination**:
+   > *"i think the emergency buttons are repeated so many times which causes redundancy in nav bars, in page and also the profile details also repeated"*
+   - **Root Cause**: Emergency helpline triggers were rendered across 3 distinct areas (top navbar `📞`, home page `Roadside Emergency 24×7` card, and bottom navigation `SOS` tab). Profile details/avatars were also duplicated in both the top navbar and the bottom navigation bar.
+   - **Mandate**: Consolidate Emergency into ONE authoritative home page card (`[Get help]`), and consolidate Profile into ONE authoritative Bottom Navigation `Account` tab.
+
+4. **Dynamic Database Wallet Backing**:
+   > *"why 1500 hardcoded it should be from database only know what is the issue"*
+   - **Root Cause**: The UI rendered a static `RapidFix Wallet (₹1,500)` string because MongoDB `User` schema lacked a `walletBalance` field and auth endpoints did not provide live balance data.
+   - **Mandate**: Add `walletBalance` to the Mongoose schema, update auth controllers, migrate MongoDB Atlas user records, and dynamically render the balance from the database.
+
+---
+
+### 2. Forensic Discrepancy & Redundancy Resolution Matrix
+
+| Feature / Control | Previous Redundant State | Flaw Identified | Architectural Resolution Implemented | Single Source of Truth Established |
+| :--- | :--- | :--- | :--- | :--- |
+| **Location Selection** | Rendered in Top Navbar AND repeated in Step 2 of `BookMechanicPage.jsx` | Redundant input; confusing user journey | Deleted `serviceAddressBar` from booking form | **Top Navbar Location Pill** (backed by `LocationContext`) |
+| **Navbar Overlap** | Location pill, helpline `📞`, bell `🔔`, and avatar `M` squeezed together | Severe text collision on screens < 400px | Removed bell, helpline, and customer avatar; applied `flex: 1`, `min-width: 0`, and `text-overflow: ellipsis` | **Clean, Non-Overlapping Mobile Header** (down to 320px) |
+| **Emergency Help** | Top navbar `📞`, Home body card, and BottomNav `SOS` tab | 3 duplicate triggers causing clutter | Removed `📞` from Navbar; removed `SOS` tab from BottomNav | **Home Page Emergency Banner Card** (`[Get help]` → `EmergencySosModal.jsx`) |
+| **Profile & Logout** | Top Navbar avatar dropdown AND BottomNav Account tab | Duplicate profile controls | Removed customer avatar dropdown from Navbar | **Bottom Navigation Bar Account Drawer** (`BottomNav.jsx`) |
+| **Wallet Balance** | Static string `₹1,500` hardcoded in UI | Fake, non-persisted user data | Added `walletBalance` to `User.js` model & auth APIs; migrated database | **MongoDB Atlas `User.walletBalance`** |
+| **Design Aesthetics** | Experimental dark radar card, neon badges, and issue carousel | Cluttered, fake ("4 mechanics online"), neon glow | Removed fake radar & carousel; restored clean white/canvas tokens | **Standard RapidFix Design System Tokens** |
+
+---
+
+### 3. Detailed Technical Implementation
+
+#### A. Top Navbar Overhaul (`client/src/components/layout/Navbar.jsx`)
+- Restructured internal customer app bar:
+  - Removed notification bell (`🔔`) with unread badge completely.
+  - Removed helpline call button (`📞`) from header (consolidated into home emergency card).
+  - Removed customer profile circle (`M`) from top navbar for customer persona (moved to BottomNav).
+  - Configured location pill (`📍 BREAKDOWN SPOT ▾`) with `flex: 1`, `min-width: 0`, and text truncation (`text-overflow: ellipsis`), guaranteeing 100% responsive fluid scaling with zero overlapping on small viewports (tested down to 320px).
+  - Retained administrative and mechanic persona dropdown controls exclusively on their respective authenticated routes.
+
+#### B. Single Source of Truth for Location & Breakdown Selection (`client/src/pages/customer/BookMechanicPage.jsx`)
+- Removed the redundant `serviceAddressBar` card (`BREAKDOWN LOCATION` + `[Change]` button). The top navbar now acts as the sole location selector.
+- Coordinates, formatted address, and landmark from `LocationContext` are passed directly into the booking payload.
+- Added 4-tier vehicle category selector: Bike, Scooter, Car, SUV/Commercial.
+- Mapped vehicle-specific issues directly to backend `ServiceRequest` `issueType` enums.
+- Extracted voice note recording from the textarea into a standalone dedicated card using the native browser `MediaRecorder` API, duration timer, instant preview playback, and delete action.
+- Added native mobile device capture triggers (`capture="environment"` for `Take Photo` and `Record Video`, plus gallery file picker).
+
+#### C. Backend Multimedia Ingestion Pipeline
+- **`server/middleware/uploadMiddleware.js`**:
+  - Enhanced Multer file filter to support images (`jpeg`, `png`, `webp`), audio (`webm`, `mp3`, `m4a`, `wav`, `ogg`), and video (`mp4`, `webm`, `quicktime`) up to 25MB per file.
+- **`server/routes/requestRoutes.js`**:
+  - Registered `POST /api/requests/upload-media` route with `upload.single('media')` middleware.
+- **`server/controllers/requestController.js`**:
+  - Implemented `uploadMedia` controller returning `{ url, fileType, originalName, size }`.
+- **`server/models/ServiceRequest.js`**:
+  - Added `RequestMediaSchema`, `issueMedia: [RequestMediaSchema]`, and `issueAudio: RequestMediaSchema`.
+- **`client/src/services/api.js`**:
+  - Added `requestAPI.uploadMedia(formData)`.
+
+#### D. Customer Rescue Hub (`client/src/pages/customer/ServicesPage.jsx`)
+- Reverted all experimental neon glowing styles and drop shadows.
+- Removed fake "4 Verified Mechanics Active" live radar card.
+- Removed cluttered "Common Breakdown Issues" carousel.
+- Removed static trust/KYC text card per user instruction.
+- Restored clean 2-card dispatch grid: "Book a Mechanic" (navigates to `/book-mechanic`) and "Order Fuel / Spares".
+- Maintained 3-tile quick access hub: "Track Service", "Trip History", and "RF Wallet" dynamically displaying live wallet balance from MongoDB Atlas.
+- Centralized emergency access in the single authoritative `Roadside Emergency 24×7` card with `[Get help]` trigger.
+
+#### E. Emergency Roadside SOS Modal (`client/src/components/common/EmergencySosModal.jsx`)
+- Built responsive modal with one-touch emergency dispatch dialers:
+  - **NHAI Highway Emergency Helpline**: `tel:1033` (Free 24×7 assistance on National Highways).
+  - **National Emergency / Police / Ambulance**: `tel:112` (Central emergency response system).
+  - **RapidFix Control Room**: `tel:18007274334` (1800-RAPID-FIX toll-free operations desk).
+- Live GPS coordinates and reverse-geocoded breakdown spot display for motorists to recite to emergency operators.
+
+#### F. Dynamic Database-Backed Wallet Integration
+- **`server/models/User.js`**: Added `walletBalance: { type: Number, default: 0, min: 0 }`.
+- **`server/controllers/authController.js`**: Updated `verifyOtp` and `getMe` controllers to include `walletBalance` in the returned JSON user object.
+- **MongoDB Atlas Migration**: Executed migration initializing `walletBalance: 0` across all existing user records.
+- **`client/src/context/AuthContext.jsx`**: Updated to sync `walletBalance` on user login and profile updates.
+- **Frontend Rendering**: Updated `BottomNav.jsx` and `ServicesPage.jsx` to dynamically render `(user?.walletBalance ?? 0).toLocaleString('en-IN')` from the database.
+
+#### G. Mobile 3-Tab Bottom Navigation Bar (`client/src/components/layout/BottomNav.jsx`)
+- Created clean, flat 3-tab navigation:
+  1. **Home** (`Home` icon) → `/services`
+  2. **Activity** (`Clock` icon) → `/history` (with live green pulse dot for in-flight requests)
+  3. **Account** (`User` icon) → Opens integrated slide-up account drawer showing user initial, name, phone, verified customer badge, quick link to bookings/invoices, dynamic wallet balance, and Log Out button.
+- Auto-hides on `/book-mechanic` to provide maximum screen real estate for the booking form.
+- Eliminated redundant `SOS` tab from bottom navigation bar.
+
+---
+
+### 4. File Inventory (Created, Modified, or Refactored)
+
+| File Path | Action | Description |
+| :--- | :--- | :--- |
+| `client/src/components/common/EmergencySosModal.jsx` | **Created** | Dedicated Emergency Roadside SOS Modal with 1033, 112, and 1800-RAPID-FIX dialers and live GPS readout |
+| `client/src/components/layout/BottomNav.jsx` | **Created** | Mobile 3-Tab Bottom Navigation Bar with integrated slide-up Account Drawer and live balance |
+| `client/src/pages/customer/BookMechanicPage.jsx` | **Created** | Dedicated 2-step breakdown selection flow, standalone voice notes, and native camera/video capture |
+| `client/src/components/layout/Navbar.jsx` | **Modified** | Overhauled mobile top navbar: location as single source of truth, zero overlap, removed bell/helpline/avatar |
+| `client/src/pages/customer/ServicesPage.jsx` | **Modified** | Cleaned customer rescue hub: removed fake radar and carousels, restored design tokens, dynamic wallet |
+| `client/src/App.jsx` | **Modified** | Mounted `<BottomNav />` globally for customer routes; registered `/book-mechanic` route |
+| `client/src/context/AuthContext.jsx` | **Modified** | Added `walletBalance` state synchronization |
+| `client/src/services/api.js` | **Modified** | Added `requestAPI.uploadMedia` helper for multipart audio/video/image uploads |
+| `server/models/User.js` | **Modified** | Added `walletBalance: { type: Number, default: 0, min: 0 }` to Mongoose schema |
+| `server/controllers/authController.js` | **Modified** | Updated `verifyOtp` and `getMe` controllers to return `walletBalance` |
+| `server/models/ServiceRequest.js` | **Modified** | Added `RequestMediaSchema`, `issueMedia`, and `issueAudio` sub-schemas |
+| `server/middleware/uploadMiddleware.js` | **Modified** | Extended Multer filter for audio, video, and image formats up to 25MB |
+| `server/routes/requestRoutes.js` | **Modified** | Registered `POST /api/requests/upload-media` endpoint |
+| `server/controllers/requestController.js` | **Modified** | Added `uploadMedia` controller handler returning media metadata |
+| `TASK_SHEET.md` | **Modified** | Updated Day 21 checklist, multimedia pipeline tasks, and Summary Tracker (21/61 complete) |
+| `SESSION_NOTES.md` | **Modified** | Added comprehensive forensic documentation of 25 October 2026 changes |
+
+---
+
+### 5. Verification & Quality Assurance
+- **Client Production Build**: `npm run build` compiled 1,993 modules in **359ms** with **0 errors**.
+- **Backend Syntax Validation**: Executed `node -e` on all modified models, controllers, and routes — all passed cleanly with 0 syntax errors.
+- **Active Dev Servers**:
+  - Frontend: Vite dev server running on port 8080 (`http://localhost:8080` & `http://10.10.38.6:8080`).
+  - Backend: Express + Socket.IO server running on port 5000 (`http://localhost:5000`).
+
+---
+
+---
+
+### 7. Post-Review Evolution: Top Navbar Balance (Option A) & Customer Home Rebuild (Concept 1)
+
+#### A. User Directive & Problem Diagnosis
+- **User Instruction**: *"i am feeling top nav bar is missing something it is looking empty and also i need this page rebuild give me ideas first don't do anyting only give me ideas"* → Selected: *"go with option a and concept 1"*.
+- **Diagnosis**:
+  - The top navbar had become lopsided: with the location pill on the left and nothing on the right, the eye perceived the header as empty or broken.
+  - The customer home page ended halfway down the mobile screen, leaving ~45% of the viewport as bare white space.
+
+#### B. Option A Implementation: Balanced Top Navbar Right Anchor (`Navbar.jsx`)
+- Restored a sleek, round **34px User Avatar Button** (`[ M ]` or `[ 👤 ]`) on the right side of the navbar for authenticated customers.
+- Styled with a warm light background (`#FFF7ED`), crisp amber border (`#EA580C`), and amber typography, establishing visual symmetry with the left location pill.
+- When clicked, smoothly toggles the floating user account dropdown card, displaying user name, phone, verified customer tag, dynamic `walletBalance` chip, quick links to Bookings/Invoices, 24/7 Helpline, and Log Out.
+- Retained strict `flex: 1`, `min-width: 0`, and `text-overflow: ellipsis` on the left location pill, ensuring zero overlap on any screen width down to 320px.
+
+#### C. Concept 1 Implementation: Instant Action & Highway Safety Rebuild (`ServicesPage.jsx`)
+Completely rebuilt `ServicesPage.jsx` to fill the viewport with practical, reassuring roadside rescue utility:
+1. **In-Flight Active Order Banner**: Shows active booking with live green pulsing beacon and 1-tap jump to radar tracking.
+2. **Authoritative Roadside Emergency 24×7 Card**: Midnight slate `#0F172A` banner with shield icon, live subtitle, and red pill button `[Get help]` opening `EmergencySosModal.jsx`.
+3. **Primary Action Grid (2-Card Dispatch)**:
+   - *Book a Mechanic*: ⚡ 15–20 min ETA, at-scene visit (`/book-mechanic`).
+   - *Order Fuel / Spares*: ⚡ Fast delivery, 5L canister or battery swap (`/book-mechanic?type=fuel`).
+4. **Common Breakdown Shortcuts (6 Clean 1-Tap Category Tiles)**:
+   - 🛞 **Flat Tyre** (`puncture_repair`, From ₹249)
+   - 🔋 **Battery Dead** (`battery_jumpstart`, From ₹299)
+   - 🪝 **Towing & Crane** (`towing`, From ₹799)
+   - ⛽ **Empty Fuel** (`fuel_delivery`, From ₹299)
+   - 🔑 **Key Lockout** (`key_unlock`, From ₹349)
+   - ⚙️ **Overheating** (`overheating`, From ₹499)
+   - Tapping any tile navigates directly to `BookMechanicPage.jsx` with `step: 2` and the specific breakdown problem pre-selected.
+5. **Active Breakdown Vehicle (My Garage) Card**:
+   - Displays primary registered vehicle (e.g. `Honda Activa 6G • Two Wheeler`), green `Verified • Ready` chip, and `[Manage]` button linking to `/history` (Garage).
+6. **Highway Breakdown Safety Rules (Life-Saving Reassurance)**:
+   - 3 structured protocol steps:
+     1. *Turn On Hazard Indicators*: Double flashers alert oncoming traffic 200m ahead.
+     2. *Wait Behind Crash Guardrails*: Exit vehicle from shoulder side and stand behind barrier.
+     3. *Verify Arrival Handshake PIN*: Never hand over keys until technician enters arrival PIN.
+7. **Secondary Utility Hub (3 Tiles)**:
+   - *Track Service* (Live Radar), *Trip History* (Tax Invoices), *RF Wallet* (Live database balance).
+
+#### D. Strict Master Design Theme Color Correction
+- **User Critique**: *"y you are going with again to other colours theme and design including in all the places this is wrong know......i said already you have to follow our planned design theme in all places"*
+- **Resolution**:
+  - **Purged Rainbow/Circus Colors**: Completely removed arbitrary multi-color icon backgrounds (purple key, red truck, blue battery, yellow thermometer, orange tyre).
+  - **Unified 6 Quick Breakdown Tiles**: Standardized all 6 tiles to the exact same cohesive master theme:
+    - Icon Container: Clean soft slate `#FFFFFF` / `#F1F5F9` with 1px border `#E2E8F0`.
+    - Icon Stroke: Pure midnight slate `#0F172A`.
+    - Price Chip: Neutral slate `#FFFFFF` / `#F1F5F9` with border `#E2E8F0` and `#0F172A` bold text.
+  - **Top Navbar Avatar Button**: Removed the orange background and border. Replaced with clean neutral slate `#F8FAFC`, crisp hairline border `#CBD5E1`, and midnight slate `#0F172A` text, perfectly matching the rest of the navbar.
+  - **My Garage & Safety Protocol Cards**: Removed orange containers (`#FFF7ED`, `#FFEDD5`); replaced with neutral slate `#F1F5F9` and midnight slate `#0F172A`.
+  - **Semantic Hierarchy Enforced**: Midnight slate `#0F172A` for primary identity, pure white `#FFFFFF` for cards, `#F8FAFC` for canvas, `#DCFCE7` / `#16A34A` for verified ready badges, and `#DC2626` strictly for the emergency SOS button.
+
+#### E. Verification & Build
+- `npm run build` in `client/`: Successfully compiled 1,993 modules in **347ms** with **0 errors**.
+- Dev servers active and running cleanly on ports 8080 and 5000.
+
+---
+
+### 8. Dedicated Emergency Fuel Delivery Flow & Customer Home Simplification
+
+#### A. User Directive & Root Cause Analysis
+- **User Directives**:
+  1. *"remove this i don't need this and if i clicking order fuel it is redirecting to the select the vehicle ..... what is the issue here ..... it needs to ask only fuel related options know then why it is asking like this ....once analyse and give me the plan fro the chagnes and also check in the database models also related to fuel so give me a detailed plan for this.... first don't chagne anything without my approval"*
+  2. *"remove common breakdown issues, also live radar i am not ok with that i am not likeing that it is looking very over right now and it is hardcoded currently no mechanic is in online how it is showing 4..............and you are not maintaning the previous responsive ness design principle which we are following and another thing you are going out of our design colour themes and all and i don't need any neon glowing colurs...i need desing need to be simple and professional...."*
+  3. User approved plan: *"proceed"*.
+- **Root Cause & Domain Analysis**:
+  - Previously, Card 2 ("Order Fuel / Spares") on `ServicesPage.jsx` had `onClick={() => navigate('/book-mechanic?type=fuel')}`.
+  - This routed users to `BookMechanicPage.jsx` Step 1 (`/book-mechanic`), forcing them to choose whether their vehicle was a Bike, Scooter, Car, or SUV, followed by selecting generic mechanical breakdown issues.
+  - **Fuel vs Mechanical Repair Distinction**: Roadside emergency fuel delivery is a quick-dispatch hazmat supply drop, NOT a workshop vehicle repair diagnosis. Motorists stranded with an empty tank need to specify **fuel type** (Petrol vs Diesel), **quantity** (3L, 5L, or 10L canister), **vehicle registration number** (for roadside identification), and confirm their **GPS breakdown location**. Forcing them through vehicle category selectors and mechanical repair forms created severe friction.
+  - Furthermore, the 6-tile "Common Breakdown Issues" card cluttered the screen and was requested to be completely removed in favor of a clean, focused, professional layout.
+
+#### B. Dedicated Fuel Delivery Component (`client/src/components/common/FuelOrderModal.jsx`)
+- Built a focused, mobile-optimized modal dialog / bottom sheet asking strictly fuel-related parameters:
+  1. **Delivery Location Spot**: Real-time readout from `LocationContext` with reverse-geocoded address and landmark indicator.
+  2. **Fuel Type Toggle**:
+     - Petrol: ₹102/L
+     - Diesel: ₹88/L
+     - Includes engine mismatch safety notice: *"Ensure selected fuel matches vehicle engine type to prevent fuel injection damage."*
+  3. **Canister Quantity Selector**:
+     - `3 Litres` (Bikes & Scooters)
+     - `5 Litres` (Cars & Hatchbacks — Recommended)
+     - `10 Litres` (SUVs & Commercial Vehicles)
+  4. **Vehicle Registration Plate Input**:
+     - Pre-populated from user profile if available, with clear editable input for roadside vehicle identification by the delivery rider.
+  5. **Transparent Itemized Pricing Card**:
+     - Fuel Cost (`Quantity × ₹ Rate`)
+     - Hazmat Emergency Delivery & Surcharge (`₹250`)
+     - Total Estimated Fare highlighted prominently in bold midnight slate `#0F172A`.
+  6. **Direct Roadside Dispatch Action**:
+     - Invokes `requestAPI.createRequest` with `issueType: 'fuel_delivery'`, `fuelDeliveryDetails`, and auto-calculated fare.
+     - Saves in-flight booking to `localStorage ('rapidfix_active_booking')`.
+     - Immediately routes user to `/request/radar` with zero intermediate hops.
+  7. **Strict Master Design Tokens**:
+     - Canvas/Background: `#FFFFFF`
+     - Borders: 1px hairline `#E2E8F0`
+     - Typography & Buttons: `#0F172A`
+     - Accents: Verified green `#16A34A` / `#DCFCE7`, alert `#D97706` / `#FEF3C7`
+     - Zero neon glows, zero arbitrary colors.
+
+#### C. Backend Schema & Controller Updates (`ServiceRequest.js` & `requestController.js`)
+- **Mongoose Model (`server/models/ServiceRequest.js`)**:
+  - Added `FuelDeliveryDetailsSchema`:
+    ```javascript
+    const FuelDeliveryDetailsSchema = new mongoose.Schema({
+      fuelType: { type: String, enum: ['petrol', 'diesel'], required: true },
+      quantityLitres: { type: Number, enum: [3, 5, 10], default: 5 },
+      fuelCostPerLitre: { type: Number, required: true },
+      fuelCostTotal: { type: Number, required: true },
+      deliveryFee: { type: Number, default: 250 }
+    }, { _id: false });
+    ```
+  - Added `fuelDeliveryDetails: FuelDeliveryDetailsSchema` to `ServiceRequestSchema`.
+- **Request Controller (`server/controllers/requestController.js`)**:
+  - In `createRequest`, added logic to detect `fuelDeliveryDetails`:
+    - Automatically maps `partsCharge = fuelCostTotal` and `laborCharge = deliveryFee`.
+    - Computes `estimatedFare = fuelCostTotal + deliveryFee`.
+    - Persists `fuelDeliveryDetails` directly into the database document.
+
+#### D. Customer Home Simplification (`client/src/pages/customer/ServicesPage.jsx`)
+- Completely removed the 6-tile "Common Breakdown Issues" card and its associated `QUICK_BREAKDOWNS` array and styles.
+- Removed unused Lucide icons (`Disc`, `BatteryCharging`, `Truck`, `Key`, `Thermometer`).
+- Card 2 ("Order Fuel / Spares") updated:
+  - `onClick={() => setIsFuelModalOpen(true)}` directly opens `FuelOrderModal`.
+  - Added state: `const [isFuelModalOpen, setIsFuelModalOpen] = useState(false)`.
+- Rendered `<FuelOrderModal isOpen={isFuelModalOpen} onClose={() => setIsFuelModalOpen(false)} />` alongside `<ProfileGateModal />`.
+- Cleaned up obsolete CSS classes (`sectionContainer`, `quickGrid`, `quickTile`, etc.).
+
+#### E. Quality Assurance & Build Verification
+- **Client Build**: `npm run build` executed and passed in **482ms** with **0 errors**.
+- **Backend Validation**: `node -e "require('./models/ServiceRequest'); require('./controllers/requestController');"` passed with code **0**.
+- **Dev Servers**: Both Vite (`:8080`) and Express (`:5000`) operational.
+
+---
+
+### 9. Step 3: Vehicle Photo & Number Plate Identification Flow
+
+#### A. User Directive & Problem Analysis
+- **User Instruction**: *"i think for selection of the problem i think another step is needed here step 3... what it means to upload the vehicle image strictly to take the picture by showing the number plate and also to enter bike number because it helps to the mechanic to identify ............. and again give a detailed plan to make changes in everywhere related tot his change in database, backend everywhere so first give me a plan...."*
+- **Operational Need**:
+  - Mechanics arriving on highways or busy roads often encounter multiple parked or stalled vehicles.
+  - Relying solely on GPS coordinates causes delays and ambiguity.
+  - Introducing a mandatory **Step 3 (Vehicle Photo & Plate Identification)** ensures that every mechanic has:
+    1. The exact vehicle registration number plate (`KA 04 MB 1234`).
+    2. An authentic roadside photograph clearly showing the vehicle and its physical number plate.
+
+#### B. Implementation Details across the Stack
+
+1. **Database Schema (`server/models/ServiceRequest.js`)**:
+   - Enhanced `VehicleSnapshotSchema` with:
+     - `registrationNo: { type: String, uppercase: true, trim: true, default: '' }`
+     - `vehicleCategory: { type: String, enum: ['bike', 'scooter', 'car', 'suv', 'other'], default: 'bike' }`
+     - `vehiclePlatePhoto: { type: String, default: null }`
+   - Added top-level `vehiclePlatePhoto` to `ServiceRequestSchema` for instant query access and socket payloads.
+
+2. **Backend Controller (`server/controllers/requestController.js`)**:
+   - In `createRequest`:
+     - Extracts `registrationNo`, `vehicleCategory`, `vehiclePlatePhoto`, and `vehicleModel` from payload.
+     - Falls back to user's registered vehicle in `User.vehicles` if not explicitly passed.
+     - Persists `vehiclePlatePhoto` into `newRequest`.
+     - Includes `vehicleSnapshot` and `vehiclePlatePhoto` in the Socket.IO broadcast (`new_service_request`) sent to nearby mechanics.
+
+3. **Customer Booking Stepper (`client/src/pages/customer/BookMechanicPage.jsx`)**:
+   - Expanded flow to **3 distinct steps**:
+     - **Step 1/3**: Choose Vehicle Category (`Bike`, `Scooter`, `Car`, `SUV / Commercial`).
+     - **Step 2/3**: Select Breakdown Issue(s) & Record Voice Note.
+     - **Step 3/3**: Vehicle & Number Plate Identification (New).
+   - **Step 3 Features**:
+     - **HSRP-Style Plate Input**: Authentic Indian license plate container with blue `IND` vertical stripe, chakra symbol, and uppercase formatted text input.
+     - **Camera Capture & Gallery Upload**: Direct mobile camera trigger (`capture="environment"`) and gallery upload calling `requestAPI.uploadMedia`.
+     - **Photo Preview & Verification**: Renders uploaded image with green `✓ Plate Photo Attached` badge, plate confirmation, and `[ Retake ]` button.
+     - **Strict Validation**: Guard prevents transitioning to Confirmation Sheet until both plate number and plate photo are provided.
+
+4. **Confirmation Sheet (`client/src/pages/customer/ConfirmPage.jsx`)**:
+   - Renders the vehicle number plate badge: `[ IND | KA 04 MB 1234 ]`.
+   - Displays a dedicated roadside spotting thumbnail preview of the attached vehicle photo.
+   - Forwards vehicle plate and photo details into the final dispatch payload.
+
+5. **Mechanic Broadcast Alert (`client/src/pages/mechanic/AlertPage.jsx`)**:
+   - In the 30-second dispatch alert card, displays the customer vehicle model, number plate, and spotting photo thumbnail so the mechanic knows what vehicle to spot on the road.
+
+#### C. Build & Verification
+- `npm run build` compiled 1,994 modules in **353ms** with **0 errors**.
+- Server syntax verified via `node -e` check (code **0**).
+- Browser subagent verified Step 3 UI: HSRP plate input, camera capture box, and progress stepper.
 
 
 

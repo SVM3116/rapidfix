@@ -100,10 +100,11 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    border: '1px solid #E2E8F0',
-    borderRadius: '12px',
-    padding: '0.65rem 1rem',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid var(--border)',
+    borderRadius: 'var(--radius-xl)',
+    boxShadow: 'var(--shadow-soft)',
+    padding: '0.75rem 1rem',
     marginBottom: '1.25rem'
   },
   statusIndicator: {
@@ -118,7 +119,7 @@ const styles = {
   },
   statusText: {
     fontSize: '0.8rem',
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#0F172A'
   },
   toggleButton: {
@@ -128,17 +129,17 @@ const styles = {
     border: 'none',
     color: '#FFFFFF',
     fontSize: '0.75rem',
-    fontWeight: '600',
-    padding: '0.4rem 0.8rem',
-    borderRadius: '8px',
+    fontWeight: '700',
+    padding: '0.5rem 0.9rem',
+    borderRadius: '10px',
     cursor: 'pointer'
   },
   screenBadge: {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#059669',
-    backgroundColor: '#ECFDF5',
+    color: 'var(--success)',
+    backgroundColor: 'var(--success-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.75rem'
@@ -163,22 +164,23 @@ const styles = {
     marginBottom: '1.25rem'
   },
   statCard: {
-    backgroundColor: '#F8FAFC',
-    border: '1px solid #E2E8F0',
-    borderRadius: '10px',
-    padding: '0.75rem 0.5rem',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-soft)',
+    borderRadius: 'var(--radius-xl)',
+    padding: '0.85rem 0.5rem',
     textAlign: 'center'
   },
   statLabel: {
     fontSize: '0.65rem',
-    fontWeight: '600',
-    color: '#64748B',
+    fontWeight: '700',
+    color: 'var(--muted-foreground)',
     margin: '0 0 0.25rem',
     textTransform: 'uppercase'
   },
   statVal: {
     fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: '1.1rem',
+    fontSize: '1.15rem',
     fontWeight: '800',
     color: '#0F172A',
     margin: 0
@@ -187,12 +189,12 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '0.5rem',
-    backgroundColor: '#FEF3C7',
+    backgroundColor: 'var(--demo)',
     border: '1px solid #FDE68A',
     borderRadius: '10px',
     padding: '0.65rem 0.85rem',
     fontSize: '0.78rem',
-    color: '#92400E',
+    color: 'var(--demo-foreground)',
     fontWeight: '600',
     textAlign: 'left',
     marginBottom: '1.5rem'
@@ -209,12 +211,12 @@ const styles = {
     gap: '0.5rem',
     width: '100%',
     padding: '0.75rem 1.25rem',
-    backgroundColor: '#EA580C',
-    color: '#FFFFFF',
-    fontWeight: '600',
+    backgroundColor: 'var(--primary)',
+    color: 'var(--primary-foreground)',
+    fontWeight: '700',
     borderRadius: '12px',
     textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)'
+    boxShadow: 'var(--shadow-soft)'
   },
   secondaryButton: {
     display: 'inline-flex',
@@ -224,7 +226,7 @@ const styles = {
     padding: '0.65rem 1.25rem',
     backgroundColor: 'transparent',
     color: '#64748B',
-    fontWeight: '500',
+    fontWeight: '600',
     borderRadius: '12px',
     textDecoration: 'none'
   }

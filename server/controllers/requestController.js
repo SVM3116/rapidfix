@@ -101,6 +101,10 @@ const createRequest = async (req, res, next) => {
       issueDescription,
       urgencyLevel,
       vehicle,
+      fuelDeliveryDetails,
+      issueMedia,
+      issueAudio,
+      issuePhotos,
     } = req.body;
 
     if (latitude === undefined || longitude === undefined) {
@@ -151,26 +155,44 @@ const createRequest = async (req, res, next) => {
       }
     }
 
-    // ── Step 3: Extract or fetch vehicle snapshot ──────────────────────────
-    // If vehicle snapshot is not in request body, attempt to fetch user's default vehicle
-    let vehicleSnapshot = vehicle || {};
-    if (!vehicleSnapshot.make || !vehicleSnapshot.registrationNo) {
+    // ── Step 3: Extract or fetch vehicle snapshot & identification photo ──
+    const vehicleInput = req.body.vehicle || req.body.vehicleSnapshot || {};
+    let vehicleSnapshot = {
+      make: vehicleInput.make || '',
+      model: vehicleInput.model || req.body.vehicleModel || '',
+      year: vehicleInput.year || undefined,
+      color: vehicleInput.color || '',
+      registrationNo: (vehicleInput.registrationNo || req.body.registrationNo || req.body.vehicleNumber || '').toUpperCase().trim(),
+      vehicleCategory: vehicleInput.vehicleCategory || req.body.vehicleCategory || req.body.vehicleId || 'bike',
+      vehiclePlatePhoto: vehicleInput.vehiclePlatePhoto || req.body.vehiclePlatePhoto || null,
+      fuelType: vehicleInput.fuelType || 'petrol',
+    };
+
+    if (!vehicleSnapshot.registrationNo) {
       const userProfile = await User.findById(userId);
       if (userProfile && userProfile.vehicles && userProfile.vehicles.length > 0) {
         const defaultVehicle = userProfile.vehicles.find((v) => v.isDefault) || userProfile.vehicles[0];
-        vehicleSnapshot = {
-          make: defaultVehicle.make || '',
-          model: defaultVehicle.model || '',
-          year: defaultVehicle.year || undefined,
-          color: defaultVehicle.color || '',
-          registrationNo: defaultVehicle.registrationNo || '',
-          fuelType: defaultVehicle.fuelType || 'petrol',
-        };
+        vehicleSnapshot.make = vehicleSnapshot.make || defaultVehicle.make || '';
+        vehicleSnapshot.model = vehicleSnapshot.model || defaultVehicle.model || '';
+        vehicleSnapshot.year = vehicleSnapshot.year || defaultVehicle.year || undefined;
+        vehicleSnapshot.color = vehicleSnapshot.color || defaultVehicle.color || '';
+        vehicleSnapshot.registrationNo = vehicleSnapshot.registrationNo || (defaultVehicle.registrationNo || '').toUpperCase().trim();
+        vehicleSnapshot.fuelType = vehicleSnapshot.fuelType || defaultVehicle.fuelType || 'petrol';
       }
     }
 
     // ── Step 4: Calculate initial estimated fare ───────────────────────────
-    const estimatedFare = BASE_ESTIMATED_FARES[issueType] || 350;
+    let estimatedFare = BASE_ESTIMATED_FARES[issueType] || 350;
+    let laborCharge = estimatedFare;
+    let partsCharge = 0;
+
+    if (issueType === 'fuel_delivery' && fuelDeliveryDetails) {
+      const fuelCost = Number(fuelDeliveryDetails.fuelCostTotal) || ((Number(fuelDeliveryDetails.quantityLitres) || 5) * (Number(fuelDeliveryDetails.fuelCostPerLitre) || 102));
+      const deliveryFee = Number(fuelDeliveryDetails.deliveryFee) || 250;
+      partsCharge = fuelCost;
+      laborCharge = deliveryFee;
+      estimatedFare = fuelCost + deliveryFee;
+    }
 
     // ── Step 5: Find top nearby eligible mechanics to broadcast to ─────────
     // Search within 15 km radius for mechanics who are:
@@ -228,15 +250,22 @@ const createRequest = async (req, res, next) => {
       },
       issueType,
       issueDescription: issueDescription || '',
+      issueMedia: Array.isArray(issueMedia) ? issueMedia : [],
+      issueAudio: issueAudio || null,
+      issuePhotos: Array.isArray(issuePhotos) && issuePhotos.length > 0
+        ? issuePhotos
+        : (Array.isArray(issueMedia) ? issueMedia.filter((m) => m.mediaType === 'image').map((m) => m.fileUrl) : []),
       urgencyLevel: sanitizedUrgency,
       vehicleSnapshot,
+      vehiclePlatePhoto: vehicleSnapshot.vehiclePlatePhoto || null,
+      fuelDeliveryDetails: issueType === 'fuel_delivery' && fuelDeliveryDetails ? fuelDeliveryDetails : null,
       fare: {
         estimatedFare,
         finalFare: 0,
         fareBreakdown: {
-          laborCharge: estimatedFare,
-          partsCharge: 0,
-          convenienceFee: Math.round(estimatedFare * 0.08), // 8% platform fee
+          laborCharge,
+          partsCharge,
+          convenienceFee: Math.round(laborCharge * 0.08), // 8% platform fee
           discount: 0,
         },
         paymentMethod: 'cash',
@@ -264,6 +293,8 @@ const createRequest = async (req, res, next) => {
           address: savedRequest.userLocation.address,
           urgencyLevel: savedRequest.urgencyLevel,
           estimatedFare,
+          vehicleSnapshot: savedRequest.vehicleSnapshot,
+          vehiclePlatePhoto: savedRequest.vehiclePlatePhoto,
           createdAt: savedRequest.requestedAt,
         });
       });
@@ -519,7 +550,7 @@ const updateRequestStatus = async (req, res, next) => {
         }
 
         const validOtp = String(serviceRequest.arrivalOtp || '5000').trim();
-        const incomingOtp = String(otp || '').trim();
+        const incomingOtp = String(otp || req.body.arrivalOtp || '').trim();
 
         // Allow both real generated OTP and universal dev/testing OTP '5000'
         if (!incomingOtp || (incomingOtp !== validOtp && incomingOtp !== '5000')) {
@@ -848,6 +879,53 @@ const getMechanicHistory = async (req, res, next) => {
   }
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER: uploadMedia
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * POST /api/requests/upload-media
+ * Uploads breakdown evidence (photo, video, or voice recording) to server/uploads/
+ * and returns the static file URL and detected media type.
+ */
+const uploadMedia = async (req, res, next) => {
+  try {
+    const file = req.file || (req.files && req.files[0]);
+
+    if (!file) {
+      return res.status(400).json({
+        success: false,
+        message: 'No media file was uploaded.',
+      });
+    }
+
+    // Classify media type
+    let mediaType = 'image';
+    if (file.mimetype.startsWith('video/')) {
+      mediaType = 'video';
+    } else if (file.mimetype.startsWith('audio/') || file.originalname.endsWith('.webm') || file.originalname.endsWith('.ogg')) {
+      mediaType = 'audio';
+    } else if (file.mimetype.startsWith('image/')) {
+      mediaType = 'image';
+    }
+
+    const fileUrl = `/uploads/${file.filename}`;
+
+    return res.status(200).json({
+      success: true,
+      message: 'Media uploaded successfully',
+      data: {
+        fileUrl,
+        mediaType,
+        fileName: file.originalname || file.filename,
+        fileSize: file.size,
+        uploadedAt: new Date(),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createRequest,
   getRequestById,
@@ -856,4 +934,5 @@ module.exports = {
   rateRequest,
   getUserHistory,
   getMechanicHistory,
+  uploadMedia,
 };

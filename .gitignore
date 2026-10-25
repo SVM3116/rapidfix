@@ -71,3 +71,14 @@ test-*.html
 stitch_rapidfix_roadside_assistance_ux/
 STITCH_*.md
 *stitch*
+
+# Postman collections and environments
+*.postman_collection.json
+*.postman_environment.json
+
+# Reference demo folders and scratch analysis
+DEMO/
+rapid-breakdown-rescue-main/
+RAPIDFIX_PROJECT_DEEP_ANALYSIS.md
+*DEEP_ANALYSIS*.md
+

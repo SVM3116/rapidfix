@@ -28,7 +28,7 @@ export default function NotFoundPage() {
       <div className="responsive-page-centered" style={{ width: '100%' }}>
         <div className="responsive-card" style={styles.card}>
           <div style={styles.iconCircle}>
-            <HelpCircle size={32} color="#EA580C" />
+            <HelpCircle size={32} color="var(--primary)" />
           </div>
           <span style={styles.screenBadge}>Route Not Found</span>
           <h1 style={styles.title}>404 — Highway Dead End</h1>
@@ -58,23 +58,23 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     padding: 'clamp(1rem, 3vw, 2.5rem) 1rem',
-    backgroundColor: '#FAF8FF'
+    backgroundColor: 'var(--canvas)'
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: '16px',
-    border: '1px solid #E2E8F0',
+    borderRadius: 'var(--radius-xl)',
+    border: '1px solid var(--border)',
     padding: 'clamp(1.5rem, 4vw, 2.5rem)',
     maxWidth: '520px',
     width: '100%',
     textAlign: 'center',
-    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)'
+    boxShadow: 'var(--shadow-soft)'
   },
   iconCircle: {
     width: '60px',
     height: '60px',
     borderRadius: '50%',
-    backgroundColor: '#FFF7ED',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -84,8 +84,8 @@ const styles = {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#EA580C',
-    backgroundColor: '#FFF7ED',
+    color: 'var(--primary)',
+    backgroundColor: 'var(--primary-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.75rem'
@@ -99,7 +99,7 @@ const styles = {
   },
   subtitle: {
     fontSize: 'clamp(0.825rem, 1.8vw, 0.9rem)',
-    color: '#64748B',
+    color: 'var(--muted-foreground)',
     marginBottom: '1.5rem',
     lineHeight: '1.5'
   },
@@ -115,13 +115,13 @@ const styles = {
     gap: '0.5rem',
     minHeight: '48px',
     padding: '0.85rem 1.25rem',
-    backgroundColor: '#EA580C',
+    backgroundColor: 'var(--primary)',
     color: '#FFFFFF',
     fontWeight: '600',
     fontSize: '0.875rem',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-md)',
     textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)'
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.12)'
   },
   secondaryButton: {
     flex: 1,
@@ -131,11 +131,12 @@ const styles = {
     gap: '0.4rem',
     minHeight: '48px',
     padding: '0.85rem 1.25rem',
-    backgroundColor: '#F1F5F9',
-    color: '#475569',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid var(--border)',
+    color: 'var(--muted-foreground)',
     fontWeight: '600',
     fontSize: '0.875rem',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-md)',
     textDecoration: 'none'
   }
 };

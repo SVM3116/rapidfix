@@ -116,7 +116,7 @@ export default function AdminLoginPage() {
           <div style={styles.heroServicesGrid}>
             <div style={styles.heroServiceCard}>
               <div style={styles.heroServiceIconWrapper}>
-                <ShieldCheck size={20} color="#EA580C" />
+                <ShieldCheck size={20} color="var(--primary)" />
               </div>
               <div>
                 <p style={styles.heroServiceName}>Mechanic KYC Vetting</p>
@@ -126,7 +126,7 @@ export default function AdminLoginPage() {
 
             <div style={styles.heroServiceCard}>
               <div style={styles.heroServiceIconWrapper}>
-                <Truck size={20} color="#D97706" />
+                <Truck size={20} color="var(--primary)" />
               </div>
               <div>
                 <p style={styles.heroServiceName}>Fleet Dispatch Telemetry</p>
@@ -136,7 +136,7 @@ export default function AdminLoginPage() {
 
             <div style={styles.heroServiceCard}>
               <div style={styles.heroServiceIconWrapper}>
-                <Zap size={20} color="#1D4ED8" />
+                <Zap size={20} color="var(--primary)" />
               </div>
               <div>
                 <p style={styles.heroServiceName}>Automated Settlements</p>
@@ -146,7 +146,7 @@ export default function AdminLoginPage() {
 
             <div style={styles.heroServiceCard}>
               <div style={styles.heroServiceIconWrapper}>
-                <Car size={20} color="#059669" />
+                <Car size={20} color="var(--primary)" />
               </div>
               <div>
                 <p style={styles.heroServiceName}>Corridor SOS Command</p>
@@ -181,7 +181,7 @@ export default function AdminLoginPage() {
           {/* Statutory Statutory IT Support Box */}
           <div style={styles.heroHelpBox}>
             <div style={styles.heroHelpIconBox}>
-              <Lock size={18} color="#EA580C" />
+              <Lock size={18} color="var(--primary)" />
             </div>
             <div>
               <p style={styles.heroHelpTitle}>
@@ -304,8 +304,8 @@ export default function AdminLoginPage() {
 
               {/* Trust Badges */}
               <div style={styles.trustBadgesRow}>
-                <Badge variant="success" size="sm">Govt Verified</Badge>
-                <Badge variant="primary" size="sm">12-Min Arrival</Badge>
+                <Badge variant="success" size="sm">KYC Verified</Badge>
+                <Badge variant="primary" size="sm">Live Dispatch</Badge>
                 <Badge variant="neutral" size="sm">256-Bit SSL</Badge>
               </div>
 
@@ -442,8 +442,8 @@ const styles = {
     display: 'flex',
     alignItems: 'flex-start',
     gap: '12px',
-    backgroundColor: '#FFF7ED',
-    border: '1px solid #FED7AA',
+    backgroundColor: 'var(--primary-soft)',
+    border: '1px solid #BFDBFE',
     borderRadius: 'var(--radius-lg)',
     padding: '12px 14px'
   },
@@ -462,13 +462,13 @@ const styles = {
     fontFamily: 'var(--font-heading)',
     fontSize: '13px',
     fontWeight: 700,
-    color: '#9A3412',
+    color: 'var(--primary)',
     margin: '0 0 2px 0'
   },
   heroHelpSub: {
     fontFamily: 'var(--font-body)',
     fontSize: '11px',
-    color: '#B45309',
+    color: 'var(--muted-foreground)',
     margin: 0,
     lineHeight: 1.4
   },
@@ -543,9 +543,9 @@ const styles = {
     gap: '8px',
     padding: '10px 16px',
     borderRadius: 'var(--radius-xl)',
-    backgroundColor: 'var(--primary-50, #FFF7ED)',
-    border: '1px solid var(--primary-200, #FED7AA)',
-    color: 'var(--primary-700, #C2410C)',
+    backgroundColor: 'var(--primary-soft)',
+    border: '1px solid #BFDBFE',
+    color: 'var(--primary)',
     fontFamily: 'var(--font-heading)',
     fontSize: '13px',
     fontWeight: 700,

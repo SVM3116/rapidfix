@@ -109,13 +109,18 @@ const UserLocationSchema = new mongoose.Schema({
  * - Identify the car at the breakdown spot
  */
 const VehicleSnapshotSchema = new mongoose.Schema({
-  make: { type: String },           // "Maruti"
-  model: { type: String },          // "Swift"
-  year: { type: Number },           // 2019
-  color: { type: String },          // "Red"
-  registrationNo: { type: String }, // "KA-01-MF-1234"
-  fuelType: { type: String },       // "petrol"
-  // No required: true here — we copy whatever the user has saved
+  make: { type: String, default: '' },           // "Maruti"
+  model: { type: String, default: '' },          // "Swift" / "Splendor" / "Activa"
+  year: { type: Number },                        // 2019
+  color: { type: String, default: '' },          // "Red"
+  registrationNo: { type: String, uppercase: true, trim: true, default: '' }, // "KA-04-MB-1234"
+  vehicleCategory: { 
+    type: String, 
+    enum: ['bike', 'scooter', 'car', 'suv', 'other'], 
+    default: 'bike' 
+  },
+  vehiclePlatePhoto: { type: String, default: null }, // URL to photo clearly showing vehicle & registration number plate
+  fuelType: { type: String, default: 'petrol' },       // "petrol"
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -270,6 +275,67 @@ const RatingSchema = new mongoose.Schema({
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// SUB-SCHEMA 5: Request Media (Images, Videos, and Audio Notes)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Attached breakdown evidence (photos, video footage, voice recordings).
+ * Follows the same pattern as Mechanic DocumentSchema:
+ * - mediaType: 'image' | 'video' | 'audio'
+ * - fileUrl: '/uploads/request_media-...'
+ */
+const RequestMediaSchema = new mongoose.Schema({
+  mediaType: {
+    type: String,
+    enum: ['image', 'video', 'audio'],
+    required: true,
+  },
+  fileUrl: {
+    type: String,
+    required: true,
+  },
+  fileName: {
+    type: String,
+    default: '',
+  },
+  fileSize: {
+    type: Number,
+    default: 0,
+  },
+  uploadedAt: {
+    type: Date,
+    default: Date.now,
+  },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SUB-SCHEMA 6: Fuel Delivery Details (Emergency fuel canister dispatch)
+// ─────────────────────────────────────────────────────────────────────────────
+const FuelDeliveryDetailsSchema = new mongoose.Schema({
+  fuelType: {
+    type: String,
+    enum: ['petrol', 'diesel'],
+    default: 'petrol',
+  },
+  quantityLitres: {
+    type: Number,
+    enum: [3, 5, 10],
+    default: 5,
+  },
+  fuelCostPerLitre: {
+    type: Number,
+    default: 102,
+  },
+  fuelCostTotal: {
+    type: Number,
+    default: 510,
+  },
+  deliveryFee: {
+    type: Number,
+    default: 250,
+  },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // MAIN SCHEMA: ServiceRequest
 // ─────────────────────────────────────────────────────────────────────────────
 const ServiceRequestSchema = new mongoose.Schema(
@@ -366,6 +432,18 @@ const ServiceRequestSchema = new mongoose.Schema(
       // Optional — gives mechanic more context
     },
 
+    // Structured breakdown media: images, videos, audio notes
+    issueMedia: {
+      type: [RequestMediaSchema],
+      default: [],
+    },
+
+    // Dedicated audio voice note URL (recorded via microphone)
+    issueAudio: {
+      type: String,
+      default: null,
+    },
+
     issuePhotos: {
       type: [String],
       default: [],
@@ -382,8 +460,19 @@ const ServiceRequestSchema = new mongoose.Schema(
       // 'low'      — car in a parking lot, not urgent
     },
 
+    // Fuel Delivery details (populated if issueType === 'fuel_delivery')
+    fuelDeliveryDetails: {
+      type: FuelDeliveryDetailsSchema,
+      default: null,
+    },
+
     // ── SECTION 4: VEHICLE SNAPSHOT ────────────────────────────────────────────
     vehicleSnapshot: VehicleSnapshotSchema,
+    vehiclePlatePhoto: {
+      type: String,
+      default: null,
+      // Dedicated URL to vehicle & number plate photo for fast query and display
+    },
     // Copy of user's vehicle at time of request
     // (explained in VehicleSnapshotSchema above)
 

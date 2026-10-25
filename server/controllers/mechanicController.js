@@ -522,7 +522,12 @@ const getMechanicById = async (req, res, next) => {
 const updateLocation = async (req, res, next) => {
   try {
     const currentUserId = req.user.id || req.user._id;
-    const { lat, lng } = req.body;
+    let { lat, lng, coordinates } = req.body;
+
+    if ((lat === undefined || lng === undefined) && Array.isArray(coordinates) && coordinates.length === 2) {
+      lng = coordinates[0];
+      lat = coordinates[1];
+    }
 
     if (lat === undefined || lng === undefined) {
       return res.status(400).json({

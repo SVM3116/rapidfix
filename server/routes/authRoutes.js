@@ -39,6 +39,10 @@ const {
   logout,
   getDevToken,
   adminLogin,
+  updateProfile,
+  getSavedAddresses,
+  addSavedAddress,
+  deleteSavedAddress,
 } = require('../controllers/authController');
 
 // Auth middleware — verifies JWT before allowing access to protected routes
@@ -127,6 +131,28 @@ router.post('/refresh', protectRefresh, refreshToken);
  * Response: { success, message }
  */
 router.post('/logout', protect, logout);
+
+/**
+ * PATCH /api/auth/profile
+ * PUT   /api/auth/profile
+ * 
+ * Customer Profile Gate & identity update.
+ * Request: Authorization: Bearer <JWT>
+ * Body: { name, email, profilePhoto }
+ * Response: { success, message, user }
+ */
+router.patch('/profile', protect, updateProfile);
+router.put('/profile', protect, updateProfile);
+
+/**
+ * Saved Addresses API
+ * GET    /api/auth/addresses
+ * POST   /api/auth/addresses
+ * DELETE /api/auth/addresses/:addressId
+ */
+router.get('/addresses', protect, getSavedAddresses);
+router.post('/addresses', protect, addSavedAddress);
+router.delete('/addresses/:addressId', protect, deleteSavedAddress);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EXPORT

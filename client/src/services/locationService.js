@@ -1,0 +1,343 @@
+/**
+ * ============================================================================
+ * FILE: client/src/services/locationService.js
+ * ============================================================================
+ * 
+ * RAPIDFIX DUAL-ENGINE GEOLOCATION & MAPPING SERVICE
+ * 
+ * ARCHITECTURAL DESIGN:
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │ Primary Engine: Google Maps JavaScript API + Places + Geocoder         │
+ * │ Secondary Fallback: OpenStreetMap (Nominatim Reverse Geocoder)        │
+ * └────────────────────────────────────────────────────────────────────────┘
+ * 
+ * STRICT MANDATE: ZERO HARDCODING!
+ * - API Key is loaded dynamically from import.meta.env.VITE_GOOGLE_MAPS_API_KEY.
+ * - Coordinates are obtained from live device GPS (navigator.geolocation)
+ *   or interactive map drag pin.
+ * - Reverse geocoding resolves genuine addresses across India.
+ * ============================================================================
+ */
+
+let googleMapsPromise = null;
+
+/**
+ * Dynamically loads the Google Maps JavaScript API script.
+ * Caches the load promise so it is injected only once.
+ */
+export const loadGoogleMaps = () => {
+  if (typeof window === 'undefined') return Promise.reject(new Error('Window not available'));
+
+  if (window.google && window.google.maps) {
+    return Promise.resolve(window.google.maps);
+  }
+
+  if (googleMapsPromise) return googleMapsPromise;
+
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+
+  if (!apiKey) {
+    console.warn('[LocationService] VITE_GOOGLE_MAPS_API_KEY not configured. Falling back to OpenStreetMap.');
+    return Promise.reject(new Error('Google Maps API key not found'));
+  }
+
+  googleMapsPromise = new Promise((resolve, reject) => {
+    // Check if script element already exists in DOM
+    const existingScript = document.getElementById('rapidfix-google-maps-script');
+    if (existingScript) {
+      existingScript.addEventListener('load', () => resolve(window.google.maps));
+      existingScript.addEventListener('error', (e) => reject(e));
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.id = 'rapidfix-google-maps-script';
+    script.type = 'text/javascript';
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry`;
+    script.async = true;
+    script.defer = true;
+
+    script.onload = () => {
+      if (window.google && window.google.maps) {
+        resolve(window.google.maps);
+      } else {
+        reject(new Error('Google Maps script loaded but window.google.maps is undefined'));
+      }
+    };
+
+    script.onerror = (err) => {
+      console.error('[LocationService] Google Maps script load error:', err);
+      reject(err);
+    };
+
+    document.head.appendChild(script);
+  });
+
+  return googleMapsPromise;
+};
+
+/**
+ * Obtains high-accuracy device GPS coordinates from the browser navigator.
+ * 
+ * @param {Object} [options] - Geolocation options
+ * @returns {Promise<{latitude: number, longitude: number, accuracy: number}>}
+ */
+export const getDeviceCoordinates = (options = {}) => {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('Geolocation is not supported by your browser or device.'));
+      return;
+    }
+
+    const defaultOptions = {
+      enableHighAccuracy: true,
+      timeout: 12000,
+      maximumAge: 0,
+      ...options,
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        });
+      },
+      (error) => {
+        let msg = 'Failed to obtain device location.';
+        if (error.code === error.PERMISSION_DENIED) {
+          msg = 'Location permission was denied. Please allow location access in your browser settings.';
+        } else if (error.code === error.POSITION_UNAVAILABLE) {
+          msg = 'Location signal is unavailable. Please check GPS or enter address manually.';
+        } else if (error.code === error.TIMEOUT) {
+          msg = 'Location request timed out. Please try again or search manually.';
+        }
+        reject(new Error(msg));
+      },
+      defaultOptions
+    );
+  });
+};
+
+/**
+ * Reverse Geocodes coordinates into a readable road / landmark address.
+ * Primary: Google Maps Geocoder API.
+ * Fallback: OpenStreetMap Nominatim reverse API.
+ * 
+ * @param {number} lat - Latitude
+ * @param {number} lng - Longitude
+ * @returns {Promise<{formattedAddress: string, landmark: string, city: string, pincode: string}>}
+ */
+export const reverseGeocode = async (lat, lng) => {
+  if (!lat || !lng) throw new Error('Latitude and longitude required');
+
+  // Attempt Google Maps Geocoding first
+  try {
+    const maps = await loadGoogleMaps();
+    const geocoder = new maps.Geocoder();
+
+    const response = await new Promise((resolve, reject) => {
+      geocoder.geocode({ location: { lat: Number(lat), lng: Number(lng) } }, (results, status) => {
+        if (status === 'OK' && results && results.length > 0) {
+          resolve(results);
+        } else {
+          reject(new Error(`Google Geocoder status: ${status}`));
+        }
+      });
+    });
+
+    const primaryResult = response[0];
+    let city = '';
+    let pincode = '';
+    let landmark = '';
+
+    for (const comp of primaryResult.address_components) {
+      if (comp.types.includes('locality')) city = comp.long_name;
+      if (!city && comp.types.includes('administrative_area_level_2')) city = comp.long_name;
+      if (comp.types.includes('postal_code')) pincode = comp.long_name;
+      if (comp.types.includes('point_of_interest') || comp.types.includes('premise')) landmark = comp.long_name;
+    }
+
+    return {
+      formattedAddress: primaryResult.formatted_address,
+      landmark: landmark || (response[1] ? response[1].formatted_address.split(',')[0] : ''),
+      city: city || 'Unknown City',
+      pincode: pincode || '',
+      provider: 'google',
+    };
+  } catch (gError) {
+    console.warn('[LocationService] Google reverse geocoding failed or unavailable, falling back to OpenStreetMap:', gError.message);
+  }
+
+  // OpenStreetMap Nominatim Fallback
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`, {
+      headers: {
+        'Accept': 'application/json',
+        'User-Agent': 'RapidFix-Roadside-App/1.0',
+      },
+    });
+
+    if (!res.ok) throw new Error(`Nominatim HTTP error: ${res.status}`);
+    const data = await res.json();
+
+    const address = data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    const landmark = data.name || data.address?.road || '';
+    const city = data.address?.city || data.address?.town || data.address?.county || '';
+    const pincode = data.address?.postcode || '';
+
+    return {
+      formattedAddress: address,
+      landmark: landmark,
+      city: city || 'Local Area',
+      pincode: pincode,
+      provider: 'openstreetmap',
+    };
+  } catch (osmError) {
+    console.error('[LocationService] Both Google and OSM reverse geocoding failed:', osmError);
+    return {
+      formattedAddress: `Breakdown Spot (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
+      landmark: '',
+      city: 'Roadside Coordinate',
+      pincode: '',
+      provider: 'fallback',
+    };
+  }
+};
+
+/**
+ * Autocomplete address search for bottom sheet search bar.
+ * Primary: Google Places AutocompleteService.
+ * Fallback: OpenStreetMap Nominatim search API.
+ * 
+ * @param {string} query - Search term (street, highway, landmark, town)
+ * @returns {Promise<Array<{id: string, mainText: string, secondaryText: string, description: string, placeId?: string, lat?: number, lng?: number}>>}
+ */
+export const searchPlacesAutocomplete = async (query) => {
+  if (!query || query.trim().length < 2) return [];
+
+  const cleanQuery = query.trim();
+
+  // Try Google Places Autocomplete
+  try {
+    const maps = await loadGoogleMaps();
+    const autocompleteService = new maps.places.AutocompleteService();
+
+    const predictions = await new Promise((resolve, reject) => {
+      autocompleteService.getPlacePredictions(
+        {
+          input: cleanQuery,
+          componentRestrictions: { country: 'in' },
+        },
+        (results, status) => {
+          if (status === maps.places.PlacesServiceStatus.OK && results) {
+            resolve(results);
+          } else if (status === maps.places.PlacesServiceStatus.ZERO_RESULTS) {
+            resolve([]);
+          } else {
+            reject(new Error(`Places Autocomplete status: ${status}`));
+          }
+        }
+      );
+    });
+
+    return predictions.map((item) => ({
+      id: item.place_id,
+      placeId: item.place_id,
+      mainText: item.structured_formatting?.main_text || item.description.split(',')[0],
+      secondaryText: item.structured_formatting?.secondary_text || item.description,
+      description: item.description,
+      provider: 'google',
+    }));
+  } catch (gError) {
+    console.warn('[LocationService] Google Places Autocomplete failed, falling back to OSM:', gError.message);
+  }
+
+  // OpenStreetMap Nominatim Search Fallback
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&q=${encodeURIComponent(cleanQuery)}&limit=6`;
+    const res = await fetch(url, {
+      headers: {
+        'Accept': 'application/json',
+        'User-Agent': 'RapidFix-Roadside-App/1.0',
+      },
+    });
+
+    if (!res.ok) throw new Error(`OSM HTTP error: ${res.status}`);
+    const results = await res.json();
+
+    return results.map((item, idx) => ({
+      id: `osm-${item.place_id || idx}`,
+      mainText: item.name || item.display_name.split(',')[0],
+      secondaryText: item.display_name,
+      description: item.display_name,
+      lat: parseFloat(item.lat),
+      lng: parseFloat(item.lon),
+      provider: 'openstreetmap',
+    }));
+  } catch (osmError) {
+    console.error('[LocationService] Autocomplete fallback failed:', osmError);
+    return [];
+  }
+};
+
+/**
+ * Resolves a selected autocomplete item into exact lat/lng coordinates.
+ * 
+ * @param {Object} item - Prediction object from searchPlacesAutocomplete
+ * @returns {Promise<{latitude: number, longitude: number, formattedAddress: string}>}
+ */
+export const resolvePlaceCoordinates = async (item) => {
+  if (item.lat && item.lng) {
+    return {
+      latitude: item.lat,
+      longitude: item.lng,
+      formattedAddress: item.description || item.mainText,
+    };
+  }
+
+  if (item.placeId) {
+    const maps = await loadGoogleMaps();
+    const geocoder = new maps.Geocoder();
+
+    return new Promise((resolve, reject) => {
+      geocoder.geocode({ placeId: item.placeId }, (results, status) => {
+        if (status === 'OK' && results && results[0]) {
+          const loc = results[0].geometry.location;
+          resolve({
+            latitude: loc.lat(),
+            longitude: loc.lng(),
+            formattedAddress: results[0].formatted_address,
+          });
+        } else {
+          reject(new Error(`Failed to resolve placeId: ${status}`));
+        }
+      });
+    });
+  }
+
+  throw new Error('Could not resolve coordinates for the selected place');
+};
+
+/**
+ * Computes great-circle distance (in kilometers) between two coordinates using the Haversine formula.
+ * Used for live radial distance indicators on Saved Addresses.
+ */
+export const calculateDistanceKm = (lat1, lon1, lat2, lon2) => {
+  if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
+
+  const R = 6371; // Earth's radius in km
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const distance = R * c;
+
+  return Math.round(distance * 10) / 10; // 1 decimal place e.g. 2.4 km
+};

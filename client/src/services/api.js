@@ -172,6 +172,50 @@ export const authAPI = {
   adminLogin: async (email, password) => {
     const res = await api.post('/auth/admin-login', { email, password });
     return res.data;
+  },
+
+  /**
+   * Updates customer or mechanic profile (name, email, profilePhoto).
+   * Used by Customer Profile Gate modal and Account settings.
+   *
+   * @param {Object} data - { name, email, profilePhoto }
+   * @returns {Promise<{success: boolean, message: string, user: Object}>}
+   */
+  updateProfile: async (data) => {
+    const res = await api.patch('/auth/profile', data);
+    return res.data;
+  },
+
+  /**
+   * Retrieves user's saved addresses (Home, Office, Frequent spots).
+   *
+   * @returns {Promise<{success: boolean, addresses: Array}>}
+   */
+  getSavedAddresses: async () => {
+    const res = await api.get('/auth/addresses');
+    return res.data;
+  },
+
+  /**
+   * Adds a new saved address.
+   *
+   * @param {Object} data - { label, address, landmark, coordinates: [lng, lat] | { lat, lng } }
+   * @returns {Promise<{success: boolean, message: string, addresses: Array}>}
+   */
+  addSavedAddress: async (data) => {
+    const res = await api.post('/auth/addresses', data);
+    return res.data;
+  },
+
+  /**
+   * Deletes a saved address by ID.
+   *
+   * @param {string} addressId
+   * @returns {Promise<{success: boolean, message: string, addresses: Array}>}
+   */
+  deleteSavedAddress: async (addressId) => {
+    const res = await api.delete(`/auth/addresses/${addressId}`);
+    return res.data;
   }
 };
 
@@ -179,6 +223,21 @@ export const authAPI = {
 // 5. SERVICE REQUESTS API NAMESPACE
 // ─────────────────────────────────────────────────────────────────────────────
 export const requestAPI = {
+  /**
+   * Uploads breakdown evidence (photo, video, or voice recording) to server/uploads/
+   *
+   * @param {FormData} formData - FormData containing 'file'
+   * @returns {Promise<{success: boolean, data: { fileUrl: string, mediaType: string, fileName: string, fileSize: number }}>}
+   */
+  uploadMedia: async (formData) => {
+    const res = await api.post('/requests/upload-media', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return res.data;
+  },
+
   /**
    * Dispatches a new roadside breakdown service request.
    * Triggers the 5km geospatial mechanic search on backend.
@@ -228,7 +287,10 @@ export const requestAPI = {
    */
   updateStatus: async (id, status, arrivalOtp = null) => {
     const payload = { status };
-    if (arrivalOtp) payload.arrivalOtp = arrivalOtp;
+    if (arrivalOtp) {
+      payload.otp = arrivalOtp;
+      payload.arrivalOtp = arrivalOtp;
+    }
     const res = await api.patch(`/requests/${id}/status`, payload);
     return res.data;
   },
@@ -264,15 +326,25 @@ export const requestAPI = {
 export const mechanicAPI = {
   /**
    * Updates the mechanic partner's live GPS coordinates in MongoDB.
-   * Uses standard GeoJSON Point format: [longitude, latitude].
+   * Seamlessly supports (longitude, latitude), ({ lat, lng }), or ({ coordinates: [lng, lat] }).
    *
-   * @param {number} longitude - GPS Longitude (e.g. 77.5946)
-   * @param {number} latitude - GPS Latitude (e.g. 12.9716)
+   * @param {number|Object} longitude - GPS Longitude (e.g. 77.5946) or coords object
+   * @param {number} [latitude] - GPS Latitude (e.g. 12.9716)
    * @returns {Promise<{success: boolean, data: Object}>}
    */
   updateLocation: async (longitude, latitude) => {
+    let lat, lng;
+    if (typeof longitude === 'object' && longitude !== null) {
+      lat = longitude.lat ?? longitude.latitude ?? (Array.isArray(longitude.coordinates) ? longitude.coordinates[1] : undefined);
+      lng = longitude.lng ?? longitude.longitude ?? (Array.isArray(longitude.coordinates) ? longitude.coordinates[0] : undefined);
+    } else {
+      lng = longitude;
+      lat = latitude;
+    }
     const res = await api.patch('/mechanics/location', {
-      coordinates: [longitude, latitude]
+      lat,
+      lng,
+      coordinates: [lng, lat]
     });
     return res.data;
   },
@@ -329,16 +401,31 @@ export const adminAPI = {
 
   /**
    * Approves or rejects a mechanic's KYC registration.
+   * Supports 'approved'|'rejected'|'suspended' string, boolean isApproved, or object payload.
    *
    * @param {string} id - Mechanic document ID
-   * @param {boolean} isApproved - True to approve, False to reject
-   * @param {string|null} [rejectionReason=null] - Reason provided if rejected
+   * @param {string|boolean|Object} statusOrIsApproved - Status string or boolean
+   * @param {string|null} [noteOrReason=null] - Reason or administrative note
    * @returns {Promise<{success: boolean, data: Object}>}
    */
-  verifyMechanic: async (id, isApproved, rejectionReason = null) => {
+  verifyMechanic: async (id, statusOrIsApproved, noteOrReason = null) => {
+    let status;
+    let note = noteOrReason;
+
+    if (typeof statusOrIsApproved === 'boolean') {
+      status = statusOrIsApproved ? 'approved' : 'rejected';
+    } else if (typeof statusOrIsApproved === 'object' && statusOrIsApproved !== null) {
+      status = statusOrIsApproved.status || (statusOrIsApproved.isApproved ? 'approved' : 'rejected');
+      note = note || statusOrIsApproved.note || statusOrIsApproved.rejectionReason;
+    } else {
+      status = statusOrIsApproved;
+    }
+
     const res = await api.patch(`/admin/mechanics/${id}/verify`, {
-      isApproved,
-      rejectionReason
+      status,
+      note,
+      isApproved: status === 'approved',
+      rejectionReason: note
     });
     return res.data;
   }

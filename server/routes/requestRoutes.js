@@ -34,6 +34,7 @@ const router = express.Router();
 // Auth middleware — verifies JWT before allowing access
 const { protect } = require('../middleware/authMiddleware');
 const { requestLimiter } = require('../middleware/rateLimitMiddleware');
+const { uploadRequestMedia } = require('../middleware/uploadMiddleware');
 const {
   validateCreateRequest,
   validateUpdateStatus,
@@ -49,11 +50,18 @@ const {
   rateRequest,
   getUserHistory,
   getMechanicHistory,
+  uploadMedia,
 } = require('../controllers/requestController');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SERVICE REQUEST ROUTES (All Protected by JWT)
 // ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * POST /api/requests/upload-media
+ * Uploads an image, video, or recorded voice note to server/uploads/
+ */
+router.post('/upload-media', protect, uploadRequestMedia.single('file'), uploadMedia);
 
 /**
  * POST /api/requests

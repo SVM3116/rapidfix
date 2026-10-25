@@ -86,12 +86,13 @@ const getPendingMechanics = async (req, res, next) => {
       filter.skills = req.query.skill.trim();
     }
 
-    // Text search on name, phone, or workshopName
+    // Text search on name, phone, shopName, or workshopName
     if (req.query.search && req.query.search.trim()) {
       const searchRegex = new RegExp(req.query.search.trim(), 'i');
       filter.$or = [
         { name: searchRegex },
         { phone: searchRegex },
+        { shopName: searchRegex },
         { workshopName: searchRegex },
       ];
     }
@@ -100,7 +101,7 @@ const getPendingMechanics = async (req, res, next) => {
     const [mechanics, total] = await Promise.all([
       Mechanic.find(filter)
         .select(
-          '_id name phone email workshopName address skills experienceYears ' +
+          '_id name phone email shopName workshopName shopAddress address skills experienceYears ' +
           'aadharNumber drivingLicenceNo panNumber profilePhoto ' +
           'verificationStatus isVerified createdAt'
         )
@@ -169,8 +170,15 @@ const getPendingMechanics = async (req, res, next) => {
 const verifyMechanic = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { status, note } = req.body;
+    let { status, note, isApproved, rejectionReason } = req.body;
     const adminId = req.user.id || req.user._id;
+
+    if (!status && typeof isApproved === 'boolean') {
+      status = isApproved ? 'approved' : 'rejected';
+    }
+    if (!note && rejectionReason) {
+      note = rejectionReason;
+    }
 
     // ── Step 1: Validate mechanic ObjectId ──────────────────────────────────
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -276,9 +284,9 @@ const getPlatformAnalytics = async (req, res, next) => {
       revenueAggregation,
       trustAggregation,
     ] = await Promise.all([
-      // User counts
+      // User counts: total and blocked/inactive accounts
       User.countDocuments({ role: 'user' }),
-      User.countDocuments({ role: 'user', isBlocked: true }),
+      User.countDocuments({ role: 'user', $or: [{ isActive: false }, { isBlocked: true }] }),
 
       // Mechanic counts by verification status & availability
       Mechanic.countDocuments(),

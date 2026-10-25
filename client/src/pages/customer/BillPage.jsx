@@ -83,7 +83,7 @@ const styles = {
     width: '60px',
     height: '60px',
     borderRadius: '50%',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: 'var(--success-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -93,8 +93,8 @@ const styles = {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#059669',
-    backgroundColor: '#ECFDF5',
+    color: 'var(--success)',
+    backgroundColor: 'var(--success-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.5rem'
@@ -114,10 +114,11 @@ const styles = {
     lineHeight: '1.5'
   },
   billBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
     padding: '1.25rem',
-    border: '1px solid #E2E8F0',
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-soft)',
     textAlign: 'left',
     display: 'flex',
     flexDirection: 'column',
@@ -136,7 +137,7 @@ const styles = {
   },
   billDivider: {
     height: '1px',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: 'var(--border)',
     margin: '0.75rem 0'
   },
   billTotalRow: {
@@ -147,13 +148,14 @@ const styles = {
     color: '#0F172A'
   },
   billTotalPrice: {
-    color: '#059669'
+    color: 'var(--success)'
   },
   specBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
     padding: '1.25rem',
-    border: '1px solid #E2E8F0',
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-soft)',
     textAlign: 'left',
     display: 'flex',
     flexDirection: 'column',
@@ -178,12 +180,12 @@ const styles = {
     justifyContent: 'center',
     gap: '0.5rem',
     padding: '0.75rem 1.25rem',
-    backgroundColor: '#ECFDF5',
-    color: '#059669',
-    fontWeight: '600',
+    backgroundColor: 'var(--success-soft)',
+    color: 'var(--success)',
+    fontWeight: '700',
     borderRadius: '12px',
     textDecoration: 'none',
-    border: '1px solid #A7F3D0',
+    border: '1px solid #BBF7D0',
     transition: 'all 0.15s ease'
   },
   primaryButton: {
@@ -192,12 +194,12 @@ const styles = {
     justifyContent: 'center',
     gap: '0.5rem',
     padding: '0.75rem 1.5rem',
-    backgroundColor: '#EA580C',
-    color: '#FFFFFF',
-    fontWeight: '600',
+    backgroundColor: 'var(--primary)',
+    color: 'var(--primary-foreground)',
+    fontWeight: '700',
     borderRadius: '12px',
     textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)',
+    boxShadow: 'var(--shadow-soft)',
     transition: 'all 0.15s ease'
   }
 };

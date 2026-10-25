@@ -48,13 +48,18 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { LocationProvider } from './context/LocationContext';
 import Navbar from './components/layout/Navbar';
+import BottomNav from './components/layout/BottomNav';
+import LocationModal from './components/location/LocationModal';
+import EmergencySosModal from './components/common/EmergencySosModal';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. CUSTOMER PAGE IMPORTS (Stitch Screens 1 - 7)
 // ─────────────────────────────────────────────────────────────────────────────
 import LoginPage from './pages/customer/LoginPage';
 import ServicesPage from './pages/customer/ServicesPage';
+import BookMechanicPage from './pages/customer/BookMechanicPage';
 import ConfirmPage from './pages/customer/ConfirmPage';
 import RadarPage from './pages/customer/RadarPage';
 import TrackingPage from './pages/customer/TrackingPage';
@@ -95,14 +100,15 @@ export default function App() {
     <BrowserRouter>
       {/* Global Authentication State Container */}
       <AuthProvider>
-        <div style={styles.appWrapper}>
+        <LocationProvider>
+          <div style={styles.appWrapper}>
           {/* Global Sticky Navigation Bar with Logo, Role Switcher & Tax Invoice Pill */}
           <Navbar />
 
           {/* Primary Viewport Routing Area */}
           <main style={styles.mainContent}>
             <Routes>
-              {/* Design System Tokens Showcase (Day 17 Interactive Gallery) */}
+              {/* Design System Tokens Showcase (Interactive Gallery) */}
               <Route path="/design-system" element={<DesignSystemPage />} />
 
               {/* ─── Public Authentication Routes ───────────────────────────── */}
@@ -116,6 +122,14 @@ export default function App() {
                 element={
                   <RoleRoute allowedRoles={['customer', 'user']}>
                     <ServicesPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/book-mechanic"
+                element={
+                  <RoleRoute allowedRoles={['customer', 'user']}>
+                    <BookMechanicPage />
                   </RoleRoute>
                 }
               />
@@ -243,7 +257,17 @@ export default function App() {
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </main>
+
+          {/* Global Zomato-Style Location Modal */}
+          <LocationModal />
+
+          {/* Global 1-Tap Emergency SOS Modal */}
+          <EmergencySosModal />
+
+          {/* Customer Mobile 4-Tab Bottom Navigation Bar */}
+          <BottomNav />
         </div>
+        </LocationProvider>
       </AuthProvider>
     </BrowserRouter>
   );

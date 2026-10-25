@@ -1,25 +1,72 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { MapPin, AlertCircle, WifiOff, ArrowRight } from 'lucide-react';
+import { Link, useLocation as useRouterLocation, useNavigate } from 'react-router-dom';
+import { MapPin, WifiOff, ArrowRight, ShieldCheck, Milestone, Car } from 'lucide-react';
+import { useLocation as useLocationContext } from '../../context/LocationContext';
 
 export default function ConfirmPage() {
+  const routerLocation = useRouterLocation();
+  const navigate = useNavigate();
+  const locationCtx = useLocationContext();
+
+  // Extract passed state or fallback to global location context
+  const state = routerLocation.state || {};
+  const serviceTitle = state.serviceTitle || state.problemTitle || 'Roadside Assistance';
+  const issueType = state.issueType || 'other';
+  const vehicleType = state.vehicleType || 'Standard 4-Wheeler';
+  const vehicleNumber = state.vehicleNumber || 'KA 04 MB 1234';
+  const vehicleModel = state.vehicleModel || vehicleType;
+  const vehiclePlatePhoto = state.vehiclePlatePhoto || state.vehiclePlatePreview || null;
+  const address = state.address || locationCtx.formattedAddress || 'Highway Breakdown Spot';
+  const landmark = state.landmark || locationCtx.landmark || 'Near road milestone';
+  const basePrice = state.basePrice || 350;
+  const gst = state.gst || Math.round(basePrice * 0.18);
+  const totalFare = state.totalFare || (basePrice + gst);
+  const coordinates = state.coordinates || locationCtx.coordinates;
+  const issueMedia = state.issueMedia || [];
+  const issueAudio = state.issueAudio || null;
+  const issuePhotos = state.issuePhotos || [];
+  const notes = state.notes || '';
+
+  const handleConfirmAndSearch = () => {
+    navigate('/request/radar', {
+      state: {
+        issueType,
+        serviceTitle,
+        vehicleType,
+        vehicleNumber,
+        vehicleModel,
+        vehiclePlatePhoto,
+        address,
+        landmark,
+        notes,
+        issueMedia,
+        issueAudio,
+        issuePhotos,
+        basePrice,
+        gst,
+        totalFare,
+        coordinates,
+      },
+    });
+  };
+
   return (
     <div className="responsive-page-centered">
       <div className="responsive-card" style={styles.card}>
         <div style={styles.header}>
           <div style={styles.iconCircle}>
-            <MapPin size={32} color="#1D4ED8" />
+            <MapPin size={32} color="var(--primary)" />
           </div>
-          <span style={styles.screenBadge}>Stitch Screen 3 • Day 22</span>
+          <span style={styles.screenBadge}>Stitch Screen 3 • Day 22 Dispatch Bridge</span>
           <h1 style={styles.title}>Breakdown Confirmation Sheet</h1>
           <p style={styles.subtitle}>
-            Slide-up sheet with vehicle selector, reverse-geocoded GPS, landmark note, and urgency chips.
+            Review reverse-geocoded GPS coordinates, selected vehicle, and upfront GST itemization before 5km mechanic sonar search.
           </p>
         </div>
 
         {/* Offline Fallback Banner */}
         <div style={styles.offlineBanner}>
-          <WifiOff size={18} color="#D97706" style={{ flexShrink: 0 }} />
+          <WifiOff size={18} color="var(--primary)" style={{ flexShrink: 0 }} />
           <span>Low-Network Highway Fallback: Offline queue enabled if data drops</span>
         </div>
 
@@ -28,30 +75,71 @@ export default function ConfirmPage() {
           <div style={styles.specBox}>
             <p style={styles.specTitle}>Breakdown Details & Location:</p>
             <ul style={styles.specList}>
-              <li>Vehicle: Hyundai Creta (KA-01-AB-1234)</li>
-              <li>Reverse Geocoded: NH48 Mile 14, Near Tumkur Toll</li>
-              <li>Landmark Note: "Hazard lights on, parked beside mile marker 14"</li>
-              <li>Urgency: Critical SOS Highway Emergency</li>
+              <li><strong>Issue:</strong> {serviceTitle}</li>
+              <li><strong>Vehicle:</strong> {vehicleModel} ({vehicleType})</li>
+              <li style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0' }}>
+                <strong>Number Plate:</strong>
+                <span style={styles.plateBadge}>
+                  <span style={styles.plateIndMini}>IND</span>
+                  <span style={styles.plateNumberText}>{vehicleNumber}</span>
+                </span>
+              </li>
+              {vehiclePlatePhoto && (
+                <li style={{ marginTop: '0.5rem', listStyle: 'none' }}>
+                  <p style={{ fontWeight: 700, margin: '0 0 4px 0', color: '#0F172A', fontSize: '0.8rem' }}>
+                    Roadside Spotting Photo:
+                  </p>
+                  <div style={styles.spottingThumbnailCard}>
+                    <img
+                      src={vehiclePlatePhoto}
+                      alt="Vehicle and plate photo"
+                      style={styles.spottingThumbnailImg}
+                    />
+                    <div style={styles.spottingBadge}>
+                      <ShieldCheck size={12} color="#16A34A" />
+                      <span>Plate Photo Attached for Mechanic</span>
+                    </div>
+                  </div>
+                </li>
+              )}
+              <li><strong>Address:</strong> {address}</li>
+              {landmark && <li><strong>Landmark:</strong> {landmark}</li>}
+              {issueAudio && (
+                <li><strong>Voice Note:</strong> 🎙️ Recorded audio attached</li>
+              )}
+              {issueMedia.length > 0 && (
+                <li>
+                  <strong>Attached Media:</strong> 📎 {issueMedia.filter((m) => m.mediaType === 'image').length} Photo(s), {issueMedia.filter((m) => m.mediaType === 'video').length} Video(s)
+                </li>
+              )}
+              {notes && <li><strong>Notes:</strong> {notes}</li>}
+              {coordinates && (
+                <li>
+                  <strong>GPS:</strong> {coordinates.latitude?.toFixed(5)}, {coordinates.longitude?.toFixed(5)}
+                </li>
+              )}
             </ul>
           </div>
 
           <div style={styles.specBox}>
             <p style={styles.specTitle}>Estimated Upfront Rate Breakdown:</p>
             <ul style={styles.specList}>
-              <li>Base Diagnostic & Service Fee: ₹250.00</li>
-              <li>Estimated Material & Consumables: ₹100.00</li>
-              <li>GST (18% Statutory Rate): ₹63.00</li>
-              <li><strong>Total Estimated Payable: ₹413.00</strong></li>
+              <li>Base Diagnostic & Service Fee: ₹{basePrice}.00</li>
+              <li>Material & Consumables Reserve: ₹100.00</li>
+              <li>Statutory GST (18%): ₹{gst}.00</li>
+              <li style={{ color: '#0F172A', fontWeight: '700', fontSize: '0.9rem', marginTop: '0.25rem' }}>
+                Total Estimated Payable: ₹{totalFare}.00
+              </li>
             </ul>
           </div>
         </div>
 
         <div className="responsive-button-group" style={{ justifyContent: 'center' }}>
-          <Link to="/request/radar" style={styles.primaryButton}>
+          <button onClick={handleConfirmAndSearch} style={styles.primaryButton}>
             Confirm & Search Mechanics <ArrowRight size={18} />
-          </Link>
+          </button>
           <Link to="/services" style={styles.secondaryButton}>
-            Back to Issue Picker
+            Change Issue / Location
           </Link>
         </div>
       </div>
@@ -74,7 +162,7 @@ const styles = {
     width: '60px',
     height: '60px',
     borderRadius: '50%',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -84,8 +172,8 @@ const styles = {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#1D4ED8',
-    backgroundColor: '#EFF6FF',
+    color: 'var(--primary)',
+    backgroundColor: 'var(--primary-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.5rem'
@@ -108,21 +196,22 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '0.75rem',
-    backgroundColor: '#FEF3C7',
+    backgroundColor: 'var(--demo)',
     border: '1px solid #FDE68A',
     borderRadius: '10px',
     padding: '0.75rem 1rem',
     fontSize: '0.85rem',
-    color: '#92400E',
+    color: 'var(--demo-foreground)',
     fontWeight: '600',
     textAlign: 'left',
     marginBottom: '1.5rem'
   },
   specBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
     padding: '1.25rem',
-    border: '1px solid #E2E8F0',
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-soft)',
     display: 'flex',
     flexDirection: 'column',
     gap: '0.5rem'
@@ -146,12 +235,13 @@ const styles = {
     justifyContent: 'center',
     gap: '0.5rem',
     padding: '0.75rem 1.5rem',
-    backgroundColor: '#EA580C',
-    color: '#FFFFFF',
-    fontWeight: '600',
+    backgroundColor: 'var(--primary)',
+    color: 'var(--primary-foreground)',
+    fontWeight: '700',
     borderRadius: '12px',
-    textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)',
+    border: 'none',
+    cursor: 'pointer',
+    boxShadow: 'var(--shadow-soft)',
     transition: 'all 0.15s ease'
   },
   secondaryButton: {
@@ -164,5 +254,54 @@ const styles = {
     fontWeight: '500',
     borderRadius: '12px',
     textDecoration: 'none'
-  }
+  },
+  plateBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    border: '1.5px solid #0F172A',
+    borderRadius: '6px',
+    overflow: 'hidden',
+    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.08)',
+  },
+  plateIndMini: {
+    backgroundColor: '#1D4ED8',
+    color: '#FFFFFF',
+    fontSize: '9px',
+    fontWeight: 900,
+    padding: '2px 5px',
+    letterSpacing: '0.5px',
+  },
+  plateNumberText: {
+    padding: '2px 8px',
+    fontSize: '12px',
+    fontWeight: 800,
+    color: '#0F172A',
+    fontFamily: 'monospace, var(--font-heading)',
+    letterSpacing: '1px',
+  },
+  spottingThumbnailCard: {
+    marginTop: '4px',
+    border: '1px solid #E2E8F0',
+    borderRadius: '10px',
+    overflow: 'hidden',
+    backgroundColor: '#F8FAFC',
+    maxWidth: '280px',
+  },
+  spottingThumbnailImg: {
+    width: '100%',
+    height: '130px',
+    objectFit: 'cover',
+    display: 'block',
+  },
+  spottingBadge: {
+    padding: '6px 8px',
+    backgroundColor: '#DCFCE7',
+    color: '#16A34A',
+    fontSize: '11px',
+    fontWeight: 700,
+    display: 'flex',
+    alignItems: 'center',
+    gap: '4px',
+  },
 };

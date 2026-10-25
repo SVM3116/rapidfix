@@ -52,7 +52,7 @@ export default function PulseDot({
     switch (color) {
       case 'amber':
       case 'orange':
-        return '#EA580C'; // Primary Roadside Amber
+        return '#0F172A'; // Midnight Slate Navy
       case 'blue':
         return '#1D4ED8'; // Trust Blue / GPS
       case 'red':

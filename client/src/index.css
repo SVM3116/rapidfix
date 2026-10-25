@@ -1,87 +1,107 @@
 /* ==========================================================================
    RAPIDFIX MASTER DESIGN SYSTEM & CSS TOKENS
-   Standard: Plus Jakarta Sans + Inter | Clean White & Slate | Zero Neon Glows
+   Standard: Plus Jakarta Sans | Pure White & Cool Slate | Zero Neon Glows
    ========================================================================== */
 
 :root {
   /* Typography */
   --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
-  /* Primary Brand: Roadside Amber / Orange */
-  --primary-50: #FFF7ED;
-  --primary-100: #FFEDD5;
-  --primary-200: #FED7AA;
-  --primary-300: #FDBA74;
-  --primary-400: #FB923C;
-  --primary-500: #EA580C; /* Primary CTA Action */
-  --primary-600: #C2410C; /* Hover State */
-  --primary-700: #9A3412;
-  --primary-800: #7C2D12;
-  --primary-900: #431407;
-
-  /* Trust & Security: Blue */
-  --blue-50: #EFF6FF;
-  --blue-100: #DBEAFE;
-  --blue-500: #1D4ED8;
-  --blue-600: #1E40AF;
-  --blue-700: #1E3A8A;
-
-  /* Success & Verified Status: Emerald Green */
-  --green-50: #ECFDF5;
-  --green-100: #D1FAE5;
-  --green-500: #059669;
-  --green-600: #047857;
-  --green-700: #065F46;
-
-  /* Emergency & Hazard: Danger Red */
-  --red-50: #FEF2F2;
-  --red-100: #FEE2E2;
-  --red-500: #DC2626;
-  --red-600: #B91C1C;
-  --red-700: #991B1B;
-
-  /* Warning & Pending: Amber */
-  --amber-50: #FFFBEB;
-  --amber-100: #FEF3C7;
-  --amber-500: #D97706;
-  --amber-600: #B45309;
-
-  /* Neutral Slate Hierarchy */
-  --slate-25: #FCFCFD;
-  --slate-50: #F8FAFC;
-  --slate-100: #F1F5F9;
-  --slate-200: #E2E8F0; /* Standard 1px Hairline Border */
-  --slate-300: #CBD5E1;
-  --slate-400: #94A3B8;
-  --slate-500: #64748B; /* Secondary / Muted Labels */
-  --slate-600: #475569;
-  --slate-700: #334155;
-  --slate-800: #1E293B;
-  --slate-900: #0F172A; /* Primary Headline & Heavy Copy */
-
-  /* Surface Colors */
-  --bg-page: #FAF8FF;
-  --bg-surface: #F8FAFC;
-  --bg-card: #FFFFFF;
-  --border-subtle: #E2E8F0;
-  --border-focus: #EA580C;
-
-  /* Radii */
+  /* Geometry & Radii */
+  --radius: 0.75rem;          /* 12px base */
   --radius-xs: 4px;
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 14px;
-  --radius-xl: 16px; /* Standard Card Radius */
-  --radius-2xl: 20px;
-  --radius-3xl: 24px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;          /* Standard card radius */
+  --radius-2xl: 20px;         /* Primary service & metric cards */
+  --radius-3xl: 24px;         /* Bottom sheets & device container */
   --radius-full: 9999px;
 
-  /* Ambient Soft Shadows (Zero Neon) */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.03);
-  --shadow-lg: 0 10px 25px -4px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+  /* ─── MASTER THEME COLOR PALETTE (From Demo Design System) ─────────────── */
+  /* Surfaces & Canvas */
+  --canvas: #F8FAFC;          /* Clean cool slate page backdrop */
+  --background: #FFFFFF;      /* 100% pure crisp white surface */
+  --foreground: #0F172A;      /* Deep midnight charcoal slate for headers & text */
+  --card: #FFFFFF;            /* Pure white card surface */
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+
+  /* Borders & Hairlines */
+  --border: #E2E8F0;          /* Standard 1px crisp hairline border */
+  --border-subtle: #E2E8F0;
+  --border-focus: #0F172A;
+  --input: #E2E8F0;
+
+  /* Neutral Slates */
+  --muted: #F1F5F9;
+  --muted-foreground: #64748B;/* Muted secondary text & metadata */
+  --secondary: #F1F5F9;
+  --secondary-foreground: #0F172A;
+  --accent: #F1F5F9;
+  --accent-foreground: #0F172A;
+
+  /* Primary Brand: Deep Midnight Slate Navy (High Trust & Authority) */
+  --primary: #0F172A;         /* Primary CTA, brand Wrench, and headers */
+  --primary-foreground: #FFFFFF;
+  --primary-soft: #EFF6FF;    /* Ultra-soft icy blue for selected cards & icon circular wraps */
+  --primary-hover: #1E293B;
+
+  /* Roadside Emergency & Safety (Clean Slate Navy & Soft Icy Blue) */
+  --safety: #0F172A;          /* Pure Midnight Slate Navy, zero old amber/orange */
+  --safety-foreground: #FFFFFF;
+  --safety-strong: #0F172A;   /* Clean high-contrast midnight slate for text and digits */
+  --safety-soft: #EFF6FF;     /* Ultra-soft icy blue slate for cards & badges */
+  --sos: #DC2626;             /* Strictly for emergency SOS hotline button */
+  --sos-foreground: #FFFFFF;
+
+  /* Operational Success: Emerald Green */
+  --success: #16A34A;         /* Vibrant emerald for mechanic online toggle, call button & completed */
+  --success-foreground: #FFFFFF;
+  --success-soft: #DCFCE7;    /* Pale mint for verified badges and completed tags */
+
+  /* Destructive & Hazard */
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+
+  /* Ratings & Demo Banner */
+  --rating: #EAB308;          /* Gold amber for 5.0 ★ star ratings */
+  --demo: #FEF3C7;            /* Soft warm cream for demo banner */
+  --demo-foreground: #78350F; /* Dark amber for demo credentials */
+  --map: #F1F5F9;             /* Light map canvas */
+  --overlay: rgba(15, 23, 42, 0.48);
+
+  /* Backward Compatibility Aliases for Existing Components */
+  --bg-page: var(--canvas);
+  --bg-surface: var(--canvas);
+  --bg-card: var(--card);
+  --slate-900: var(--foreground);
+  --slate-800: #1E293B;
+  --slate-700: #334155;
+  --slate-600: #475569;
+  --slate-500: var(--muted-foreground);
+  --slate-400: #94A3B8;
+  --slate-300: #CBD5E1;
+  --slate-200: var(--border);
+  --slate-100: var(--muted);
+  --slate-50: var(--canvas);
+  --primary-500: var(--primary);
+  --primary-600: var(--primary-hover);
+  --green-500: var(--success);
+  --green-50: var(--success-soft);
+  --red-500: var(--destructive);
+
+  /* Shadows: Soft Ambient Shadows (Zero Neon) */
+  --shadow-soft: 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-md: var(--shadow-soft);
+  --shadow-lg: 0 10px 25px -4px rgba(15, 23, 42, 0.06);
+  --shadow-app: 0 18px 60px rgba(15, 23, 42, 0.10);
+  --shadow-sheet: 0 -10px 35px rgba(15, 23, 42, 0.10);
   --shadow-modal: 0 20px 40px -10px rgba(15, 23, 42, 0.16);
 
   /* Touch Standards */
@@ -462,4 +482,125 @@ html, body {
     font-size: 11px !important;
   }
 }
+
+/* ==========================================================================
+   MODAL & OVERLAY SYSTEM
+   ========================================================================== */
+.rf-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  background-color: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: rfFadeIn 0.15s ease-out;
+}
+
+.rf-modal-card {
+  position: relative;
+  background-color: #FFFFFF;
+  border-radius: 24px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+  border: 1px solid var(--slate-200);
+  width: 100%;
+  max-width: 480px;
+  overflow: hidden;
+  animation: rfScaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rf-modal-card-lg {
+  max-width: 620px;
+}
+
+@keyframes rfFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes rfScaleUp {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes rfPulse {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.1); opacity: 0.3; }
+  100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+/* ==========================================================================
+   PROCEDURAL MAP GRID & CONCENTRIC RADAR DISPATCH ANIMATION (From Demo)
+   ========================================================================== */
+.map-grid {
+  background-color: var(--map);
+  background-image:
+    linear-gradient(32deg, transparent 47%, color-mix(in srgb, var(--border) 75%, transparent) 48%, color-mix(in srgb, var(--border) 75%, transparent) 51%, transparent 52%),
+    linear-gradient(118deg, transparent 46%, color-mix(in srgb, var(--border) 70%, transparent) 47%, color-mix(in srgb, var(--border) 70%, transparent) 50%, transparent 51%);
+  background-size: 105px 80px, 130px 100px;
+}
+
+.radar {
+  position: relative;
+  display: grid;
+  width: 210px;
+  height: 210px;
+  place-items: center;
+}
+.radar > span {
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  border-radius: 999px;
+  animation: radar-pulse 2.2s ease-out infinite;
+}
+.radar > span:nth-child(2) {
+  inset: 28px;
+  animation-delay: 0.35s;
+}
+.radar > span:nth-child(3) {
+  inset: 56px;
+  animation-delay: 0.7s;
+}
+.radar > div {
+  z-index: 2;
+  display: grid;
+  width: 70px;
+  height: 70px;
+  place-items: center;
+  border: 8px solid var(--primary-soft);
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: var(--shadow-soft);
+}
+
+.radar-small {
+  width: 130px;
+  height: 130px;
+  margin-inline: auto;
+}
+.radar-small > span:nth-child(2) {
+  inset: 24px;
+}
+.radar-small > div {
+  width: 50px;
+  height: 50px;
+  border-width: 6px;
+}
+
+@keyframes radar-pulse {
+  0% { opacity: 0.7; transform: scale(0.82); }
+  75%, 100% { opacity: 0.05; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar > span {
+    animation: none;
+  }
+}
+
 

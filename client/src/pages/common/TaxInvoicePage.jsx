@@ -161,7 +161,7 @@ const styles = {
   container: {
     minHeight: 'calc(100vh - 70px)',
     padding: '2rem 1rem',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: 'var(--canvas)',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
@@ -181,7 +181,7 @@ const styles = {
     gap: '0.4rem',
     fontSize: '0.85rem',
     fontWeight: '600',
-    color: '#475569',
+    color: 'var(--muted-foreground)',
     textDecoration: 'none'
   },
   toolbarActions: {
@@ -192,10 +192,10 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '0.4rem',
-    backgroundColor: '#0F172A',
+    backgroundColor: 'var(--primary)',
     color: '#FFFFFF',
     border: 'none',
-    borderRadius: '8px',
+    borderRadius: 'var(--radius-md)',
     padding: '0.5rem 1rem',
     fontSize: '0.85rem',
     fontWeight: '600',
@@ -205,10 +205,10 @@ const styles = {
     maxWidth: '780px',
     width: '100%',
     backgroundColor: '#FFFFFF',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-xl)',
     padding: 'clamp(1rem, 3.5vw, 2.5rem)',
-    boxShadow: '0 4px 16px rgba(15, 23, 42, 0.08)',
-    border: '1px solid #E2E8F0',
+    boxShadow: 'var(--shadow-soft)',
+    border: '1px solid var(--border)',
     boxSizing: 'border-box'
   },
   invoiceHeader: {
@@ -236,7 +236,7 @@ const styles = {
   },
   companySub: {
     fontSize: '0.75rem',
-    color: '#64748B',
+    color: 'var(--muted-foreground)',
     margin: '0 0 0.15rem'
   },
   invoiceMeta: {
@@ -246,8 +246,8 @@ const styles = {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '800',
-    color: '#059669',
-    backgroundColor: '#ECFDF5',
+    color: 'var(--success)',
+    backgroundColor: 'var(--success-soft)',
     border: '1px solid #A7F3D0',
     padding: '0.2rem 0.6rem',
     borderRadius: '6px',

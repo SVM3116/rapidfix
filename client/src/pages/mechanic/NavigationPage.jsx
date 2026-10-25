@@ -60,7 +60,7 @@ export default function NavigationPage() {
           {/* Header Icon & Stitch Screen Badge */}
           <div style={styles.header}>
             <div style={styles.iconCircle}>
-              <Route size={28} color="#1D4ED8" />
+              <Route size={28} color="var(--primary)" />
             </div>
             <span style={styles.screenBadge}>Stitch Screen 11 • Day 34</span>
             <h1 style={styles.title}>Turn-by-Turn Navigation HUD</h1>
@@ -87,7 +87,7 @@ export default function NavigationPage() {
               return (
                 <div key={idx} style={styles.telemetryCard}>
                   <div style={styles.telemetryIconBox}>
-                    <IconComp size={16} color="#1D4ED8" />
+                    <IconComp size={16} color="var(--primary)" />
                   </div>
                   <div>
                     <h4 style={styles.telemetryLabel}>{item.label}</h4>
@@ -120,16 +120,16 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     padding: 'clamp(1rem, 3vw, 2.5rem) 1rem',
-    backgroundColor: '#FAF8FF'
+    backgroundColor: 'var(--canvas)'
   },
   navCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: '16px',
-    border: '1px solid #E2E8F0',
+    borderRadius: 'var(--radius-xl)',
+    border: '1px solid var(--border)',
     padding: 'clamp(1.25rem, 3.5vw, 2.5rem)',
     maxWidth: '720px',
     width: '100%',
-    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)'
+    boxShadow: 'var(--shadow-soft)'
   },
   header: {
     textAlign: 'center',
@@ -139,7 +139,7 @@ const styles = {
     width: '56px',
     height: '56px',
     borderRadius: '50%',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -149,8 +149,8 @@ const styles = {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#1D4ED8',
-    backgroundColor: '#EFF6FF',
+    color: 'var(--primary)',
+    backgroundColor: 'var(--primary-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.75rem'
@@ -164,7 +164,7 @@ const styles = {
   },
   subtitle: {
     fontSize: 'clamp(0.8rem, 1.8vw, 0.9rem)',
-    color: '#64748B',
+    color: 'var(--muted-foreground)',
     maxWidth: '540px',
     margin: '0 auto',
     lineHeight: '1.5'
@@ -173,17 +173,18 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '1rem',
-    backgroundColor: '#0F172A',
-    borderRadius: '12px',
+    backgroundColor: 'var(--primary)',
+    borderRadius: 'var(--radius-lg)',
     padding: 'clamp(0.85rem, 2.5vw, 1.25rem)',
     textAlign: 'left',
-    marginBottom: '1.5rem'
+    marginBottom: '1.5rem',
+    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.12)'
   },
   turnIconBox: {
     width: '46px',
     height: '46px',
     borderRadius: '10px',
-    backgroundColor: '#1D4ED8',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -210,17 +211,18 @@ const styles = {
     display: 'flex',
     alignItems: 'flex-start',
     gap: '0.65rem',
-    backgroundColor: '#F8FAFC',
-    borderRadius: '10px',
-    border: '1px solid #E2E8F0',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-md)',
+    border: '1px solid var(--border)',
     padding: '0.85rem',
-    textAlign: 'left'
+    textAlign: 'left',
+    boxShadow: 'var(--shadow-soft)'
   },
   telemetryIconBox: {
     width: '30px',
     height: '30px',
     borderRadius: '8px',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -235,7 +237,7 @@ const styles = {
   },
   telemetryDesc: {
     fontSize: '0.75rem',
-    color: '#64748B',
+    color: 'var(--muted-foreground)',
     margin: 0,
     lineHeight: '1.35'
   },
@@ -251,13 +253,13 @@ const styles = {
     gap: '0.5rem',
     minHeight: '48px',
     padding: '0.85rem 1.25rem',
-    backgroundColor: '#059669',
+    backgroundColor: 'var(--success)',
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: '0.9rem',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-md)',
     textDecoration: 'none',
-    boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)'
+    boxShadow: '0 4px 12px rgba(22, 163, 74, 0.25)'
   },
   secondaryButton: {
     flex: 1,
@@ -266,11 +268,12 @@ const styles = {
     justifyContent: 'center',
     minHeight: '48px',
     padding: '0.85rem 1.25rem',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid var(--border)',
     color: '#475569',
     fontWeight: '600',
     fontSize: '0.875rem',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-md)',
     textDecoration: 'none'
   }
 };

@@ -26,8 +26,9 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation as useRouterLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLocation } from '../../context/LocationContext';
 import { 
   PhoneCall, 
   User, 
@@ -36,14 +37,17 @@ import {
   Car, 
   Wrench, 
   ShieldCheck,
-  HelpCircle
+  HelpCircle,
+  Activity,
+  MapPin
 } from 'lucide-react';
 
 export default function Navbar() {
   const { user, role, isAuthenticated, logout } = useAuth();
+  const { coordinates, formattedAddress, landmark, city, openLocationModal } = useLocation();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
-  const location = useLocation();
+  const routerLocation = useRouterLocation();
 
   // Close profile dropdown when clicking outside
   useEffect(() => {
@@ -72,66 +76,80 @@ export default function Navbar() {
     return 'Account';
   };
 
+  const isLoginPage = routerLocation.pathname === '/' || routerLocation.pathname === '/login' || routerLocation.pathname === '/admin/login';
+
   return (
     <header style={styles.header}>
       <div style={styles.container}>
         
-        {/* ─── 1. BRAND LOGO & TITLE (Swiggy / Uber Style) ─────────────────── */}
-        <Link to={getBrandHomeLink()} style={styles.brandLink} title="RapidFix Home">
-          <div style={styles.logoBadge}>
-            <img 
-              src="/logo.svg" 
-              alt="RapidFix" 
-              style={styles.logoImg}
-              onError={(e) => {
-                e.target.style.display = 'none';
-              }}
-            />
-          </div>
-          <div style={styles.brandTextContainer}>
-            <span style={styles.brandTitle} className="brand-title">RapidFix</span>
-            <span style={styles.brandSubtitle} className="brand-subtitle">Roadside Assistance</span>
-          </div>
-        </Link>
+        {/* ─── 1. LEFT SECTION ──────────────────────────────────────────────── */}
+        <div style={styles.leftSection}>
+          {/* Logo & Brand ONLY on Login Pages */}
+          {isLoginPage ? (
+            <Link to="/" style={styles.brandLink} title="RapidFix Home">
+              <div style={styles.logoBadge}>
+                <img 
+                  src="/logo.svg" 
+                  alt="RapidFix" 
+                  style={styles.logoImg}
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                  }}
+                />
+              </div>
+              <div style={styles.brandTextContainer}>
+                <span style={styles.brandTitle} className="brand-title">RapidFix</span>
+                <span style={styles.brandSubtitle} className="brand-subtitle">Roadside Assistance</span>
+              </div>
+            </Link>
+          ) : (
+            /* On Internal App Pages: Location Indicator Pill */
+            <button
+              onClick={() => openLocationModal(2)}
+              style={styles.locationSelectorBtn}
+              title="Change breakdown location or drop map pin"
+            >
+              <div style={styles.locationPulseIcon}>
+                <MapPin size={15} color="var(--primary)" />
+              </div>
+              <div style={styles.locationTextContainer}>
+                <div style={styles.locationLabelRow}>
+                  <span style={styles.locationLabelText}>
+                    {coordinates ? 'Breakdown Spot' : 'Set Location'}
+                  </span>
+                  <ChevronDown size={13} color="#64748B" />
+                </div>
+                <span style={styles.locationAddressText}>
+                  {landmark || city || formattedAddress || 'Select on Map 📍'}
+                </span>
+              </div>
+            </button>
+          )}
+        </div>
 
-        {/* ─── 2. RIGHT-SIDE ACTIONS (Swiggy / Zomato / Uber Benchmark) ─────── */}
+        {/* ─── 2. RIGHT-SIDE ACTIONS ────────────────────────────────────────── */}
         <div style={styles.rightActions}>
           
-          {/* Emergency Helpline Pill (Like Uber / Swiggy "Help") */}
-          <a 
-            href="tel:180072743349" 
-            style={styles.helpBtn} 
-            title="24/7 Roadside Emergency Helpline: 1800-RAPID-FIX"
-          >
-            <PhoneCall size={14} color="#EA580C" style={{ flexShrink: 0 }} />
-            <span className="helpline-text" style={styles.helpText}>1800-RAPID-FIX</span>
-          </a>
-
-          {/* Account Profile / Sign In (Swiggy / Uber Standard) */}
+          {/* Account Profile Avatar Circle (Option A: Balanced Right Anchor) */}
           {!isAuthenticated ? (
-            /* When Logged Out: Clean Swiggy/Zomato "Sign In" Button */
             <Link to="/" style={styles.signInBtn} title="Sign In with Mobile OTP">
               <User size={15} color="#0F172A" />
               <span style={styles.signInText}>Sign In</span>
             </Link>
           ) : (
-            /* When Logged In: Sleek User Profile Avatar Dropdown */
             <div style={styles.profileContainer} ref={dropdownRef}>
               <button 
                 onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                style={styles.profileTriggerBtn}
+                style={styles.profileAvatarOnlyBtn}
                 aria-label="User Account Menu"
+                title="Account Menu"
               >
                 <div style={styles.avatarCircle}>
-                  {user?.name ? user.name.charAt(0).toUpperCase() : <User size={14} color="#1D4ED8" />}
+                  {user?.name ? user.name.charAt(0).toUpperCase() : (user?.phone ? user.phone.slice(-2) : <User size={14} color="#0F172A" />)}
                 </div>
-                <span style={styles.profileName} className="profile-name-text">
-                  {getUserDisplayName()}
-                </span>
-                <ChevronDown size={14} color="#64748B" />
               </button>
 
-              {/* Floating Profile Dropdown Card (Swiggy / Uber Style) */}
+              {/* Floating Profile Dropdown Card */}
               {profileDropdownOpen && (
                 <div style={styles.dropdownCard}>
                   {/* User Profile Header */}
@@ -140,13 +158,25 @@ export default function Navbar() {
                       {user?.name || (role === 'admin' ? 'Operations Admin' : role === 'mechanic' ? 'Certified Partner' : 'Vehicle Owner')}
                     </p>
                     <p style={styles.dropdownUserPhone}>{user?.email || user?.phone || '+91 98765 43210'}</p>
-                    <span style={{
-                      ...styles.roleTag,
-                      backgroundColor: role === 'admin' ? '#FEF2F2' : role === 'mechanic' ? '#FFF7ED' : '#EFF6FF',
-                      color: role === 'admin' ? '#DC2626' : role === 'mechanic' ? '#EA580C' : '#1D4ED8'
-                    }}>
-                      {role.toUpperCase()}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
+                      <span style={{
+                        ...styles.roleTag,
+                        backgroundColor: '#F1F5F9',
+                        color: '#0F172A'
+                      }}>
+                        {role.toUpperCase()}
+                      </span>
+                      {(role === 'customer' || role === 'user') && (
+                        <span style={{
+                          ...styles.roleTag,
+                          backgroundColor: '#F1F5F9',
+                          color: '#475569',
+                          fontWeight: '600'
+                        }}>
+                          ₹{(user?.walletBalance ?? 0).toLocaleString('en-IN')} Wallet
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div style={styles.dropdownDivider} />
@@ -160,7 +190,7 @@ export default function Navbar() {
                         onClick={() => setProfileDropdownOpen(false)}
                       >
                         <Car size={16} color="#64748B" />
-                        <span>Emergency Services</span>
+                        <span>Home & Assistance</span>
                       </Link>
                       <Link 
                         to="/history" 
@@ -168,7 +198,7 @@ export default function Navbar() {
                         onClick={() => setProfileDropdownOpen(false)}
                       >
                         <Wrench size={16} color="#64748B" />
-                        <span>My Bookings & History</span>
+                        <span>My Bookings & Invoices</span>
                       </Link>
                     </>
                   )}
@@ -237,7 +267,7 @@ export default function Navbar() {
                     onClick={() => setProfileDropdownOpen(false)}
                   >
                     <HelpCircle size={16} color="#64748B" />
-                    <span>24/7 Roadside Assistance</span>
+                    <span>24/7 Helpline: 1800-RAPID-FIX</span>
                   </a>
 
                   <div style={styles.dropdownDivider} />
@@ -283,17 +313,82 @@ const styles = {
     width: '100%',
     maxWidth: '1240px',
     margin: '0 auto',
-    padding: '0 1.25rem',
+    padding: '0 1rem',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: '0.75rem'
+    gap: '0.65rem'
+  },
+  leftSection: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    minWidth: 0,
+    flex: 1,
+    overflow: 'hidden',
   },
   brandLink: {
     display: 'flex',
     alignItems: 'center',
     gap: '0.65rem',
-    textDecoration: 'none'
+    textDecoration: 'none',
+    flexShrink: 0,
+  },
+  locationSelectorBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.65rem',
+    padding: '0.35rem 0.65rem',
+    backgroundColor: '#F8FAFC',
+    border: '1px solid #E2E8F0',
+    borderRadius: '12px',
+    cursor: 'pointer',
+    maxWidth: '100%',
+    minWidth: 0,
+    flexShrink: 1,
+    textAlign: 'left',
+    transition: 'all 0.15s ease',
+  },
+  locationPulseIcon: {
+    width: '26px',
+    height: '26px',
+    borderRadius: '8px',
+    backgroundColor: 'var(--primary-soft)',
+    border: '1px solid #DBEAFE',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  locationTextContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    minWidth: 0,
+    overflow: 'hidden',
+    flex: 1,
+  },
+  locationLabelRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '4px',
+  },
+  locationLabelText: {
+    fontSize: '0.7rem',
+    fontWeight: '800',
+    color: 'var(--primary)',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+    lineHeight: 1.2,
+  },
+  locationAddressText: {
+    fontSize: '0.8rem',
+    fontWeight: '700',
+    color: '#0F172A',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    lineHeight: 1.2,
+    maxWidth: '100%',
   },
   logoBadge: {
     width: '38px',
@@ -335,15 +430,40 @@ const styles = {
   rightActions: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.75rem'
+    gap: '0.65rem',
+    flexShrink: 0,
+  },
+  compactHelpBtn: {
+    width: '36px',
+    height: '36px',
+    borderRadius: '50%',
+    backgroundColor: 'var(--primary-soft)',
+    border: '1px solid #BFDBFE',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    textDecoration: 'none',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
+    flexShrink: 0,
+  },
+  profileAvatarOnlyBtn: {
+    padding: '2px',
+    borderRadius: '50%',
+    backgroundColor: 'transparent',
+    border: 'none',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   helpBtn: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '0.4rem',
-    backgroundColor: '#FFF7ED',
-    border: '1px solid #FED7AA',
-    color: '#EA580C',
+    backgroundColor: 'var(--primary-soft)',
+    border: '1px solid #BFDBFE',
+    color: 'var(--primary)',
     padding: '0.35rem 0.75rem',
     borderRadius: '9999px',
     textDecoration: 'none',
@@ -386,16 +506,19 @@ const styles = {
     transition: 'all 0.15s ease'
   },
   avatarCircle: {
-    width: '26px',
-    height: '26px',
+    width: '34px',
+    height: '34px',
     borderRadius: '50%',
-    backgroundColor: '#EFF6FF',
-    color: '#1D4ED8',
+    backgroundColor: '#F8FAFC',
+    border: '1.5px solid #CBD5E1',
+    color: '#0F172A',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '0.75rem',
-    fontWeight: '800'
+    fontSize: '0.85rem',
+    fontWeight: '700',
+    flexShrink: 0,
+    boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)'
   },
   profileName: {
     fontSize: '0.8rem',

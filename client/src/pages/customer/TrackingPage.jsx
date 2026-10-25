@@ -39,7 +39,7 @@ export default function TrackingPage() {
       <div className="responsive-card" style={styles.card}>
         <div style={styles.header}>
           <div style={styles.iconCircle}>
-            <Navigation size={32} color="#1D4ED8" />
+            <Navigation size={32} color="var(--primary)" />
           </div>
           <span style={styles.screenBadge}>Stitch Screen 5 • Day 32</span>
           <h1 style={styles.title}>Customer Live Tracking & Zero-Trust PIN</h1>
@@ -107,7 +107,7 @@ const styles = {
     width: '60px',
     height: '60px',
     borderRadius: '50%',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -117,8 +117,8 @@ const styles = {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#1D4ED8',
-    backgroundColor: '#EFF6FF',
+    color: 'var(--primary)',
+    backgroundColor: 'var(--primary-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.5rem'
@@ -138,20 +138,21 @@ const styles = {
     lineHeight: '1.5'
   },
   pinContainer: {
-    backgroundColor: '#EFF6FF',
-    borderRadius: '12px',
-    border: '1.5px dashed #93C5FD',
+    backgroundColor: 'var(--primary-soft)',
+    borderRadius: 'var(--radius-xl)',
+    border: '1.5px solid #BFDBFE',
     padding: '1.25rem',
     textAlign: 'center',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    boxShadow: 'var(--shadow-soft)'
   },
   pinLabel: {
     fontSize: '0.75rem',
     fontWeight: '800',
-    color: '#1E40AF',
+    color: 'var(--primary)',
     letterSpacing: '0.08em',
     marginBottom: '0.5rem'
   },
@@ -161,43 +162,45 @@ const styles = {
     marginBottom: '0.5rem'
   },
   pinBox: {
-    width: '42px',
-    height: '46px',
-    borderRadius: '8px',
+    width: '46px',
+    height: '52px',
+    borderRadius: '12px',
     backgroundColor: '#FFFFFF',
-    border: '1.5px solid #3B82F6',
+    border: '1.5px solid var(--primary)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '1.35rem',
+    fontSize: '1.4rem',
     fontWeight: '800',
-    color: '#1E3A8A',
-    boxShadow: '0 2px 4px rgba(29, 78, 216, 0.1)'
+    color: 'var(--primary)',
+    boxShadow: 'var(--shadow-soft)'
   },
   pinWarning: {
     fontSize: '0.725rem',
-    color: '#3B82F6',
+    fontWeight: '600',
+    color: 'var(--muted-foreground)',
     margin: 0,
     lineHeight: '1.4'
   },
   chipContainer: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
-    border: '1px solid #E2E8F0',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-soft)',
     padding: '1.25rem',
     textAlign: 'left'
   },
   chipHeader: {
     fontSize: '0.8rem',
     fontWeight: '700',
-    color: '#334155',
+    color: 'var(--foreground)',
     margin: 0
   },
   etaBadge: {
     fontSize: '0.75rem',
     fontWeight: '800',
-    color: '#059669',
-    backgroundColor: '#ECFDF5',
+    color: 'var(--success)',
+    backgroundColor: 'var(--success-soft)',
     padding: '0.2rem 0.5rem',
     borderRadius: '6px'
   },
@@ -209,12 +212,12 @@ const styles = {
   },
   chip: {
     fontSize: '0.8rem',
-    color: '#475569',
-    backgroundColor: '#FFFFFF',
+    color: 'var(--foreground)',
+    backgroundColor: 'var(--muted)',
     padding: '0.45rem 0.75rem',
     borderRadius: '8px',
-    border: '1px solid #E2E8F0',
-    fontWeight: '500'
+    border: '1px solid var(--border)',
+    fontWeight: '600'
   },
   primaryButton: {
     display: 'inline-flex',
@@ -222,12 +225,12 @@ const styles = {
     justifyContent: 'center',
     gap: '0.5rem',
     padding: '0.75rem 1.5rem',
-    backgroundColor: '#EA580C',
-    color: '#FFFFFF',
-    fontWeight: '600',
+    backgroundColor: 'var(--success)',
+    color: 'var(--success-foreground)',
+    fontWeight: '700',
     borderRadius: '12px',
     textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)',
+    boxShadow: '0 2px 8px rgba(22, 163, 74, 0.25)',
     transition: 'all 0.15s ease'
   },
   secondaryButton: {

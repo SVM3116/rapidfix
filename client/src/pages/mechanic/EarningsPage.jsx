@@ -63,19 +63,23 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     padding: '2rem 1rem',
-    backgroundColor: '#FAF8FF'
+    backgroundColor: 'var(--canvas)'
   },
   card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
+    border: '1px solid var(--border)',
     maxWidth: '860px',
     width: '100%',
     padding: 'clamp(1.25rem, 3vw, 2.5rem)',
-    boxSizing: 'border-box'
+    boxSizing: 'border-box',
+    boxShadow: 'var(--shadow-soft)'
   },
   iconCircle: {
     width: '64px',
     height: '64px',
     borderRadius: '50%',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: 'var(--success-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -85,8 +89,8 @@ const styles = {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#059669',
-    backgroundColor: '#ECFDF5',
+    color: 'var(--success)',
+    backgroundColor: 'var(--success-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.75rem'
@@ -100,7 +104,7 @@ const styles = {
   },
   subtitle: {
     fontSize: '0.875rem',
-    color: '#64748B',
+    color: 'var(--muted-foreground)',
     marginBottom: '1.25rem',
     lineHeight: '1.5'
   },
@@ -108,10 +112,11 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-around',
     alignItems: 'center',
-    backgroundColor: '#0F172A',
-    borderRadius: '14px',
+    backgroundColor: 'var(--primary)',
+    borderRadius: 'var(--radius-lg)',
     padding: '1.25rem',
-    marginBottom: '1.25rem'
+    marginBottom: '1.25rem',
+    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.12)'
   },
   summaryItem: {
     display: 'flex',
@@ -128,7 +133,7 @@ const styles = {
     fontFamily: "'Plus Jakarta Sans', sans-serif",
     fontSize: '1.5rem',
     fontWeight: '800',
-    color: '#22C55E',
+    color: '#4ADE80',
     margin: 0
   },
   summaryValDate: {
@@ -141,15 +146,16 @@ const styles = {
   summaryDivider: {
     width: '1px',
     height: '36px',
-    backgroundColor: '#334155'
+    backgroundColor: 'rgba(255, 255, 255, 0.15)'
   },
   specBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
-    padding: '1rem',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-lg)',
+    padding: '1.25rem',
     textAlign: 'left',
     marginBottom: '1.5rem',
-    border: '1px solid #E2E8F0'
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-soft)'
   },
   specTitle: {
     fontSize: '0.8rem',
@@ -159,7 +165,7 @@ const styles = {
   },
   specList: {
     fontSize: '0.8rem',
-    color: '#64748B',
+    color: 'var(--muted-foreground)',
     paddingLeft: '1.2rem',
     margin: 0,
     lineHeight: '1.6'
@@ -173,26 +179,25 @@ const styles = {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
     padding: '0.75rem 1.25rem',
-    backgroundColor: '#059669',
+    backgroundColor: 'var(--primary)',
     color: '#FFFFFF',
     fontWeight: '600',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-md)',
     textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(5, 150, 105, 0.25)'
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.12)'
   },
   secondaryButton: {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.4rem',
-    width: '100%',
     padding: '0.65rem 1.25rem',
-    backgroundColor: 'transparent',
-    color: '#64748B',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid var(--border)',
+    color: 'var(--muted-foreground)',
     fontWeight: '500',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-md)',
     textDecoration: 'none'
   }
 };

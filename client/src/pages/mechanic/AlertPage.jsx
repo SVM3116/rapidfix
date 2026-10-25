@@ -24,12 +24,20 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, Timer, MapPin, IndianRupee, Check, X, ShieldAlert, Navigation } from 'lucide-react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { AlertCircle, Timer, MapPin, IndianRupee, Check, X, ShieldAlert, Navigation, Camera, ShieldCheck } from 'lucide-react';
 
 export default function AlertPage() {
   const [secondsLeft, setSecondsLeft] = useState(30);
   const navigate = useNavigate();
+  const routerLocation = useLocation();
+  const state = routerLocation.state || {};
+
+  const vehicleModel = state.vehicleModel || 'Vehicle in distress';
+  const vehicleNumber = state.vehicleNumber || 'KA-04-MB-1234';
+  const vehiclePlatePhoto = state.vehiclePlatePhoto || null;
+  const issueTitle = state.serviceTitle || state.issueType || 'Flat Tyre Assistance';
+  const address = state.address || '2.4 km away (~8 mins)';
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -56,19 +64,35 @@ export default function AlertPage() {
           <div style={styles.jobCard}>
             <div style={styles.jobRow}>
               <span style={styles.jobLabel}>Issue Category:</span>
-              <span style={styles.jobBadge}>Flat Tyre Assistance</span>
+              <span style={styles.jobBadge}>{issueTitle}</span>
             </div>
             <div style={styles.jobRow}>
-              <span style={styles.jobLabel}>Vehicle:</span>
-              <span style={styles.jobVal}>Hyundai Creta (KA-01-AB-1234)</span>
+              <span style={styles.jobLabel}>Vehicle & Plate:</span>
+              <span style={styles.jobVal}>{vehicleModel} ({vehicleNumber})</span>
             </div>
+
+            {/* Vehicle Spotting Photo Preview */}
+            {vehiclePlatePhoto && (
+              <div style={{ marginTop: '0.5rem', marginBottom: '0.5rem', padding: '8px', backgroundColor: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+                  <ShieldCheck size={14} color="#16A34A" />
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#0F172A' }}>Vehicle Spotting Photo Attached</span>
+                </div>
+                <img
+                  src={vehiclePlatePhoto}
+                  alt="Customer vehicle with plate"
+                  style={{ width: '100%', height: '110px', objectFit: 'cover', borderRadius: '6px', display: 'block' }}
+                />
+              </div>
+            )}
+
             <div style={styles.jobRow}>
-              <span style={styles.jobLabel}>Distance:</span>
-              <span style={styles.jobVal}>2.4 km away (~8 mins)</span>
+              <span style={styles.jobLabel}>Location:</span>
+              <span style={styles.jobVal}>{address}</span>
             </div>
             <div style={styles.jobRow}>
               <span style={styles.jobLabel}>Landmark:</span>
-              <span style={styles.jobVal}>Near HP Petrol Pump, NH48</span>
+              <span style={styles.jobVal}>{state.landmark || 'Near roadside breakdown point'}</span>
             </div>
             <div style={styles.divider} />
             <div style={styles.payoutRow}>
@@ -99,24 +123,24 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     padding: 'clamp(1rem, 3vw, 2.5rem) 1rem',
-    backgroundColor: '#FAF8FF'
+    backgroundColor: 'var(--canvas)'
   },
   alertCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: '16px',
-    border: '2px solid #EA580C',
+    borderRadius: 'var(--radius-2xl)',
+    border: '1px solid var(--border)',
     padding: 'clamp(1.25rem, 3.5vw, 2.5rem)',
-    maxWidth: '620px',
+    maxWidth: '580px',
     width: '100%',
     textAlign: 'center',
-    boxShadow: '0 8px 24px rgba(234, 88, 12, 0.12)'
+    boxShadow: 'var(--shadow-sheet)'
   },
   timerCircle: {
     width: '68px',
     height: '68px',
     borderRadius: '50%',
-    backgroundColor: '#FFF7ED',
-    border: '4px solid #EA580C',
+    backgroundColor: 'var(--primary-soft)',
+    border: '3px solid var(--primary)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -126,14 +150,14 @@ const styles = {
     fontFamily: "'Plus Jakarta Sans', sans-serif",
     fontSize: '1.4rem',
     fontWeight: '800',
-    color: '#EA580C'
+    color: 'var(--primary)'
   },
   screenBadge: {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#EA580C',
-    backgroundColor: '#FFF7ED',
+    color: 'var(--primary)',
+    backgroundColor: 'var(--primary-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.75rem'
@@ -152,10 +176,11 @@ const styles = {
     lineHeight: '1.5'
   },
   jobCard: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
     padding: 'clamp(1rem, 2.5vw, 1.25rem)',
-    border: '1px solid #E2E8F0',
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-soft)',
     textAlign: 'left',
     marginBottom: '1.5rem'
   },
@@ -178,8 +203,8 @@ const styles = {
     textAlign: 'right'
   },
   jobBadge: {
-    color: '#EA580C',
-    backgroundColor: '#FFF7ED',
+    color: 'var(--primary)',
+    backgroundColor: 'var(--primary-soft)',
     padding: '0.2rem 0.5rem',
     borderRadius: '6px',
     fontWeight: '700',
@@ -187,7 +212,7 @@ const styles = {
   },
   divider: {
     height: '1px',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: 'var(--border)',
     margin: '0.75rem 0'
   },
   payoutRow: {
@@ -205,7 +230,7 @@ const styles = {
   payoutVal: {
     fontFamily: "'Plus Jakarta Sans', sans-serif",
     fontSize: '1.35rem',
-    color: '#059669',
+    color: 'var(--success)',
     fontWeight: '800'
   },
   actions: {
@@ -213,20 +238,20 @@ const styles = {
     gap: '0.75rem'
   },
   acceptButton: {
-    flex: 1.3,
+    flex: 1.5,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.5rem',
     minHeight: '48px',
     padding: '0.85rem 1.25rem',
-    backgroundColor: '#059669',
-    color: '#FFFFFF',
+    backgroundColor: 'var(--success)',
+    color: 'var(--success-foreground)',
     fontWeight: '700',
     fontSize: '0.9rem',
     borderRadius: '12px',
     textDecoration: 'none',
-    boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)'
+    boxShadow: '0 4px 12px rgba(22, 163, 74, 0.25)'
   },
   declineButton: {
     flex: 1,
@@ -236,13 +261,13 @@ const styles = {
     gap: '0.4rem',
     minHeight: '48px',
     padding: '0.75rem 1.25rem',
-    backgroundColor: '#FEF2F2',
-    color: '#EF4444',
+    backgroundColor: 'var(--muted)',
+    color: 'var(--foreground)',
     fontWeight: '600',
     fontSize: '0.875rem',
     borderRadius: '12px',
     textDecoration: 'none',
-    border: '1px solid #FECACA'
+    border: '1px solid var(--border)'
   }
 };
 

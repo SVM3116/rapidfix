@@ -48,12 +48,12 @@ export default function MobileContainer({
   // ───────────────────────────────────────────────────────────────────────────
   const outerWrapperStyle = {
     width: '100%',
-    minHeight: 'calc(100vh - 65px)', // Deducts Navbar height
+    minHeight: 'calc(100vh - 65px)',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'flex-start',
     padding: '16px 12px 32px 12px',
-    backgroundColor: 'var(--bg-page)',
+    backgroundColor: 'var(--canvas)',
     boxSizing: 'border-box'
   };
 
@@ -62,15 +62,15 @@ export default function MobileContainer({
   // ───────────────────────────────────────────────────────────────────────────
   const mobileFrameStyle = {
     width: '100%',
-    maxWidth: maxWidth,
-    backgroundColor: 'var(--bg-card)',
-    borderRadius: asPhoneCard ? 'var(--radius-2xl)' : '0',
-    border: asPhoneCard ? '1px solid var(--border-subtle)' : 'none',
-    boxShadow: asPhoneCard ? 'var(--shadow-md)' : 'none',
+    maxWidth: maxWidth || '420px',
+    backgroundColor: 'var(--card)',
+    borderRadius: asPhoneCard ? 'var(--radius-3xl)' : '0',
+    border: asPhoneCard ? '1px solid var(--border)' : 'none',
+    boxShadow: asPhoneCard ? 'var(--shadow-app)' : 'none',
     overflow: 'hidden',
     display: 'flex',
     flexDirection: 'column',
-    minHeight: '620px',
+    minHeight: '680px',
     boxSizing: 'border-box',
     ...style
   };

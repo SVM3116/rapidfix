@@ -54,46 +54,41 @@ export default function Badge({
     switch (variant) {
       case 'success':
         return {
-          backgroundColor: 'var(--green-50)',
-          color: 'var(--green-700)',
-          border: '1px solid #A7F3D0',
-          dotColor: 'var(--green-500)'
+          backgroundColor: 'var(--success-soft)',
+          color: 'var(--success)',
+          border: '1px solid #BBF7D0',
+          dotColor: 'var(--success)'
         };
+      case 'safety':
       case 'warning':
         return {
-          backgroundColor: 'var(--amber-50)',
-          color: 'var(--amber-700)',
-          border: '1px solid #FDE68A',
-          dotColor: 'var(--amber-500)'
+          backgroundColor: 'var(--safety-soft)',
+          color: 'var(--safety-strong)',
+          border: '1px solid #BFDBFE',
+          dotColor: 'var(--safety)'
         };
       case 'danger':
         return {
-          backgroundColor: 'var(--red-50)',
-          color: 'var(--red-700)',
-          border: '1px solid #FECACA',
-          dotColor: 'var(--red-500)'
+          backgroundColor: 'rgba(220, 38, 38, 0.08)',
+          color: 'var(--destructive)',
+          border: '1px solid rgba(220, 38, 38, 0.2)',
+          dotColor: 'var(--destructive)'
         };
       case 'info':
-        return {
-          backgroundColor: 'var(--blue-50)',
-          color: 'var(--blue-700)',
-          border: '1px solid #BFDBFE',
-          dotColor: 'var(--blue-500)'
-        };
       case 'primary':
         return {
-          backgroundColor: 'var(--primary-50)',
-          color: 'var(--primary-700)',
-          border: '1px solid #FED7AA',
-          dotColor: 'var(--primary-500)'
+          backgroundColor: 'var(--primary-soft)',
+          color: 'var(--primary)',
+          border: '1px solid #DBEAFE',
+          dotColor: 'var(--primary)'
         };
       case 'neutral':
       default:
         return {
-          backgroundColor: 'var(--slate-100)',
-          color: 'var(--slate-700)',
-          border: '1px solid var(--slate-200)',
-          dotColor: 'var(--slate-400)'
+          backgroundColor: 'var(--muted)',
+          color: 'var(--muted-foreground)',
+          border: '1px solid var(--border)',
+          dotColor: 'var(--muted-foreground)'
         };
     }
   };

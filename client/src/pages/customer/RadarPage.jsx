@@ -17,6 +17,18 @@ export default function RadarPage() {
           </p>
         </div>
 
+        {/* Animated Concentric Radar Scanner (From Demo) */}
+        <div style={{ margin: '1.5rem auto', display: 'flex', justifyContent: 'center' }}>
+          <div className="radar">
+            <span />
+            <span />
+            <span />
+            <div>
+              <Radio size={28} />
+            </div>
+          </div>
+        </div>
+
         {/* Responsive Telemetry & Matching Matrix */}
         <div className="responsive-grid-2" style={{ marginBottom: '1.5rem', textAlign: 'left' }}>
           <div style={styles.specBox}>
@@ -68,7 +80,7 @@ const styles = {
     width: '60px',
     height: '60px',
     borderRadius: '50%',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -78,8 +90,8 @@ const styles = {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#059669',
-    backgroundColor: '#ECFDF5',
+    color: 'var(--primary)',
+    backgroundColor: 'var(--primary-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.5rem'
@@ -99,10 +111,11 @@ const styles = {
     lineHeight: '1.5'
   },
   specBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
     padding: '1.25rem',
-    border: '1px solid #E2E8F0',
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-soft)',
     display: 'flex',
     flexDirection: 'column',
     gap: '0.5rem'
@@ -126,12 +139,12 @@ const styles = {
     justifyContent: 'center',
     gap: '0.5rem',
     padding: '0.75rem 1.5rem',
-    backgroundColor: '#059669',
-    color: '#FFFFFF',
-    fontWeight: '600',
+    backgroundColor: 'var(--primary)',
+    color: 'var(--primary-foreground)',
+    fontWeight: '700',
     borderRadius: '12px',
     textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(5, 150, 105, 0.25)',
+    boxShadow: 'var(--shadow-soft)',
     transition: 'all 0.15s ease'
   },
   secondaryButton: {

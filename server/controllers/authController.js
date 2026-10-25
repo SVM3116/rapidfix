@@ -201,13 +201,14 @@ const verifyOtp = async (req, res, next) => {
         if (fcmToken) account.fcmToken = fcmToken;
         await account.save();
       } else {
+        const isTestMechanic = phone === '+919876543210' || phone === '+919999999999';
         account = await Mechanic.create({
           phone,
           firebaseUID,
           fcmToken: fcmToken || '',
-          name: 'Mechanic Partner',
-          verificationStatus: 'verified',
-          isVerified: true,
+          name: isTestMechanic ? 'Test Mechanic Raju' : 'Mechanic Partner',
+          verificationStatus: isTestMechanic ? 'approved' : 'pending',
+          isVerified: isTestMechanic,
         });
       }
     } else if (targetRole === 'admin') {
@@ -269,6 +270,7 @@ const verifyOtp = async (req, res, next) => {
         phone:           account.phone,
         role:            account.role || targetRole,
         isPhoneVerified: account.isPhoneVerified || true,
+        walletBalance:   account.walletBalance !== undefined ? account.walletBalance : 0,
         ...(targetRole === 'mechanic' && {
           verificationStatus: account.verificationStatus,
           isVerified:         account.isVerified,
@@ -549,12 +551,180 @@ const adminLogin = async (req, res, next) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// EXPORT ALL CONTROLLERS
+// CONTROLLER 7: updateProfile
 // ─────────────────────────────────────────────────────────────────────────────
 /**
- * These are imported in authRoutes.js:
- *   const { verifyOtp, getMe, refreshToken, logout, getDevToken, adminLogin } = require('../controllers/authController');
+ * PATCH /api/auth/profile
+ * PUT   /api/auth/profile
+ * Protected by: authMiddleware (JWT required)
+ * 
+ * Allows users and mechanics to update identity details (e.g. name, email, profilePhoto).
+ * Crucial for Day 21 Customer Profile Gate (interception of first-time users lacking name/email).
  */
+const updateProfile = async (req, res, next) => {
+  try {
+    const { id, role } = req.user;
+    const { name, email, profilePhoto } = req.body;
+
+    const updates = {};
+    if (typeof name === 'string') updates.name = name.trim();
+    if (typeof email === 'string') {
+      const trimmedEmail = email.trim().toLowerCase();
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (trimmedEmail && !emailRegex.test(trimmedEmail)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid email address format',
+        });
+      }
+      updates.email = trimmedEmail;
+    }
+    if (typeof profilePhoto === 'string') updates.profilePhoto = profilePhoto;
+
+    let updatedAccount;
+    if (role === 'mechanic') {
+      updatedAccount = await Mechanic.findByIdAndUpdate(
+        id,
+        { $set: updates },
+        { new: true, runValidators: true }
+      ).select('-fcmToken');
+    } else {
+      updatedAccount = await User.findByIdAndUpdate(
+        id,
+        { $set: updates },
+        { new: true, runValidators: true }
+      ).select('-firebaseUID -password');
+    }
+
+    if (!updatedAccount) {
+      return res.status(404).json({
+        success: false,
+        message: 'Account not found',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
+      user: updatedAccount,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 8: getSavedAddresses
+// ─────────────────────────────────────────────────────────────────────────────
+const getSavedAddresses = async (req, res, next) => {
+  try {
+    const { id, role } = req.user;
+    if (role !== 'user') {
+      return res.status(200).json({ success: true, addresses: [] });
+    }
+
+    const user = await User.findById(id).select('savedLocations');
+    res.status(200).json({
+      success: true,
+      addresses: user?.savedLocations || [],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 9: addSavedAddress
+// ─────────────────────────────────────────────────────────────────────────────
+const addSavedAddress = async (req, res, next) => {
+  try {
+    const { id, role } = req.user;
+    if (role !== 'user') {
+      return res.status(403).json({
+        success: false,
+        message: 'Only customers can manage saved locations',
+      });
+    }
+
+    const { label, address, landmark, coordinates } = req.body;
+    if (!address) {
+      return res.status(400).json({
+        success: false,
+        message: 'Address text is required',
+      });
+    }
+
+    let coords = [0, 0];
+    if (Array.isArray(coordinates) && coordinates.length === 2) {
+      coords = [Number(coordinates[0]), Number(coordinates[1])];
+    } else if (coordinates && typeof coordinates === 'object') {
+      const lng = coordinates.lng ?? coordinates.longitude ?? 0;
+      const lat = coordinates.lat ?? coordinates.latitude ?? 0;
+      coords = [Number(lng), Number(lat)];
+    }
+
+    const newLocation = {
+      label: label ? label.trim() : 'Saved Location',
+      address: address.trim(),
+      landmark: landmark ? landmark.trim() : '',
+      coordinates: {
+        type: 'Point',
+        coordinates: coords,
+      },
+    };
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    user.savedLocations.push(newLocation);
+    await user.save();
+
+    res.status(201).json({
+      success: true,
+      message: 'Location saved successfully',
+      addresses: user.savedLocations,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 10: deleteSavedAddress
+// ─────────────────────────────────────────────────────────────────────────────
+const deleteSavedAddress = async (req, res, next) => {
+  try {
+    const { id, role } = req.user;
+    if (role !== 'user') {
+      return res.status(403).json({ success: false, message: 'Only customers can manage saved locations' });
+    }
+
+    const { addressId } = req.params;
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    user.savedLocations = user.savedLocations.filter(
+      (loc) => loc._id.toString() !== addressId
+    );
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Saved location deleted successfully',
+      addresses: user.savedLocations,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// EXPORT ALL CONTROLLERS
+// ─────────────────────────────────────────────────────────────────────────────
 module.exports = {
   verifyOtp,
   getMe,
@@ -562,4 +732,8 @@ module.exports = {
   logout,
   getDevToken,
   adminLogin,
+  updateProfile,
+  getSavedAddresses,
+  addSavedAddress,
+  deleteSavedAddress,
 };

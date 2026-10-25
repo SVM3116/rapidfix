@@ -8,7 +8,7 @@ export default function HistoryPage() {
       <div className="responsive-card" style={styles.card}>
         <div style={styles.header}>
           <div style={styles.iconCircle}>
-            <Car size={32} color="#1D4ED8" />
+            <Car size={32} color="var(--primary)" />
           </div>
           <span style={styles.screenBadge}>Stitch Screen 7 • Day 26</span>
           <h1 style={styles.title}>Saved Vehicles & Service Garage</h1>
@@ -70,7 +70,7 @@ const styles = {
     width: '60px',
     height: '60px',
     borderRadius: '50%',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -80,8 +80,8 @@ const styles = {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#1D4ED8',
-    backgroundColor: '#EFF6FF',
+    color: 'var(--primary)',
+    backgroundColor: 'var(--primary-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.5rem'
@@ -101,9 +101,10 @@ const styles = {
     lineHeight: '1.5'
   },
   vehicleCard: {
-    backgroundColor: '#F8FAFC',
-    border: '1px solid #E2E8F0',
-    borderRadius: '12px',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid var(--border)',
+    borderRadius: 'var(--radius-xl)',
+    boxShadow: 'var(--shadow-soft)',
     padding: '1.25rem',
     textAlign: 'left',
     display: 'flex',
@@ -127,24 +128,25 @@ const styles = {
   },
   vehicleServiceDate: {
     fontSize: '0.75rem',
-    color: '#059669',
+    color: 'var(--success)',
     fontWeight: '600',
     margin: 0
   },
   defaultBadge: {
     fontSize: '0.7rem',
     fontWeight: '700',
-    color: '#059669',
-    backgroundColor: '#ECFDF5',
+    color: 'var(--success)',
+    backgroundColor: 'var(--success-soft)',
     padding: '0.2rem 0.5rem',
     borderRadius: '9999px',
-    border: '1px solid #A7F3D0'
+    border: '1px solid #BBF7D0'
   },
   specBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
     padding: '1.25rem',
-    border: '1px solid #E2E8F0',
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-soft)',
     textAlign: 'left',
     display: 'flex',
     flexDirection: 'column',
@@ -169,12 +171,12 @@ const styles = {
     justifyContent: 'center',
     gap: '0.5rem',
     padding: '0.75rem 1.5rem',
-    backgroundColor: '#EA580C',
-    color: '#FFFFFF',
-    fontWeight: '600',
+    backgroundColor: 'var(--primary)',
+    color: 'var(--primary-foreground)',
+    fontWeight: '700',
     borderRadius: '12px',
     textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)',
+    boxShadow: 'var(--shadow-soft)',
     transition: 'all 0.15s ease'
   },
   secondaryButton: {

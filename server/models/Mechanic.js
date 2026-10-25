@@ -372,10 +372,21 @@ const MechanicSchema = new mongoose.Schema(
       // Shown on mechanic's profile — gives users confidence
     },
 
+    workshopName: {
+      type: String,
+      trim: true,
+      // Synonymous with shopName for enterprise administrative query compatibility
+    },
+
     shopAddress: {
       type: String,
       // Their garage/workshop address
       // Not their real-time location — this is their base location
+    },
+
+    address: {
+      type: String,
+      // Base garage/workshop address
     },
 
     // ── SECTION 3: DOCUMENTS ──────────────────────────────────────────────────

@@ -331,7 +331,7 @@ export default function LoginPage() {
           <div style={styles.heroStatusBadge}>
             <PulseDot color="success" size="sm" pulse />
             <span style={styles.heroStatusText}>
-              24/7 Roadside Emergency Fleet • Active Across 40+ Indian Cities
+              24/7 Roadside Emergency Fleet • Real-Time GPS Tracking
             </span>
           </div>
 
@@ -339,24 +339,24 @@ export default function LoginPage() {
             Fastest Roadside Emergency Assistance in India.
           </h1>
           <p style={styles.heroMainSubtitle}>
-            Stranded on the highway or in city traffic with a flat tyre, dead battery, empty tank, or EV breakdown? Certified mechanics dispatched to your precise GPS location in 12 minutes with 100% upfront pricing.
+            Stranded on the highway or in city traffic with a flat tyre, dead battery, empty tank, or EV breakdown? Verified mechanics dispatched to your precise GPS location with 100% upfront pricing.
           </p>
 
           {/* 4 Emergency Service Rate Card Tiles */}
           <div style={styles.heroServicesGrid}>
             <div style={styles.heroServiceCard}>
               <div style={styles.heroServiceIconWrapper}>
-                <Car size={20} color="#EA580C" />
+                <Car size={20} color="var(--primary)" />
               </div>
               <div>
                 <p style={styles.heroServiceName}>Flat Tyre & Puncture</p>
-                <p style={styles.heroServicePrice}>From ₹250 • 12 min dispatch</p>
+                <p style={styles.heroServicePrice}>From ₹250 • Quick dispatch</p>
               </div>
             </div>
 
             <div style={styles.heroServiceCard}>
               <div style={styles.heroServiceIconWrapper}>
-                <Zap size={20} color="#D97706" />
+                <Zap size={20} color="var(--primary)" />
               </div>
               <div>
                 <p style={styles.heroServiceName}>Battery Jumpstart</p>
@@ -366,7 +366,7 @@ export default function LoginPage() {
 
             <div style={styles.heroServiceCard}>
               <div style={styles.heroServiceIconWrapper}>
-                <Fuel size={20} color="#1D4ED8" />
+                <Fuel size={20} color="var(--primary)" />
               </div>
               <div>
                 <p style={styles.heroServiceName}>On-Demand Fuel</p>
@@ -376,7 +376,7 @@ export default function LoginPage() {
 
             <div style={styles.heroServiceCard}>
               <div style={styles.heroServiceIconWrapper}>
-                <Truck size={20} color="#059669" />
+                <Truck size={20} color="var(--primary)" />
               </div>
               <div>
                 <p style={styles.heroServiceName}>Towing & EV Boost</p>
@@ -388,30 +388,30 @@ export default function LoginPage() {
           {/* 4 Key Platform Trust Metrics */}
           <div style={styles.heroMetricsRow}>
             <div style={styles.heroMetricItem}>
-              <p style={styles.heroMetricVal}>12 Mins</p>
-              <p style={styles.heroMetricLabel}>Avg Arrival Time</p>
+              <p style={styles.heroMetricVal}>Live GPS</p>
+              <p style={styles.heroMetricLabel}>Real-Time Tracking</p>
             </div>
             <div style={styles.heroMetricDivider} />
             <div style={styles.heroMetricItem}>
-              <p style={styles.heroMetricVal}>15,000+</p>
-              <p style={styles.heroMetricLabel}>Certified Mechanics</p>
+              <p style={styles.heroMetricVal}>Verified</p>
+              <p style={styles.heroMetricLabel}>Aadhaar & DL Fleet</p>
             </div>
             <div style={styles.heroMetricDivider} />
             <div style={styles.heroMetricItem}>
-              <p style={styles.heroMetricVal}>₹0</p>
-              <p style={styles.heroMetricLabel}>Surge / Extortion</p>
+              <p style={styles.heroMetricVal}>Upfront</p>
+              <p style={styles.heroMetricLabel}>Zero Surge Pricing</p>
             </div>
             <div style={styles.heroMetricDivider} />
             <div style={styles.heroMetricItem}>
-              <p style={styles.heroMetricVal}>IRDAI</p>
-              <p style={styles.heroMetricLabel}>Approved Claims</p>
+              <p style={styles.heroMetricVal}>GST</p>
+              <p style={styles.heroMetricLabel}>Tax Invoices</p>
             </div>
           </div>
 
           {/* Statutory 24/7 Toll-Free Emergency Dispatch Card */}
           <div style={styles.heroHelpBox}>
             <div style={styles.heroHelpIconBox}>
-              <Phone size={18} color="#EA580C" />
+              <Phone size={18} color="var(--primary)" />
             </div>
             <div>
               <p style={styles.heroHelpTitle}>
@@ -427,7 +427,7 @@ export default function LoginPage() {
         {/* ─── RIGHT COLUMN: LOGIN & ROLE SWITCHER INTERACTIVE CARD ────────── */}
         <div style={styles.loginCard} className="responsive-card login-card-frame">
           <div style={styles.screenContent} className="mobile-screen-content">
-            
+
             {/* Header: Brand Logo & Title */}
             <div style={styles.header}>
               <div style={styles.logoBadge}>
@@ -630,8 +630,8 @@ export default function LoginPage() {
             {/* Trust Pillars & Emergency Support */}
             <div style={styles.footerSection}>
               <div style={styles.trustBadgesRow}>
-                <Badge variant="success" icon={ShieldCheck} size="sm">Govt Verified</Badge>
-                <Badge variant="warning" icon={Clock} size="sm">12-Min Arrival</Badge>
+                <Badge variant="success" icon={ShieldCheck} size="sm">KYC Verified</Badge>
+                <Badge variant="warning" icon={Clock} size="sm">Live GPS ETA</Badge>
                 <Badge variant="info" icon={Coins} size="sm">Upfront Pricing</Badge>
               </div>
 
@@ -746,7 +746,7 @@ const styles = {
     fontFamily: 'var(--font-heading)',
     fontSize: '18px',
     fontWeight: 800,
-    color: 'var(--primary-600)',
+    color: 'var(--primary)',
     margin: '0 0 2px 0'
   },
   heroMetricLabel: {
@@ -765,8 +765,8 @@ const styles = {
     display: 'flex',
     alignItems: 'flex-start',
     gap: '12px',
-    backgroundColor: '#FFF7ED',
-    border: '1px solid #FED7AA',
+    backgroundColor: 'var(--primary-soft)',
+    border: '1px solid #BFDBFE',
     borderRadius: 'var(--radius-lg)',
     padding: '12px 14px'
   },
@@ -785,13 +785,13 @@ const styles = {
     fontFamily: 'var(--font-heading)',
     fontSize: '13px',
     fontWeight: 700,
-    color: '#9A3412',
+    color: 'var(--primary)',
     margin: '0 0 2px 0'
   },
   heroHelpSub: {
     fontFamily: 'var(--font-body)',
     fontSize: '11px',
-    color: '#B45309',
+    color: 'var(--muted-foreground)',
     margin: 0,
     lineHeight: 1.4
   },
@@ -888,7 +888,8 @@ const styles = {
   },
   activeRolePill: {
     backgroundColor: '#FFFFFF',
-    color: 'var(--primary-600)',
+    color: 'var(--primary)',
+    fontWeight: 800,
     boxShadow: '0 2px 8px rgba(15, 23, 42, 0.08)'
   },
   formSection: {
@@ -1021,8 +1022,8 @@ const styles = {
     transition: 'all 0.15s ease'
   },
   otpBoxFilled: {
-    borderColor: 'var(--primary-500)',
-    backgroundColor: 'var(--primary-50)'
+    borderColor: 'var(--primary)',
+    backgroundColor: 'var(--primary-soft)'
   },
   resendRow: {
     display: 'flex',
@@ -1040,8 +1041,8 @@ const styles = {
     alignItems: 'center',
     gap: '6px',
     fontSize: '13px',
-    fontWeight: 600,
-    color: 'var(--primary-600)',
+    fontWeight: 700,
+    color: 'var(--primary)',
     backgroundColor: 'transparent',
     border: 'none',
     cursor: 'pointer'

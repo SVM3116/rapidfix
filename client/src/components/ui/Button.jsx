@@ -63,47 +63,57 @@ export default function Button({
   // ───────────────────────────────────────────────────────────────────────────
   // 1. VARIANT COLOR & ELEVATION RESOLUTION
   // ───────────────────────────────────────────────────────────────────────────
+  // 1. VARIANT COLOR RESOLUTION
+  // ───────────────────────────────────────────────────────────────────────────
   const getVariantStyles = () => {
     switch (variant) {
       case 'primary':
         return {
-          backgroundColor: 'var(--primary-500)',
-          color: '#FFFFFF',
+          backgroundColor: 'var(--primary)',
+          color: 'var(--primary-foreground)',
           border: 'none',
-          boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)'
+          boxShadow: 'var(--shadow-soft)'
+        };
+      case 'safety':
+      case 'emergency':
+        return {
+          backgroundColor: 'var(--safety)',
+          color: 'var(--safety-foreground)',
+          border: 'none',
+          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.2)'
         };
       case 'secondary':
         return {
-          backgroundColor: 'var(--bg-card)',
-          color: 'var(--slate-800)',
-          border: '1px solid var(--border-subtle)',
+          backgroundColor: 'var(--card)',
+          color: 'var(--foreground)',
+          border: '1px solid var(--border)',
           boxShadow: 'var(--shadow-xs)'
         };
       case 'danger':
         return {
-          backgroundColor: 'var(--red-500)',
+          backgroundColor: 'var(--destructive)',
           color: '#FFFFFF',
           border: 'none',
-          boxShadow: '0 2px 8px rgba(220, 38, 38, 0.25)'
+          boxShadow: '0 2px 8px rgba(220, 38, 38, 0.2)'
         };
       case 'ghost':
         return {
           backgroundColor: 'transparent',
-          color: 'var(--slate-700)',
+          color: 'var(--foreground)',
           border: 'none'
         };
       case 'outline':
         return {
           backgroundColor: 'transparent',
-          color: 'var(--primary-500)',
-          border: '1.5px solid var(--primary-500)'
+          color: 'var(--foreground)',
+          border: '1.5px solid var(--border)'
         };
       case 'success':
         return {
-          backgroundColor: 'var(--green-500)',
-          color: '#FFFFFF',
+          backgroundColor: 'var(--success)',
+          color: 'var(--success-foreground)',
           border: 'none',
-          boxShadow: '0 2px 8px rgba(5, 150, 105, 0.25)'
+          boxShadow: '0 2px 8px rgba(22, 163, 74, 0.25)'
         };
       default:
         return {};

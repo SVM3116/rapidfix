@@ -125,6 +125,13 @@ const SavedLocationSchema = new mongoose.Schema({
     // Example: "123, 5th Cross, Koramangala, Bangalore - 560034"
   },
 
+  landmark: {
+    type: String,
+    trim: true,
+    // Highway milestone, toll plaza, cross road, or nearest landmark
+    // Example: "Opposite HP Petrol Bunk, NH 44 Mile 12"
+  },
+
   coordinates: {
     type: {
       type: String,
@@ -246,6 +253,12 @@ const UserSchema = new mongoose.Schema(
       // Admin can set this to false to block a user
     },
 
+    isBlocked: {
+      type: Boolean,
+      default: false,
+      // true = account has been suspended by platform administration
+    },
+
     isPhoneVerified: {
       type: Boolean,
       default: false,
@@ -291,6 +304,13 @@ const UserSchema = new mongoose.Schema(
       max: 5,
       // Average rating this user gives to mechanics
       // Recalculated whenever user submits a new rating
+    },
+
+    walletBalance: {
+      type: Number,
+      default: 0,
+      min: [0, 'Wallet balance cannot be negative'],
+      // Stored user in-app wallet balance for emergency cashless service payments
     },
   },
 

@@ -63,4 +63,29 @@ const uploadMechanicDocs = multer({
   { name: 'vehicleRC', maxCount: 1 }, // Optional
 ]);
 
-module.exports = { uploadSingle, uploadMechanicDocs };
+// ─── File Filter: Breakdown Issue Media (Images, Videos, Audio Notes) ──────
+const requestMediaFilter = (req, file, cb) => {
+  const allowedExts = /jpeg|jpg|png|webp|heic|mp4|webm|mov|mkv|mp3|wav|ogg|m4a|aac/;
+  const ext = path.extname(file.originalname).toLowerCase().replace('.', '');
+  const isValidExt = allowedExts.test(ext);
+
+  // Validate mime type prefixes
+  const isImage = file.mimetype.startsWith('image/');
+  const isVideo = file.mimetype.startsWith('video/');
+  const isAudio = file.mimetype.startsWith('audio/') || file.mimetype === 'video/webm';
+
+  if (isValidExt || isImage || isVideo || isAudio) {
+    cb(null, true);
+  } else {
+    cb(new Error('Only image, video, and audio files are allowed for breakdown reports'), false);
+  }
+};
+
+// Breakdown issue media upload: accepts images, video, audio up to 25MB
+const uploadRequestMedia = multer({
+  storage,
+  fileFilter: requestMediaFilter,
+  limits: { fileSize: 25 * 1024 * 1024 }, // 25MB max
+});
+
+module.exports = { uploadSingle, uploadMechanicDocs, uploadRequestMedia };

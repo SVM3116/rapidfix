@@ -78,31 +78,43 @@ export default function Card({
   // ───────────────────────────────────────────────────────────────────────────
   const getVariantStyles = () => {
     switch (variant) {
+      case 'selected':
+        return {
+          backgroundColor: 'var(--primary-soft)',
+          border: '1.5px solid var(--primary)',
+          boxShadow: '0 0 0 1px var(--primary)'
+        };
+      case 'safety':
+        return {
+          backgroundColor: 'var(--safety-soft)',
+          border: '2px solid var(--safety)',
+          boxShadow: 'var(--shadow-soft)'
+        };
       case 'flat':
         return {
-          backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border-subtle)',
+          backgroundColor: 'var(--card)',
+          border: '1px solid var(--border)',
           boxShadow: 'none'
         };
       case 'accent':
         return {
-          backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border-subtle)',
-          borderLeft: '4px solid var(--primary-500)', // Priority dispatch accent
-          boxShadow: 'var(--shadow-sm)'
+          backgroundColor: 'var(--card)',
+          border: '1px solid var(--border)',
+          borderLeft: '4px solid var(--primary)',
+          boxShadow: 'var(--shadow-soft)'
         };
       case 'elevated':
         return {
-          backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border-subtle)',
+          backgroundColor: 'var(--card)',
+          border: '1px solid var(--border)',
           boxShadow: 'var(--shadow-lg)'
         };
       case 'default':
       default:
         return {
-          backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border-subtle)',
-          boxShadow: 'var(--shadow-md)'
+          backgroundColor: 'var(--card)',
+          border: '1px solid var(--border)',
+          boxShadow: 'var(--shadow-soft)'
         };
     }
   };
@@ -111,11 +123,10 @@ export default function Card({
   // 3. COMBINED COMPUTED STYLES WITH HOVER DYNAMICS
   // ───────────────────────────────────────────────────────────────────────────
   const cardStyle = {
-    borderRadius: 'var(--radius-xl)', // 16px Stitch card standard
+    borderRadius: 'var(--radius-xl)', // 16px to 20px demo card standard
     boxSizing: 'border-box',
     transition: 'transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease',
     cursor: interactive || onClick ? 'pointer' : 'default',
-    // 2px tactile lift on hover
     transform: (interactive || onClick) && isHovered ? 'translateY(-2px)' : 'none',
     boxShadow:
       (interactive || onClick) && isHovered
@@ -123,8 +134,8 @@ export default function Card({
         : getVariantStyles().boxShadow,
     borderColor:
       (interactive || onClick) && isHovered
-        ? 'var(--primary-300)'
-        : 'var(--border-subtle)',
+        ? 'var(--primary)'
+        : getVariantStyles().border ? undefined : 'var(--border)',
     ...getVariantStyles(),
     ...getPaddingStyles(),
     ...style

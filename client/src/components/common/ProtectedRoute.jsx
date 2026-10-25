@@ -116,7 +116,7 @@ export default function ProtectedRoute({ allowedRoles = [], children }) {
     console.warn(`Access Denied: Route requires [${allowedRoles.join(', ')}], but current role is '${role}'`);
 
     // Intelligent redirection based on user's legitimate role
-    if (role === 'customer') {
+    if (role === 'customer' || role === 'user') {
       return <Navigate to="/services" replace />;
     } else if (role === 'mechanic') {
       return <Navigate to="/mechanic/dashboard" replace />;

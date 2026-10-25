@@ -43,7 +43,7 @@ export default function RoleRoute({ allowedRoles = [], children }) {
   if (loading) {
     return (
       <div style={styles.loadingContainer}>
-        <Loader2 size={36} color="#EA580C" style={styles.spinner} />
+        <Loader2 size={36} color="var(--primary)" style={styles.spinner} />
         <p style={styles.loadingText}>Securing RapidFix session...</p>
       </div>
     );

@@ -27,10 +27,10 @@ import { Activity, Users, ShieldCheck, IndianRupee, ArrowRight, Clock, Radio, Ba
 
 export default function AdminOverviewPage() {
   const kpis = [
-    { label: 'Active Dispatches', val: '18 Live', color: '#1D4ED8', icon: Radio },
-    { label: 'Mechanics Online', val: '42 Active', color: '#0F172A', icon: Users },
-    { label: 'Avg Response ETA', val: '9.4 Mins', color: '#059669', icon: Clock },
-    { label: 'Platform GMV', val: '₹48,900', color: '#EA580C', icon: IndianRupee }
+    { label: 'Active Dispatches', val: '18 Live', color: 'var(--primary)', icon: Radio },
+    { label: 'Mechanics Online', val: '42 Active', color: 'var(--success)', icon: Users },
+    { label: 'Avg Response ETA', val: '9.4 Mins', color: 'var(--safety)', icon: Clock },
+    { label: 'Platform GMV', val: '₹48,900', color: 'var(--primary)', icon: IndianRupee }
   ];
 
   const telemetryFeatures = [
@@ -63,7 +63,7 @@ export default function AdminOverviewPage() {
           {/* Header Icon & Stitch Screen Badge */}
           <div style={styles.header}>
             <div style={styles.iconCircle}>
-              <Activity size={28} color="#1D4ED8" />
+              <Activity size={28} color="var(--primary)" />
             </div>
             <span style={styles.screenBadge}>Stitch Screen 14 • Day 25</span>
             <h1 style={styles.title}>Admin Platform Overview & KPIs</h1>
@@ -96,7 +96,7 @@ export default function AdminOverviewPage() {
               return (
                 <div key={idx} style={styles.featCard}>
                   <div style={styles.featIconBox}>
-                    <IconComp size={16} color="#1D4ED8" />
+                    <IconComp size={16} color="var(--primary)" />
                   </div>
                   <div>
                     <h4 style={styles.featTitle}>{feat.title}</h4>
@@ -129,16 +129,16 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     padding: 'clamp(1rem, 3vw, 2.5rem) 1rem',
-    backgroundColor: '#FAF8FF'
+    backgroundColor: 'var(--canvas)'
   },
   mainCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: '16px',
-    border: '1px solid #E2E8F0',
+    borderRadius: 'var(--radius-xl)',
+    border: '1px solid var(--border)',
     padding: 'clamp(1.25rem, 3.5vw, 2.5rem)',
     maxWidth: '860px',
     width: '100%',
-    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)'
+    boxShadow: 'var(--shadow-soft)'
   },
   header: {
     textAlign: 'center',
@@ -148,7 +148,7 @@ const styles = {
     width: '56px',
     height: '56px',
     borderRadius: '50%',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -158,8 +158,8 @@ const styles = {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '700',
-    color: '#1D4ED8',
-    backgroundColor: '#EFF6FF',
+    color: 'var(--primary)',
+    backgroundColor: 'var(--primary-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.75rem'
@@ -173,17 +173,18 @@ const styles = {
   },
   subtitle: {
     fontSize: 'clamp(0.8rem, 1.8vw, 0.9rem)',
-    color: '#64748B',
+    color: 'var(--muted-foreground)',
     maxWidth: '560px',
     margin: '0 auto',
     lineHeight: '1.5'
   },
   kpiCard: {
-    backgroundColor: '#F8FAFC',
-    border: '1px solid #E2E8F0',
-    borderRadius: '12px',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid var(--border)',
+    borderRadius: 'var(--radius-lg)',
     padding: '0.85rem',
-    textAlign: 'left'
+    textAlign: 'left',
+    boxShadow: 'var(--shadow-soft)'
   },
   kpiHeader: {
     display: 'flex',
@@ -208,17 +209,18 @@ const styles = {
     display: 'flex',
     alignItems: 'flex-start',
     gap: '0.75rem',
-    backgroundColor: '#F8FAFC',
-    borderRadius: '10px',
-    border: '1px solid #E2E8F0',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-md)',
+    border: '1px solid var(--border)',
     padding: '0.85rem',
-    textAlign: 'left'
+    textAlign: 'left',
+    boxShadow: 'var(--shadow-soft)'
   },
   featIconBox: {
     width: '32px',
     height: '32px',
     borderRadius: '8px',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -233,7 +235,7 @@ const styles = {
   },
   featDesc: {
     fontSize: '0.75rem',
-    color: '#64748B',
+    color: 'var(--muted-foreground)',
     margin: 0,
     lineHeight: '1.35'
   },
@@ -249,13 +251,13 @@ const styles = {
     gap: '0.5rem',
     minHeight: '48px',
     padding: '0.85rem 1.25rem',
-    backgroundColor: '#1D4ED8',
+    backgroundColor: 'var(--primary)',
     color: '#FFFFFF',
     fontWeight: '600',
     fontSize: '0.875rem',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-md)',
     textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(29, 78, 216, 0.25)'
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.12)'
   },
   secondaryButton: {
     flex: 1,
@@ -264,11 +266,12 @@ const styles = {
     justifyContent: 'center',
     minHeight: '48px',
     padding: '0.85rem 1.25rem',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid var(--border)',
     color: '#475569',
     fontWeight: '600',
     fontSize: '0.875rem',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-md)',
     textDecoration: 'none'
   }
 };

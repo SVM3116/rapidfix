@@ -48,14 +48,14 @@ export default function ActiveRepairPage() {
           <div style={styles.header}>
             <div style={{
               ...styles.iconCircle,
-              backgroundColor: pinVerified ? '#ECFDF5' : '#FFF7ED'
+              backgroundColor: pinVerified ? 'var(--success-soft)' : 'var(--primary-soft)'
             }}>
-              <KeyRound size={28} color={pinVerified ? '#059669' : '#EA580C'} />
+              <KeyRound size={28} color={pinVerified ? 'var(--success)' : 'var(--primary)'} />
             </div>
             <span style={{
               ...styles.screenBadge,
-              color: pinVerified ? '#059669' : '#EA580C',
-              backgroundColor: pinVerified ? '#ECFDF5' : '#FFF7ED'
+              color: pinVerified ? 'var(--success)' : 'var(--primary)',
+              backgroundColor: pinVerified ? 'var(--success-soft)' : 'var(--primary-soft)'
             }}>
               Stitch Screen 12 • Day 34
             </span>
@@ -99,7 +99,7 @@ export default function ActiveRepairPage() {
             /* Phase 2: Active Repair Dashboard (Responsive 2-Col Grid on Tablet/Desktop, 1-Col on Mobile) */
             <div style={styles.activeJobContainer}>
               <div style={styles.verifiedBanner}>
-                <CheckCircle2 size={18} color="#059669" />
+                <CheckCircle2 size={18} color="var(--success)" />
                 <span>HANDSHAKE PIN VERIFIED • VEHICLE & OWNER AUTHENTICATED ✓</span>
               </div>
 
@@ -107,7 +107,7 @@ export default function ActiveRepairPage() {
                 {/* Left Column: Active Stopwatch Telemetry */}
                 <div style={styles.stopwatchBox}>
                   <div style={styles.stopwatchHeader}>
-                    <Timer size={18} color="#EA580C" />
+                    <Timer size={18} color="var(--safety)" />
                     <span style={styles.stopwatchLabel}>ACTIVE LABOR DURATION</span>
                   </div>
                   <p style={styles.stopwatchClock}>00:14:35</p>
@@ -118,7 +118,7 @@ export default function ActiveRepairPage() {
                 <div style={styles.consumablesBox}>
                   <div style={styles.consumablesHeader}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <Package size={16} color="#1D4ED8" />
+                      <Package size={16} color="var(--primary)" />
                       <span style={styles.consumablesTitle}>Extra Consumables</span>
                     </div>
                     <button type="button" style={styles.addPartBtn}>
@@ -162,17 +162,17 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     padding: 'clamp(1rem, 3vw, 2.5rem) 1rem',
-    backgroundColor: '#FAF8FF'
+    backgroundColor: 'var(--canvas)'
   },
   repairCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: '16px',
-    border: '1px solid #E2E8F0',
+    borderRadius: 'var(--radius-xl)',
+    border: '1px solid var(--border)',
     padding: 'clamp(1.25rem, 3.5vw, 2.5rem)',
     maxWidth: '720px',
     width: '100%',
     textAlign: 'center',
-    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)'
+    boxShadow: 'var(--shadow-soft)'
   },
   header: {
     textAlign: 'center',
@@ -204,7 +204,7 @@ const styles = {
   },
   subtitle: {
     fontSize: 'clamp(0.8rem, 1.8vw, 0.9rem)',
-    color: '#64748B',
+    color: 'var(--muted-foreground)',
     maxWidth: '540px',
     margin: '0 auto',
     lineHeight: '1.5'
@@ -230,31 +230,32 @@ const styles = {
     height: '54px',
     fontSize: '1.75rem',
     fontWeight: '800',
-    fontFamily: "'Plus Jakarta Sans', sans-serif",
+    fontFamily: "'Plus Jakarta Sans', monospace",
     textAlign: 'center',
     letterSpacing: '0.4rem',
-    borderRadius: '12px',
-    border: '2px solid #EA580C',
-    color: '#0F172A',
-    backgroundColor: '#FFF7ED',
+    borderRadius: 'var(--radius-md)',
+    border: '2px solid var(--border)',
+    color: 'var(--foreground)',
+    backgroundColor: '#FFFFFF',
     outline: 'none',
-    boxSizing: 'border-box'
+    boxSizing: 'border-box',
+    boxShadow: 'var(--shadow-soft)'
   },
   verifyButton: {
     width: '100%',
     minHeight: '48px',
     padding: '0.85rem 1.25rem',
-    backgroundColor: '#EA580C',
+    backgroundColor: 'var(--primary)',
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: '0.9rem',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-md)',
     border: 'none',
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.5rem',
-    boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.15)',
     transition: 'all 0.15s ease'
   },
   activeJobContainer: {
@@ -266,9 +267,9 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.5rem',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: 'var(--success-soft)',
     border: '1px solid #A7F3D0',
-    borderRadius: '10px',
+    borderRadius: 'var(--radius-md)',
     padding: '0.65rem 1rem',
     fontSize: '0.78rem',
     fontWeight: '700',
@@ -277,14 +278,15 @@ const styles = {
     textAlign: 'center'
   },
   stopwatchBox: {
-    backgroundColor: '#0F172A',
-    borderRadius: '12px',
+    backgroundColor: 'var(--primary)',
+    borderRadius: 'var(--radius-lg)',
     padding: '1.25rem',
     textAlign: 'center',
     color: '#FFFFFF',
     display: 'flex',
     flexDirection: 'column',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.12)'
   },
   stopwatchHeader: {
     display: 'flex',
@@ -296,7 +298,7 @@ const styles = {
   stopwatchLabel: {
     fontSize: '0.68rem',
     fontWeight: '800',
-    color: '#FB923C',
+    color: '#93C5FD',
     letterSpacing: '0.05em'
   },
   stopwatchClock: {
@@ -312,13 +314,14 @@ const styles = {
     margin: 0
   },
   consumablesBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
-    border: '1px solid #E2E8F0',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-lg)',
+    border: '1px solid var(--border)',
     padding: '1.25rem',
     display: 'flex',
     flexDirection: 'column',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    boxShadow: 'var(--shadow-soft)'
   },
   consumablesHeader: {
     display: 'flex',
@@ -338,8 +341,8 @@ const styles = {
     padding: '0.3rem 0.6rem',
     fontSize: '0.75rem',
     fontWeight: '600',
-    backgroundColor: '#EFF6FF',
-    color: '#1D4ED8',
+    backgroundColor: 'var(--primary-soft)',
+    color: 'var(--primary)',
     border: '1px solid #BFDBFE',
     borderRadius: '6px',
     cursor: 'pointer'
@@ -350,7 +353,7 @@ const styles = {
     fontSize: '0.8rem',
     color: '#475569',
     padding: '0.4rem 0',
-    borderBottom: '1px dashed #E2E8F0'
+    borderBottom: '1px dashed var(--border)'
   },
   partPrice: {
     fontWeight: '700',
@@ -368,13 +371,13 @@ const styles = {
     gap: '0.5rem',
     minHeight: '48px',
     padding: '0.85rem 1.25rem',
-    backgroundColor: '#059669',
+    backgroundColor: 'var(--success)',
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: '0.9rem',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-md)',
     textDecoration: 'none',
-    boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)'
+    boxShadow: '0 4px 12px rgba(22, 163, 74, 0.25)'
   },
   secondaryButton: {
     flex: 1,
@@ -383,11 +386,12 @@ const styles = {
     justifyContent: 'center',
     minHeight: '48px',
     padding: '0.85rem 1.25rem',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid var(--border)',
     color: '#475569',
     fontWeight: '600',
     fontSize: '0.875rem',
-    borderRadius: '12px',
+    borderRadius: 'var(--radius-md)',
     textDecoration: 'none'
   }
 };

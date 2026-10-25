@@ -202,9 +202,10 @@ const styles = {
     lineHeight: '1.5'
   },
   stepItemCard: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
-    border: '1px solid #E2E8F0',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-soft)',
     padding: '1rem',
     textAlign: 'left'
   },
@@ -218,7 +219,7 @@ const styles = {
     width: '32px',
     height: '32px',
     borderRadius: '8px',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center'
@@ -226,8 +227,8 @@ const styles = {
   stepBadge: {
     fontSize: '0.7rem',
     fontWeight: '700',
-    color: '#1D4ED8',
-    backgroundColor: '#EFF6FF',
+    color: 'var(--primary)',
+    backgroundColor: 'var(--primary-soft)',
     padding: '0.15rem 0.5rem',
     borderRadius: '6px'
   },
@@ -238,7 +239,7 @@ const styles = {
     margin: '0 0 0.25rem'
   },
   stepNum: {
-    color: '#1D4ED8'
+    color: 'var(--primary)'
   },
   stepDesc: {
     fontSize: '0.78rem',
@@ -250,8 +251,8 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '0.6rem',
-    backgroundColor: '#ECFDF5',
-    border: '1px solid #A7F3D0',
+    backgroundColor: 'var(--success-soft)',
+    border: '1px solid #BBF7D0',
     borderRadius: '10px',
     padding: '0.75rem 1rem',
     marginBottom: '1.5rem',
@@ -259,7 +260,8 @@ const styles = {
   },
   slaText: {
     fontSize: '0.78rem',
-    color: '#065F46',
+    color: 'var(--success)',
+    fontWeight: '600',
     lineHeight: '1.4'
   },
   actions: {
@@ -274,13 +276,13 @@ const styles = {
     gap: '0.5rem',
     minHeight: '44px',
     padding: '0.75rem 1.25rem',
-    backgroundColor: '#1D4ED8',
-    color: '#FFFFFF',
-    fontWeight: '600',
+    backgroundColor: 'var(--primary)',
+    color: 'var(--primary-foreground)',
+    fontWeight: '700',
     fontSize: '0.875rem',
     borderRadius: '12px',
     textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(29, 78, 216, 0.25)'
+    boxShadow: 'var(--shadow-soft)'
   },
   secondaryButton: {
     flex: 1,

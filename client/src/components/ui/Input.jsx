@@ -81,8 +81,8 @@ export default function Input({
   const labelStyle = {
     fontFamily: 'var(--font-heading)',
     fontSize: '13px',
-    fontWeight: 600,
-    color: error ? 'var(--red-600)' : 'var(--slate-700)',
+    fontWeight: 700,
+    color: error ? 'var(--destructive)' : 'var(--foreground)',
     display: 'flex',
     alignItems: 'center',
     gap: '4px'
@@ -97,16 +97,16 @@ export default function Input({
     gap: '10px',
     height: '48px', // 48px touch target standard
     padding: '0 14px',
-    backgroundColor: disabled ? 'var(--slate-100)' : 'var(--bg-card)',
+    backgroundColor: disabled ? 'var(--muted)' : 'var(--card)',
     border: `1.5px solid ${
       error
-        ? 'var(--red-500)'
+        ? 'var(--destructive)'
         : isFocused
-        ? 'var(--primary-500)'
-        : 'var(--border-subtle)'
+        ? 'var(--primary)'
+        : 'var(--border)'
     }`,
-    borderRadius: 'var(--radius-lg)',
-    boxShadow: isFocused ? '0 0 0 3px rgba(234, 88, 12, 0.12)' : 'var(--shadow-xs)',
+    borderRadius: 'var(--radius-xl)',
+    boxShadow: isFocused ? '0 0 0 3px rgba(15, 23, 42, 0.08)' : 'none',
     transition: 'all 0.15s ease',
     boxSizing: 'border-box'
   };

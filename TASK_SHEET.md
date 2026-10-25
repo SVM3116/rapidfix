@@ -337,34 +337,120 @@
 ---
 
 ### Day 21 — Monday, 8 September 2026
-**Focus: User Dashboard & Breakdown Issue Picker (Stitch Screen 2 + EV Enhancement)**
-- [ ] Build `Screen 2: Breakdown Issue Picker` (`client/src/pages/BreakdownPicker.jsx`):
-  - [ ] Header with user vehicle badge, quick garage selector, and live location bar
-  - [ ] 6-card roadside emergency rate card grid with upfront pricing and illustrations:
-    - [ ] Flat Tyre Assistance (₹250 base)
-    - [ ] Battery Jumpstart (₹350 base)
-    - [ ] On-Demand Fuel Delivery (₹300 base)
-    - [ ] Towing Service (₹1200 base)
-    - [ ] Engine Overheating / Mechanical (₹700 base)
-    - [ ] Key Lockout Assistance (₹400 base)
-  - [ ] **Enhancement Integrated**: Electric Vehicle (EV) Rapid Assistance Card (Mobile DC Boost & Flatbed Tow with Wheel Dollies for immobilized EVs)
-  - [ ] Emergency SOS persistent button (opens native dialer / SMS with GPS coordinates)
-- [ ] On tile selection: store selected service in state and trigger confirmation sheet
-- [ ] Commit and push
+**Focus: Customer PWA Home Dashboard, Dedicated 2-Step Breakdown Selection, Multimedia Pipeline & Mobile BottomNav**
+- [x] **Customer Profile Gate (First-Time User Onboarding)**:
+  - [x] Intercept first-time users lacking `name` / `email` after OTP verification with a streamlined 10-second modal (`ProfileGateModal.jsx`)
+  - [x] Update profile via `PATCH /api/auth/profile` and direct `AuthContext` sync
+- [x] **Dual-Engine Geolocation & Address Selector Engine**:
+  - [x] Screen State 1 (Location Permission Prompt): GPS detect vs manual entry
+  - [x] Screen State 2 (Select Location Bottom Sheet): Autocomplete search + Saved Addresses
+  - [x] Screen State 3 (Interactive Map Pin Adjuster Modal): Draggable pin + reverse geocoding + highway landmark note
+  - [x] Dual-Engine fallback (Google Maps Platform + OpenStreetMap Nominatim fallback)
+- [x] **Navbar Mobile App / PWA Overhaul (`Navbar.jsx`)**:
+  - [x] Show full brand logo and title ONLY on Login screen.
+  - [x] On internal app views: show location pill (Left: `📍 BREAKDOWN SPOT ▾`) dedicated to location with `flex: 1`, `min-width: 0`, and text truncation (`text-overflow: ellipsis`).
+  - [x] Right side: Sleek user avatar circle (Option A: 34px primary border anchor, displaying user initial or user icon) with outside-click profile dropdown card, restoring visual balance with zero header overlap down to 320px.
+  - [x] Removed redundant notification bell (`🔔`) and loose helpline button (`📞`) from navbar to keep top bar focused, clean, and balanced.
+- [x] **Customer Home Hub Rebuild — Concept 1: Instant Action & Highway Safety (`ServicesPage.jsx`)**:
+  - [x] Auto-prompt location bottom sheet if breakdown coordinates are unset on launch.
+  - [x] Current Booking / Active Order Banner: Real-time status with 1-tap jump to active dispatch tracking.
+  - [x] Emergency 24x7 Roadside SOS banner with single authoritative `[Get help]` trigger connecting to 1033 (NHAI) & 112 (Police/Medical).
+  - [x] Primary Action Grid: "Book a Mechanic" (navigates to `/book-mechanic`) and "Order Fuel / Spares".
+  - [x] Common Breakdown Shortcuts: 6 clean 1-tap tiles (Flat Tyre ₹249, Battery Jump ₹299, Towing ₹799, Fuel Delivery ₹299, Key Lockout ₹349, Overheating ₹499) navigating directly to Step 2 with pre-selected problem.
+  - [x] Active Breakdown Vehicle (My Garage) Card: Registered vehicle status with 1-tap `[Manage / Switch]` link.
+  - [x] Highway Breakdown Safety Rules: Essential 3-step checklist (Hazard Indicators, Behind Crash Barriers, Arrival PIN Handshake).
+  - [x] Quick Action Hub: "Track Service", "Trip History", and "RF Wallet" dynamically displaying live wallet balance from MongoDB Atlas.
+- [x] **Dedicated Full-Screen Breakdown Selection Flow (`BookMechanicPage.jsx` at `/book-mechanic`)**:
+  - [x] Step 1/2: Select vehicle category (Bike, Scooter, Car, SUV/Commercial) + background-verified trust badge.
+  - [x] Step 2/2: Vehicle-specific problem options mapped to backend enums (`puncture_repair`, `battery_jumpstart`, `engine_repair`, `towing`, `overheating`, `key_unlock`, `electrical_repair`, `other`).
+  - [x] Dedicated Standalone Audio Note Recording Input (`startRecordingAudio`, `stopRecordingAudio`, playback preview, and timer).
+  - [x] Dedicated Photo & Video Attachments Card (`Take Photo`, `Record Video`, `Gallery` with native camera capture triggers and upload to `/api/requests/upload-media`).
+  - [x] Removed redundant second breakdown location selection card (`serviceAddressBar`); top navbar serves as the single source of truth for location.
+  - [x] Sticky bottom action bar transitioning to Day 22 Confirmation Sheet (`/request/confirm`).
+- [x] **Full-Stack Multimedia Pipeline & Storage (`uploadMiddleware.js`, `requestRoutes.js`, `requestController.js`, `ServiceRequest.js`)**:
+  - [x] Enhanced Multer middleware supporting multi-type file ingestion: images (`jpeg`, `png`, `webp`), audio (`webm`, `mp3`, `m4a`, `wav`, `ogg`), and video (`mp4`, `webm`, `quicktime`) up to 25MB per file.
+  - [x] Created `POST /api/requests/upload-media` endpoint returning structured `{ url, fileType, originalName, size }`.
+  - [x] Added `RequestMediaSchema`, `issueMedia: [RequestMediaSchema]`, and `issueAudio: RequestMediaSchema` to MongoDB `ServiceRequest` model.
+  - [x] Added `requestAPI.uploadMedia` in frontend `client/src/services/api.js`.
+- [x] **Cross-Screen Redundancy Elimination & Single Source of Truth**:
+  - [x] **Location**: Top navbar is the sole location selector; removed duplicate location card from booking step form.
+  - [x] **Emergency**: Single authoritative `Roadside Emergency 24×7` card on Home page body (`[Get help]`); removed `📞` from navbar and `SOS` from bottom nav.
+  - [x] **Profile**: Single authoritative profile management in BottomNav `Account` drawer; removed `M` avatar circle from customer navbar.
+- [x] **Emergency Roadside SOS Modal (`EmergencySosModal.jsx`)**:
+  - [x] Built responsive modal with one-touch emergency dispatch dialers:
+    - [x] NHAI Highway Emergency Toll-Free (`tel:1033`)
+    - [x] National Emergency / Police / Ambulance (`tel:112`)
+    - [x] RapidFix 24×7 Control Room (`tel:18007274334`)
+  - [x] Live GPS coordinates and reverse-geocoded breakdown spot display for motorists to recite to emergency operators.
+- [x] **Dynamic Database Integration for Wallet**:
+  - [x] Added `walletBalance: { type: Number, default: 0, min: 0 }` to MongoDB `UserSchema` (`server/models/User.js`).
+  - [x] Updated `authController.js` (`verifyOtp` and `getMe`) to return live `walletBalance`.
+  - [x] Migrated existing MongoDB Atlas user documents to have real database `walletBalance`.
+  - [x] Replaced hardcoded `1500` placeholders with live `(user?.walletBalance ?? 0).toLocaleString('en-IN')` in `BottomNav.jsx` and `ServicesPage.jsx`.
+- [x] **Clean 3-Tab Mobile Bottom Navigation Bar (`BottomNav.jsx`)**:
+  - [x] Tab 1: **Home** (`/services`)
+  - [x] Tab 2: **Activity** (`/history` with live green pulse beacon for in-flight requests)
+  - [x] Tab 3: **Account** (Integrated slide-up account drawer showing customer profile details, verified badge, bookings link, and logout action)
+  - [x] Eliminated redundant `SOS` tab from bottom navigation bar (centralized emergency in page banner).
+- [x] **Dedicated Emergency Fuel Delivery Flow (`FuelOrderModal.jsx`)**:
+  - [x] Built focused fuel delivery modal asking only fuel parameters (zero vehicle repair category confusion).
+  - [x] Fuel Type toggle: Petrol (₹102/L) vs Diesel (₹88/L) with engine mismatch safety warning.
+  - [x] Canister Quantity options: 3 Litres (2-wheelers), 5 Litres (Cars - Recommended), 10 Litres (SUVs/Commercial).
+  - [x] Vehicle Registration Plate field for rapid roadside identification.
+  - [x] Roadside breakdown GPS location readout from `LocationContext`.
+  - [x] Transparent itemized pricing card (Fuel cost + ₹250 roadside hazmat delivery fee = Total).
+  - [x] Direct dispatch calling `requestAPI.createRequest` with `issueType: 'fuel_delivery'` and auto-navigating to `/request/radar`.
+- [x] **Backend Fuel Delivery Schema & Controller (`ServiceRequest.js`, `requestController.js`)**:
+  - [x] Added `FuelDeliveryDetailsSchema` (`fuelType`, `quantityLitres`, `fuelCostPerLitre`, `fuelCostTotal`, `deliveryFee`) to MongoDB `ServiceRequest`.
+  - [x] Updated `createRequest` controller to parse `fuelDeliveryDetails`, set `partsCharge` & `laborCharge`, and persist details.
+- [x] **Customer Home Cleanliness & Master Design Cohesion (`ServicesPage.jsx`)**:
+  - [x] Completely removed 6-tile "Common Breakdown Issues" card and unused icon dependencies.
+  - [x] Connected "Order Fuel / Spares" card directly to `FuelOrderModal`.
+  - [x] Cleaned up obsolete styles and eliminated all non-theme colors.
+- [x] **Step 3: Vehicle Photo & Number Plate Identification Flow (`BookMechanicPage.jsx`)**:
+  - [x] Expanded customer breakdown booking flow from 2 steps to **3 steps**:
+    - [x] Step 1: Vehicle Category (Bike, Scooter, Car, SUV)
+    - [x] Step 2: Breakdown Problem Checklist & Voice Note Recording
+    - [x] Step 3: Vehicle Identification & Number Plate Photo
+  - [x] Authentic Indian High-Security Registration Plate (HSRP) input box with blue `IND` stripe and bold uppercase plate formatting.
+  - [x] Direct mobile camera capture (`capture="environment"`) & gallery upload for vehicle photo showing number plate.
+  - [x] Live photo preview card with green `✓ Plate Photo Attached` badge and `[ Retake Photo ]` action.
+  - [x] Strict validation guard preventing navigation to Confirmation if plate number or plate photo is missing.
+- [x] **Vehicle Spotting Integration across Confirmation & Mechanic Alerts**:
+  - [x] Updated `ConfirmPage.jsx` to render vehicle number plate badge and thumbnail preview of the uploaded spotting photo.
+  - [x] Updated `AlertPage.jsx` (mechanic broadcast alert) to display customer vehicle number plate and spotting photo thumbnail for roadside identification.
+  - [x] Updated `ServiceRequest.js` schema (`VehicleSnapshotSchema` and top-level `vehiclePlatePhoto`).
+  - [x] Updated `requestController.js` to parse, validate, and broadcast `vehiclePlatePhoto` and `registrationNo` via Socket.IO.
+- [x] **Day 21 Component & Module Inventory**:
+  - `client/src/components/common/FuelOrderModal.jsx` (New)
+  - `client/src/components/common/EmergencySosModal.jsx` (New)
+  - `client/src/components/layout/BottomNav.jsx` (New)
+  - `client/src/pages/customer/BookMechanicPage.jsx` (New / Updated — 3-step breakdown flow with plate & photo capture)
+  - `client/src/pages/customer/ConfirmPage.jsx` (Updated — displays vehicle plate badge & spotting photo thumbnail)
+  - `client/src/pages/mechanic/AlertPage.jsx` (Updated — displays vehicle plate & spotting photo thumbnail for mechanic)
+  - `client/src/components/layout/Navbar.jsx` (Updated — location single source of truth, zero overlap, neutral theme styling)
+  - `client/src/pages/customer/ServicesPage.jsx` (Updated — dedicated fuel modal trigger, removed breakdown shortcuts, authentic design tokens)
+  - `server/models/User.js` (Updated — added `walletBalance`)
+  - `server/controllers/authController.js` (Updated — returns `walletBalance`)
+  - `server/models/ServiceRequest.js` (Updated — multimedia & audio schema, added `fuelDeliveryDetails`, `vehiclePlatePhoto`)
+  - `server/controllers/requestController.js` (Updated — `uploadMedia`, `fuelDeliveryDetails`, `vehiclePlatePhoto` broadcast)
+  - `server/middleware/uploadMiddleware.js` (Updated — audio, video, image Multer filter)
+  - `server/routes/requestRoutes.js` (Updated — registered `/upload-media`)
+  - `client/src/services/api.js` (Updated — `uploadMedia` API helper)
 
 ---
 
 ### Day 22 — Tuesday, 9 September 2026
 **Focus: Slide-Up Breakdown Confirmation (Stitch Screen 3 + Offline Fallback)**
-- [ ] Build `Screen 3: Slide-Up Breakdown Confirmation Sheet` (`client/src/components/BreakdownConfirmSheet.jsx`):
-  - [ ] Vehicle selector dropdown (selected car/bike make & registration number)
-  - [ ] Reverse-geocoded GPS address card with edit pin option
-  - [ ] Landmark text input field ("e.g., Near HP Petrol Pump, NH48")
-  - [ ] 3-tier Urgency selector chips (`Standard`, `Urgent`, `Critical Highway SOS`)
-  - [ ] Estimated price breakdown display (Base fee + GST)
-  - [ ] **Enhancement Integrated**: Low-Network Highway Fallback Banner (detects poor network, queues request locally in IndexedDB, and displays offline fallback confirmation)
-  - [ ] "Confirm & Find Mechanic" submit button calling `POST /api/requests`
-- [ ] On successful submission: redirect to Nearby Mechanics Radar Screen
+- [ ] Build `Screen 3: Breakdown Confirmation Sheet` (`client/src/pages/customer/ConfirmPage.jsx`):
+  - [ ] Vehicle snapshot with registration number display and edit toggle.
+  - [ ] Reverse-geocoded GPS address card with interactive map pin edit trigger.
+  - [ ] Landmark text input field ("e.g., Near HP Petrol Pump, NH48").
+  - [ ] 3-tier Urgency selector chips (`Standard`, `Urgent`, `Critical Highway SOS`).
+  - [ ] Itemized transparent price breakdown (Base labor fee + 18% statutory GST).
+  - [ ] Low-Network Highway Fallback Banner (IndexedDB offline queue integration).
+  - [ ] "Confirm & Find Nearby Mechanic" submit button calling `POST /api/requests`.
+- [ ] On successful submission: redirect to Nearby Mechanics Radar Screen (`/request/radar`).
 - [ ] Commit and push
 
 ---
@@ -796,15 +882,16 @@
 |-------|------|--------|
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
-| Sprint 3 — React UI | Days 16–27 | 5/12 Complete |
+| Sprint 3 — React UI | Days 16–27 | 6/12 Complete |
 | Sprint 4 — Maps & Tracking | Days 28–37 | 0/10 Complete |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **20/61 Complete** |
+| **Total** | **61 working days** | **21/61 Complete** |
 
 ---
 
-*Last updated: 26 September 2026 — Sprint 3 (Days 16–20) Complete: Dedicated Admin Auth Portal, Universal RBAC, Mobile OTP Screen & Port 8080 Migration*
-*Next session: Sprint 3 / Day 21 — Screen 2: Breakdown Issue Picker & Rate Card Grid*
+*Last updated: 25 October 2026 — Sprint 3 (Day 21) Complete: Customer PWA Rescue Hub, Dedicated 2-Step Breakdown Flow, Audio/Media Uploads, Mobile BottomNav & Dynamic Wallet DB Sync*
+*Next session: Sprint 3 / Day 22 — Slide-Up Breakdown Confirmation (Stitch Screen 3 + Offline Fallback)*
+
 
 

@@ -2,212 +2,768 @@
  * ============================================================================
  * FILE: client/src/pages/customer/ServicesPage.jsx
  * ============================================================================
- *
- * WHAT IS THIS FILE?
- * This is the BREAKDOWN ISSUE PICKER & RATE CARD SCREEN (Stitch Screen 2).
- * When a driver experiences vehicle trouble roadside, this screen presents
- * standardized breakdown categories with transparent upfront pricing,
- * eliminating roadside extortion and price-gouging.
- *
- * STITCH UX SCREEN 2 SPECIFICATIONS:
- * ┌────────────────────────────────────────────────────────────────────────┐
- * │ 1. 6-Tile Emergency Grid   → Puncture, Battery, Towing, Engine,        │
- * │                               Lockout, Fuel delivery                   │
- * │ 2. EV Quick Assistance Chip→ Fast mobile power delivery for stranded EV│
- * │ 3. Upfront Pricing Pills   → Fixed base charges (₹250 - ₹1,200)        │
- * │ 4. Vehicle Type Selector   → 2-Wheeler / 4-Wheeler (Hatchback/SUV)     │
- * │ 5. Direct 1-Tap SOS Button → Instant dispatch for highway breakdowns   │
- * └────────────────────────────────────────────────────────────────────────┘
+ * 
+ * RAPIDFIX CUSTOMER HOME (MASTER DESIGN SYSTEM: MIDNIGHT SLATE & PURE WHITE)
+ * Mobile App / PWA Viewport Standard (Centered, Max-width 480px)
+ * 
+ * DESIGN THEME COMPLIANCE:
+ * - Page Canvas: #F8FAFC (var(--canvas))
+ * - Card Surfaces: #FFFFFF (var(--card)) with 1px hairline border #E2E8F0
+ * - Primary Brand / Heavy Text / Icons: #0F172A (var(--foreground))
+ * - Muted Secondary Text: #64748B (var(--muted-foreground))
+ * - Verified / Success Tags: #16A34A / #DCFCE7
+ * - Emergency SOS Hotline: #DC2626 (var(--sos))
+ * - Zero Rainbow Colors, Zero Neon Glows, 100% Theme Cohesion
  * ============================================================================
  */
 
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { Wrench, Zap, AlertTriangle, ArrowRight, ShieldAlert } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { 
+  PhoneCall, 
+  ShieldCheck, 
+  Wrench, 
+  Fuel, 
+  Navigation, 
+  FileText, 
+  Wallet, 
+  ArrowRight,
+  Car,
+  ChevronRight,
+  ShieldAlert,
+  CheckCircle2
+} from 'lucide-react';
+import { useLocation } from '../../context/LocationContext';
+import { useAuth } from '../../context/AuthContext';
+import ProfileGateModal from '../../components/auth/ProfileGateModal';
+import FuelOrderModal from '../../components/common/FuelOrderModal';
 
 export default function ServicesPage() {
+  const navigate = useNavigate();
+  const { user, isProfileIncomplete } = useAuth();
+  const { coordinates, openLocationModal } = useLocation();
+
+  const [showProfileGate, setShowProfileGate] = useState(false);
+  const [isFuelModalOpen, setIsFuelModalOpen] = useState(false);
+
+  // Active in-flight booking state from localStorage
+  const [activeBooking, setActiveBooking] = useState(() => {
+    try {
+      const saved = localStorage.getItem('rapidfix_active_booking');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Post-login automatic Location prompt: If user has no coordinates, ask first!
+  useEffect(() => {
+    const hasPrompted = sessionStorage.getItem('rapidfix_location_prompted_once');
+    if (!coordinates?.latitude && !hasPrompted) {
+      sessionStorage.setItem('rapidfix_location_prompted_once', 'true');
+      openLocationModal(1);
+    }
+  }, [coordinates, openLocationModal]);
+
+  // Profile Gate check for first-time user
+  useEffect(() => {
+    if (isProfileIncomplete) {
+      const dismissed = sessionStorage.getItem('rapidfix_profile_gate_dismissed');
+      if (!dismissed) {
+        setShowProfileGate(true);
+      }
+    }
+  }, [isProfileIncomplete]);
+
+  const handleDismissProfileGate = () => {
+    sessionStorage.setItem('rapidfix_profile_gate_dismissed', 'true');
+    setShowProfileGate(false);
+  };
+
+  const handleOpenSos = () => {
+    window.dispatchEvent(new CustomEvent('open-rapidfix-sos'));
+  };
+
   return (
-    <div className="responsive-page-centered">
-      <div className="responsive-card" style={styles.card}>
-        <div style={styles.header}>
-          <div style={styles.iconCircle}>
-            <Wrench size={32} color="#EA580C" />
+    <div style={styles.appContainer}>
+      <div style={styles.screenWrapper}>
+        
+        {/* ─── 1. CURRENT ACTIVE BOOKING BANNER (IF IN-FLIGHT) ────────────── */}
+        {activeBooking && (
+          <div 
+            style={styles.activeOrderBanner}
+            onClick={() => navigate('/request/radar')}
+            title="Click to view live mechanic dispatch status"
+          >
+            <div style={styles.activeOrderLeft}>
+              <div style={styles.radarPulseDot}>
+                <div style={styles.radarInnerDot} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <span style={styles.activeOrderTag}>CURRENT BOOKING • EN-ROUTE</span>
+                <p style={styles.activeOrderTitle}>
+                  {activeBooking.serviceTitle || 'Roadside Assistance'} (~{activeBooking.eta || '12 mins'} ETA)
+                </p>
+              </div>
+            </div>
+            <div style={styles.activeOrderAction}>
+              <span>Track</span>
+              <ArrowRight size={14} color="#FFFFFF" />
+            </div>
           </div>
-          <span style={styles.screenBadge}>Stitch Screen 2 • Day 21</span>
-          <h1 style={styles.title}>Breakdown Issue Picker & Rate Card</h1>
-          <p style={styles.subtitle}>
-            Standardized roadside emergency rate card with 100% upfront pricing and EV rescue assistance.
-          </p>
+        )}
+
+        {/* ─── 2. ROADSIDE EMERGENCY 24×7 BANNER ──────────────────────────── */}
+        <div style={styles.emergencyBanner}>
+          <div style={styles.emergencyBannerLeft}>
+            <div style={styles.shieldIconWrap}>
+              <ShieldCheck size={20} color="#FFFFFF" />
+            </div>
+            <div style={styles.bannerTextCol}>
+              <div style={styles.bannerTagRow}>
+                <span style={styles.bannerTitle}>Roadside Emergency</span>
+                <span style={styles.bannerLiveTag}>24×7</span>
+              </div>
+              <p style={styles.bannerSubtitle}>
+                Breakdown, flat tyre, dead battery or stall
+              </p>
+            </div>
+          </div>
+
+          <button 
+            onClick={handleOpenSos} 
+            style={styles.getHelpBtn}
+            title="Emergency Roadside Helplines (NHAI 1033 & Police 112)"
+          >
+            <PhoneCall size={14} color="#FFFFFF" />
+            <span>Get help</span>
+          </button>
         </div>
 
-        {/* 6-Tile Emergency Services Responsive Grid */}
-        <div className="responsive-grid-3" style={{ marginBottom: '1.5rem' }}>
-          <div style={styles.serviceTile}>
-            <div style={styles.tileHeader}>
-              <span style={styles.tileTitle}>Flat Tyre / Puncture</span>
-              <span style={styles.pricePill}>₹250</span>
+        {/* ─── 3. PRIMARY ACTION CARDS (2-CARD GRID) ────────────────────────── */}
+        <div style={styles.primaryGrid}>
+          {/* Card 1: Book a Mechanic */}
+          <div 
+            style={styles.actionCard}
+            onClick={() => navigate('/book-mechanic')}
+            title="Book At-Scene Roadside Mechanic"
+          >
+            <div style={styles.cardHeaderRow}>
+              <div style={styles.cardIconWrap}>
+                <Wrench size={20} color="#0F172A" />
+              </div>
+              <span style={styles.etaBadge}>⚡ 15–20 min</span>
             </div>
-            <p style={styles.tileDesc}>Tubeless puncture repair, wheel swap, or spare tyre fitting roadside</p>
+
+            <div style={styles.cardBody}>
+              <h3 style={styles.cardTitle}>Book a Mechanic</h3>
+              <p style={styles.cardDesc}>
+                At-scene roadside visit, live tracked & verified breakdown experts.
+              </p>
+            </div>
+
+            <div style={styles.cardFooter}>
+              <span style={styles.cardActionLink}>
+                Book now &rarr;
+              </span>
+            </div>
           </div>
 
-          <div style={styles.serviceTile}>
-            <div style={styles.tileHeader}>
-              <span style={styles.tileTitle}>Battery Jumpstart</span>
-              <span style={styles.pricePill}>₹350</span>
+          {/* Card 2: Order Fuel / Spares */}
+          <div 
+            style={styles.actionCard}
+            onClick={() => setIsFuelModalOpen(true)}
+            title="Order Emergency Fuel (5L Canister roadside dispatch)"
+          >
+            <div style={styles.cardHeaderRow}>
+              <div style={styles.cardIconWrap}>
+                <Fuel size={20} color="#0F172A" />
+              </div>
+              <span style={styles.etaBadge}>
+                ⚡ Fast delivery
+              </span>
             </div>
-            <p style={styles.tileDesc}>Heavy-duty 12V/24V booster jumpstart with alternator health check</p>
-          </div>
 
-          <div style={styles.serviceTile}>
-            <div style={styles.tileHeader}>
-              <span style={styles.tileTitle}>On-Demand Fuel</span>
-              <span style={styles.pricePill}>₹300</span>
+            <div style={styles.cardBody}>
+              <h3 style={styles.cardTitle}>Order Fuel / Spares</h3>
+              <p style={styles.cardDesc}>
+                Emergency petrol or diesel canister delivered directly to your breakdown spot.
+              </p>
             </div>
-            <p style={styles.tileDesc}>Emergency 5-litre petrol or diesel canister delivered to your highway spot</p>
-          </div>
 
-          <div style={styles.serviceTile}>
-            <div style={styles.tileHeader}>
-              <span style={styles.tileTitle}>Towing & Flatbed</span>
-              <span style={styles.pricePill}>₹1,200</span>
+            <div style={styles.cardFooter}>
+              <span style={styles.cardActionLink}>
+                Order now &rarr;
+              </span>
             </div>
-            <p style={styles.tileDesc}>Hydraulic flatbed rollback tow truck with wheel dollies</p>
-          </div>
-
-          <div style={styles.serviceTile}>
-            <div style={styles.tileHeader}>
-              <span style={styles.tileTitle}>Engine Mechanical</span>
-              <span style={styles.pricePill}>₹700</span>
-            </div>
-            <p style={styles.tileDesc}>Overheating, clutch wire snap, belt failure, or coolant leakage triage</p>
-          </div>
-
-          <div style={styles.serviceTile}>
-            <div style={styles.tileHeader}>
-              <span style={styles.tileTitle}>EV Quick Boost</span>
-              <span style={{ ...styles.pricePill, backgroundColor: '#EFF6FF', color: '#1D4ED8' }}>₹450</span>
-            </div>
-            <p style={styles.tileDesc}>Mobile DC fast booster to deliver 15 km emergency range to nearest charger</p>
           </div>
         </div>
 
-        <div className="responsive-button-group" style={{ justifyContent: 'center' }}>
-          <Link to="/request/confirm" style={styles.primaryButton}>
-            Select Issue & Confirm Breakdown <ArrowRight size={18} />
-          </Link>
-          <Link to="/" style={styles.secondaryButton}>
-            Back to Login
-          </Link>
+        {/* ─── 5. ACTIVE BREAKDOWN VEHICLE (MY GARAGE) ───────────────────────── */}
+        <div 
+          style={styles.garageCard}
+          onClick={() => navigate('/history')}
+          title="Manage Saved Vehicles & Garage"
+        >
+          <div style={styles.garageLeft}>
+            <div style={styles.garageIconWrap}>
+              <Car size={20} color="#0F172A" />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={styles.garageBadgeRow}>
+                <span style={styles.garageTag}>REGISTERED GARAGE</span>
+                <span style={styles.verifiedChip}>
+                  <CheckCircle2 size={10} color="#16A34A" />
+                  <span>Ready</span>
+                </span>
+              </div>
+              <p style={styles.garageVehicleTitle}>
+                {user?.vehicleModel || 'Primary Registered Vehicle'}
+              </p>
+              <p style={styles.garageVehicleSub}>
+                {user?.vehicleNumber ? `${user.vehicleNumber} • ` : ''}Active for 1-Tap Roadside Dispatch
+              </p>
+            </div>
+          </div>
+          <div style={styles.garageAction}>
+            <span style={styles.garageActionText}>Manage</span>
+            <ChevronRight size={14} color="#64748B" />
+          </div>
         </div>
+
+        {/* ─── 6. HIGHWAY BREAKDOWN SAFETY RULES ────────────────────────────── */}
+        <div style={styles.safetyCard}>
+          <div style={styles.safetyHeader}>
+            <div style={styles.safetyIconBadge}>
+              <ShieldAlert size={16} color="#0F172A" />
+            </div>
+            <div>
+              <h4 style={styles.safetyTitle}>Highway Breakdown Safety Protocol</h4>
+              <p style={styles.safetySub}>Essential steps while waiting for your verified mechanic</p>
+            </div>
+          </div>
+
+          <div style={styles.safetyStepsList}>
+            <div style={styles.safetyStepItem}>
+              <span style={styles.stepNumber}>1</span>
+              <div style={styles.stepContent}>
+                <p style={styles.stepTitle}>Turn On Hazard Indicators</p>
+                <p style={styles.stepDesc}>Turn on double flashers to alert oncoming highway traffic 200m ahead.</p>
+              </div>
+            </div>
+
+            <div style={styles.safetyStepItem}>
+              <span style={styles.stepNumber}>2</span>
+              <div style={styles.stepContent}>
+                <p style={styles.stepTitle}>Wait Behind Crash Guardrails</p>
+                <p style={styles.stepDesc}>Exit vehicle from the safe shoulder side and stand behind the barrier.</p>
+              </div>
+            </div>
+
+            <div style={styles.safetyStepItem}>
+              <span style={styles.stepNumber}>3</span>
+              <div style={styles.stepContent}>
+                <p style={styles.stepTitle}>Verify Arrival Handshake PIN</p>
+                <p style={styles.stepDesc}>Only hand over keys after technician enters your 4-digit arrival PIN.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ─── 7. SECONDARY QUICK ACTION HUB (3-TILE GRID) ──────────────────── */}
+        <div style={styles.secondaryTilesGrid}>
+          {/* Tile 1: Track Service */}
+          <div 
+            style={styles.actionTile}
+            onClick={() => navigate('/request/radar')}
+            title="Open Live Dispatch Sonar Radar"
+          >
+            <div style={styles.tileIconCircle}>
+              <Navigation size={18} color="#0F172A" />
+            </div>
+            <span style={styles.tileTitle}>Track Service</span>
+            <span style={styles.tileSub}>Live Radar</span>
+          </div>
+
+          {/* Tile 2: Trip History */}
+          <div 
+            style={styles.actionTile}
+            onClick={() => navigate('/history')}
+            title="Service History & GST Tax Invoices"
+          >
+            <div style={styles.tileIconCircle}>
+              <FileText size={18} color="#0F172A" />
+            </div>
+            <span style={styles.tileTitle}>Trip History</span>
+            <span style={styles.tileSub}>Tax Invoices</span>
+          </div>
+
+          {/* Tile 3: RapidFix Wallet */}
+          <div 
+            style={styles.actionTile}
+            onClick={() => alert(`RapidFix Emergency Wallet\nAvailable Balance: ₹${(user?.walletBalance ?? 0).toLocaleString('en-IN')}\nAccount: ${user?.phone || user?.name || 'Customer'}`)}
+            title="Emergency Cashless Breakdown Balance"
+          >
+            <div style={styles.tileIconCircle}>
+              <Wallet size={18} color="#0F172A" />
+            </div>
+            <span style={styles.tileTitle}>RF Wallet</span>
+            <span style={styles.tileSub}>₹{(user?.walletBalance ?? 0).toLocaleString('en-IN')}</span>
+          </div>
+        </div>
+
       </div>
+
+      {/* ─── 8. DEDICATED EMERGENCY FUEL ORDER MODAL ───────────────────────── */}
+      <FuelOrderModal
+        isOpen={isFuelModalOpen}
+        onClose={() => setIsFuelModalOpen(false)}
+      />
+
+      {/* ─── 9. CUSTOMER PROFILE GATE MODAL (Post-OTP onboarding) ───────────── */}
+      <ProfileGateModal
+        isOpen={showProfileGate}
+        onClose={handleDismissProfileGate}
+      />
     </div>
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// STYLES: MOBILE APP / PWA VIEWPORT STANDARD (MAX-WIDTH 480PX)
+// 100% Theme Adherence: Pure White (#FFFFFF), Slate (#F8FAFC) & Midnight (#0F172A)
+// ─────────────────────────────────────────────────────────────────────────────
 const styles = {
-  card: {
-    maxWidth: '920px',
-    width: '100%',
-    padding: 'clamp(1.25rem, 3vw, 2.5rem)',
-    boxSizing: 'border-box'
-  },
-  header: {
-    textAlign: 'center',
-    marginBottom: '1.5rem'
-  },
-  iconCircle: {
-    width: '60px',
-    height: '60px',
-    borderRadius: '50%',
-    backgroundColor: '#FFF7ED',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    margin: '0 auto 0.75rem'
-  },
-  screenBadge: {
-    display: 'inline-block',
-    fontSize: '0.75rem',
-    fontWeight: '700',
-    color: '#EA580C',
-    backgroundColor: '#FFF7ED',
-    padding: '0.25rem 0.75rem',
-    borderRadius: '9999px',
-    marginBottom: '0.5rem'
-  },
-  title: {
-    fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: 'clamp(1.25rem, 2.5vw, 1.75rem)',
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: '0.5rem'
-  },
-  subtitle: {
-    fontSize: '0.9rem',
-    color: '#64748B',
-    maxWidth: '560px',
-    margin: '0 auto',
-    lineHeight: '1.5'
-  },
-  serviceTile: {
+  appContainer: {
+    minHeight: '100vh',
     backgroundColor: '#F8FAFC',
-    borderRadius: '12px',
-    border: '1px solid #E2E8F0',
-    padding: '1rem',
-    textAlign: 'left',
+    paddingTop: '0.85rem',
+    paddingBottom: '88px', // Prevents content clipping under fixed BottomNav
+  },
+  screenWrapper: {
+    maxWidth: '480px',
+    margin: '0 auto',
+    padding: '0 1rem',
     display: 'flex',
     flexDirection: 'column',
-    gap: '0.5rem'
+    gap: '0.95rem',
   },
-  tileHeader: {
+
+  // 1. In-flight active order banner
+  activeOrderBanner: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: '0.5rem'
+    backgroundColor: '#0F172A',
+    color: '#FFFFFF',
+    borderRadius: '16px',
+    padding: '0.75rem 1rem',
+    cursor: 'pointer',
+    border: '1px solid #1E293B',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.08)',
   },
-  tileTitle: {
-    fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: '0.9rem',
+  activeOrderLeft: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    minWidth: 0,
+    flex: 1,
+  },
+  radarPulseDot: {
+    width: '18px',
+    height: '18px',
+    borderRadius: '50%',
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  radarInnerDot: {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    backgroundColor: '#10B981',
+  },
+  activeOrderTag: {
+    display: 'block',
+    fontSize: '0.65rem',
+    fontWeight: '800',
+    color: '#10B981',
+    letterSpacing: '0.05em',
+  },
+  activeOrderTitle: {
+    fontSize: '0.825rem',
     fontWeight: '700',
-    color: '#0F172A'
+    color: '#FFFFFF',
+    margin: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
-  pricePill: {
+  activeOrderAction: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.25rem',
+    color: '#FFFFFF',
+    fontSize: '0.75rem',
+    fontWeight: '700',
+    flexShrink: 0,
+  },
+
+  // 2. Authoritative 24x7 Roadside Emergency banner
+  emergencyBanner: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#0F172A',
+    borderRadius: '16px',
+    padding: '0.85rem 1rem',
+    border: '1px solid #1E293B',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.06)',
+  },
+  emergencyBannerLeft: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    minWidth: 0,
+    flex: 1,
+  },
+  shieldIconWrap: {
+    width: '38px',
+    height: '38px',
+    borderRadius: '10px',
+    backgroundColor: '#1E293B',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  bannerTextCol: {
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.15rem',
+  },
+  bannerTagRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.45rem',
+  },
+  bannerTitle: {
+    color: '#FFFFFF',
+    fontSize: '0.9rem',
+    fontWeight: '800',
+    letterSpacing: '-0.01em',
+  },
+  bannerLiveTag: {
+    backgroundColor: '#1E293B',
+    color: '#94A3B8',
+    fontSize: '0.65rem',
+    fontWeight: '700',
+    padding: '0.1rem 0.35rem',
+    borderRadius: '4px',
+  },
+  bannerSubtitle: {
+    color: '#94A3B8',
+    fontSize: '0.725rem',
+    margin: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  getHelpBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    backgroundColor: '#DC2626',
+    color: '#FFFFFF',
+    border: 'none',
+    padding: '0.5rem 0.85rem',
+    borderRadius: '9999px',
+    fontSize: '0.775rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+    flexShrink: 0,
+    transition: 'background-color 0.15s ease',
+  },
+
+  // 3. Primary action grid (2 cards)
+  primaryGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, 1fr)',
+    gap: '0.75rem',
+  },
+  actionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '16px',
+    border: '1px solid #E2E8F0',
+    padding: '0.95rem',
+    display: 'flex',
+    flexDirection: 'column',
+    cursor: 'pointer',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.03)',
+    transition: 'transform 0.15s ease, border-color 0.15s ease',
+  },
+  cardHeaderRow: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: '0.65rem',
+  },
+  cardIconWrap: {
+    width: '40px',
+    height: '40px',
+    borderRadius: '12px',
+    backgroundColor: '#F1F5F9',
+    border: '1px solid #E2E8F0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  etaBadge: {
+    backgroundColor: '#F1F5F9',
+    color: '#0F172A',
+    border: '1px solid #E2E8F0',
+    fontSize: '0.675rem',
+    fontWeight: '700',
+    padding: '0.2rem 0.45rem',
+    borderRadius: '6px',
+    letterSpacing: '-0.01em',
+  },
+  cardBody: {
+    flex: 1,
+    marginBottom: '0.65rem',
+  },
+  cardTitle: {
+    fontSize: '0.95rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    margin: '0 0 0.25rem 0',
+    letterSpacing: '-0.01em',
+  },
+  cardDesc: {
+    fontSize: '0.725rem',
+    color: '#64748B',
+    lineHeight: 1.35,
+    margin: 0,
+  },
+  cardFooter: {
+    marginTop: 'auto',
+  },
+  cardActionLink: {
+    fontSize: '0.775rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    display: 'inline-flex',
+    alignItems: 'center',
+  },
+
+
+
+  // 5. Active Vehicle (My Garage) Card
+  garageCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '16px',
+    border: '1px solid #E2E8F0',
+    padding: '0.85rem 1rem',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    cursor: 'pointer',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.03)',
+  },
+  garageLeft: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    minWidth: 0,
+    flex: 1,
+  },
+  garageIconWrap: {
+    width: '40px',
+    height: '40px',
+    borderRadius: '12px',
+    backgroundColor: '#F1F5F9',
+    border: '1px solid #E2E8F0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  garageBadgeRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    marginBottom: '0.15rem',
+  },
+  garageTag: {
+    fontSize: '0.625rem',
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: '0.04em',
+  },
+  verifiedChip: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.2rem',
+    backgroundColor: '#DCFCE7',
+    color: '#16A34A',
+    border: '1px solid #BBF7D0',
+    fontSize: '0.6rem',
+    fontWeight: '700',
+    padding: '0.05rem 0.35rem',
+    borderRadius: '4px',
+  },
+  garageVehicleTitle: {
+    fontSize: '0.85rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    margin: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  garageVehicleSub: {
+    fontSize: '0.7rem',
+    color: '#64748B',
+    margin: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  garageAction: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.2rem',
+    flexShrink: 0,
+  },
+  garageActionText: {
+    fontSize: '0.75rem',
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+
+  // 6. Highway Breakdown Safety Rules Card
+  safetyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '16px',
+    border: '1px solid #E2E8F0',
+    padding: '0.95rem',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.03)',
+  },
+  safetyHeader: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '0.6rem',
+    marginBottom: '0.75rem',
+  },
+  safetyIconBadge: {
+    width: '32px',
+    height: '32px',
+    borderRadius: '8px',
+    backgroundColor: '#F1F5F9',
+    border: '1px solid #E2E8F0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  safetyTitle: {
+    fontSize: '0.85rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    margin: '0 0 0.1rem 0',
+  },
+  safetySub: {
+    fontSize: '0.7rem',
+    color: '#64748B',
+    margin: 0,
+  },
+  safetyStepsList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.55rem',
+  },
+  safetyStepItem: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '0.65rem',
+    backgroundColor: '#F8FAFC',
+    padding: '0.6rem 0.75rem',
+    borderRadius: '10px',
+    border: '1px solid #E2E8F0',
+  },
+  stepNumber: {
+    width: '20px',
+    height: '20px',
+    borderRadius: '50%',
+    backgroundColor: '#0F172A',
+    color: '#FFFFFF',
+    fontSize: '0.675rem',
+    fontWeight: '800',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  stepContent: {
+    minWidth: 0,
+    flex: 1,
+  },
+  stepTitle: {
     fontSize: '0.75rem',
     fontWeight: '800',
-    color: '#C2410C',
-    backgroundColor: '#FFF7ED',
-    padding: '0.2rem 0.5rem',
-    borderRadius: '6px'
+    color: '#0F172A',
+    margin: '0 0 0.1rem 0',
   },
-  tileDesc: {
-    fontSize: '0.8rem',
+  stepDesc: {
+    fontSize: '0.685rem',
     color: '#64748B',
-    lineHeight: '1.4',
-    margin: 0
+    lineHeight: 1.3,
+    margin: 0,
   },
-  primaryButton: {
-    display: 'inline-flex',
+
+  // 7. Secondary action utility hub (3 tiles)
+  secondaryTilesGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(3, 1fr)',
+    gap: '0.65rem',
+  },
+  actionTile: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '16px',
+    border: '1px solid #E2E8F0',
+    padding: '0.75rem 0.5rem',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    textAlign: 'center',
+    cursor: 'pointer',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.03)',
+    transition: 'all 0.15s ease',
+  },
+  tileIconCircle: {
+    width: '38px',
+    height: '38px',
+    borderRadius: '50%',
+    backgroundColor: '#F1F5F9',
+    border: '1px solid #E2E8F0',
+    display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '0.5rem',
-    padding: '0.75rem 1.5rem',
-    backgroundColor: '#EA580C',
-    color: '#FFFFFF',
+    marginBottom: '0.4rem',
+  },
+  tileTitle: {
+    fontSize: '0.75rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    lineHeight: 1.2,
+    marginBottom: '0.15rem',
+  },
+  tileSub: {
+    fontSize: '0.675rem',
+    color: '#64748B',
     fontWeight: '600',
-    borderRadius: '12px',
-    textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(234, 88, 12, 0.25)',
-    transition: 'all 0.15s ease'
   },
-  secondaryButton: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '0.75rem 1.25rem',
-    backgroundColor: 'transparent',
-    color: '#64748B',
-    fontWeight: '500',
-    borderRadius: '12px',
-    textDecoration: 'none'
-  }
 };
