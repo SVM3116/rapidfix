@@ -3026,6 +3026,11 @@ Completely rebuilt `ServicesPage.jsx` to fill the viewport with practical, reass
      - Enhanced `handleBack` to forward 100% of entered state back to `BookMechanicPage.jsx`.
      - Automatically purge the draft from `sessionStorage` upon successful dispatch.
 
+7. **Active Flow Sanitization & Hardcoded Authentication Bypass Elimination**:
+   - **Requirement**: Eliminate all hardcoded fallback phone numbers, simulation names, test mechanic verification bypasses, and auto-admin promotions across active client and backend components while preserving future planned static screens.
+   - **Root Cause**: Diagnostic scans revealed lingering development shortcuts: a silent fallback phone in simulated token authentication, test mechanic phone checks granting instant approved status, hardcoded admin phone checks allowing unauthorized role upgrades, and mock vehicle registration numbers hardcoded across active UI components.
+   - **Resolution**: Sanitized all 7 active flow files across client and backend. Made phone number mandatory in auth token verification, required explicit database admin roles for admin access, defaulted new mechanic accounts to unverified status, replaced dummy license plates with dynamic user vehicle data, and eliminated dummy person names.
+
 ---
 
 ### 2. Forensic Discrepancy & Resolution Matrix
@@ -3039,6 +3044,12 @@ Completely rebuilt `ServicesPage.jsx` to fill the viewport with practical, reass
 | **Form State on Refresh** | Router state (`location.state`) wiped out on hard browser reload | Motorist lost entered vehicle plate, selected problems, landmark, and notes on accidental refresh | Auto-sync all breakdown parameters to `sessionStorage ('rapidfix_breakdown_draft')` with instant rehydration on reload | `sessionStorage ('rapidfix_breakdown_draft')` |
 | **Lossless Back / Edit Navigation** | `handleBack` passed only `{ step: 3, vehicle, problem }` | Clicking "Edit" in Confirmation Sheet wiped plate number, uploaded photo, and diagnostic notes | Forwarded 100% of state back to `BookMechanicPage.jsx` and rehydrated inputs from active draft | Full-Payload Navigation Handshake |
 | **Downstream Invoicing Parity** | `BillPage.jsx` and `TaxInvoicePage.jsx` rendered static or conflicting fees | Invoices did not reflect confirmed platform fee or recalculated 18% GST | Synchronized billing and invoice engines to include 10% platform fee and accurate 18% GST | End-to-End Fare & Tax Parity (`ServiceRequest.fareBreakdown`) |
+| **Simulated Auth Fallback** | `directPhone || '+917975464020'` silently logged in under developer phone | Insecure auth fallback masked missing phone numbers in request payloads | Enforced strict validation requiring explicit phone or returning `400 Bad Request` | Strict Phone Verification Requirement (`authController.js`) |
+| **Mechanic Verification Bypass** | Numbers `+919876543210` and `+919999999999` auto-approved as `Test Mechanic Raju` | Unvetted mechanic accounts bypassed admin approval lifecycle | Removed bypass; all new mechanics register as `Mechanic Partner` with `verificationStatus: 'pending'`, `isVerified: false` | Zero-Trust Mechanic Onboarding Standard |
+| **Admin Privilege Escalation Bypass** | Phone `+919999999999` automatically upgraded any login to `admin` | Allowed unauthorized role elevation via arbitrary phone input | Admin access strictly checks if account exists in database with `role === 'admin'`; returns `403 Forbidden` otherwise | RBAC Database Role Enforcement |
+| **Active Client Dummy Plates** | Hardcoded `'KA 04 MB 1234'` / `'KA-04-MB-1234'` in `ConfirmPage`, `FuelOrderModal`, and `AlertPage` | Distorted real vehicle spotting data with fake registration numbers | Replaced with dynamic user vehicle data or `'Plate Not Provided'` fallback badge | Dynamic Vehicle Identification Standard |
+| **Active Client Phone Fallback** | Hardcoded `+91 98765 43210` in `Navbar.jsx` and `BottomNav.jsx` | Displayed false phone number for verified users | Replaced with `{user?.phone || user?.email || 'Verified Account'}` | Authenticated Session Profile Resolution |
+| **Static Upload Origin in ConfirmPage** | Hardcoded `http://localhost:5000/uploads/...` in `ConfirmPage.jsx` | Breaks image resolution if backend deployed on custom domain/port | Dynamically resolves origin using `import.meta.env.VITE_API_URL` | Environment-Aware Dynamic Asset Resolution |
 
 ---
 
@@ -3179,6 +3190,22 @@ Clicking "Edit" in `ConfirmPage.jsx` packages every field (`vehicleNumber`, `veh
 ##### 5. Post-Dispatch Cleanup
 Automatically clears `'rapidfix_breakdown_draft'` upon successful dispatch to prevent stale data on future requests.
 
+#### J. Active Flow Hardcoded Fallback & Auth Bypass Sanitization
+
+##### 1. Backend Authentication Hardening (`server/controllers/authController.js`)
+- **Mandatory Phone Validation**: Purged silent fallback `'+917975464020'` in `verifyOtp` simulated token handler. Authentication payloads must supply `directPhone` or `req.body.phone`, returning `400 Bad Request` when missing.
+- **Zero-Trust Mechanic Onboarding**: Removed hardcoded phone checks (`+919876543210`, `+919999999999`) that granted instant verified status. All newly registered mechanic accounts default to `name: 'Mechanic Partner'`, `verificationStatus: 'pending'`, and `isVerified: false`.
+- **Database-Enforced Admin Authorization**: Removed hardcoded phone checks that granted admin elevation (`phone === '+919999999999'`). Admin authentication strictly queries MongoDB for accounts with `role: 'admin'`, returning `403 Forbidden` if the caller is not an existing administrator.
+- **Dynamic JWT Claims**: Removed hardcoded `+919999999999` fallback in `generateToken` in `adminLogin` and `getDevToken`, generating tokens using verified database phone/email fields (`adminUser.phone || adminUser.email || ''`).
+
+##### 2. Active Client Component Sanitization
+- **Navigation Components (`Navbar.jsx`, `BottomNav.jsx`)**: Replaced hardcoded fallback `+91 98765 43210` with verified profile details: `{user?.phone || user?.email || 'Verified Account'}`.
+- **Breakdown Confirmation Bridge (`ConfirmPage.jsx`)**: Replaced hardcoded plate `'KA 04 MB 1234'` with user input or `'Plate Not Provided'`. Replaced hardcoded `http://localhost:5000` photo prefix with dynamic origin extraction using `import.meta.env.VITE_API_URL`.
+- **Emergency Fuel Order Modal (`FuelOrderModal.jsx`)**: Replaced hardcoded `'KA-04-MB-1234'` fallback plate with dynamic prefill from authenticated user garage vehicles (`user?.vehicleNumber || user?.vehicles?.[0]?.registrationNo || ''`).
+- **Customer & Mechanic Login (`LoginPage.jsx`)**: Removed mock names (`"Ramesh Kumar"`, `"Rahul Sharma"`) in local fallback sessions, using generic persona titles (`"Mechanic Partner"`, `"Vehicle Owner"`).
+- **Mechanic Dispatch Alert (`AlertPage.jsx`)**: Replaced hardcoded plate `'KA-04-MB-1234'` with `state.vehicleNumber || state.registrationNo || 'Plate Not Provided'`.
+- **Strict Scope Preservation**: Zero modifications made to future planned static screens (`HistoryPage`, `BillPage`, `TaxInvoicePage`, `RadarPage`, `TrackingPage`, `DashboardPage`, `EarningsPage`, `AdminOverviewPage`, `AdminDispatchesPage`, `AdminKYCPage`).
+
 ---
 
 ### 4. File Inventory (Created, Modified, or Refactored)
@@ -3191,7 +3218,14 @@ Automatically clears `'rapidfix_breakdown_draft'` upon successful dispatch to pr
 | `client/src/pages/customer/ConfirmPage.jsx` | **Overhauled** | Slide-up confirmation sheet, HSRP plate badge, spotting photo, landmark input, 3-tier urgency, vehicle-tier fee row with green trust badge, SLA strip, UI hygiene (removed planning tag), and refresh resilience |
 | `client/src/pages/customer/BillPage.jsx` | **Modified** | Synchronized with 10% platform fee and 18% GST calculation |
 | `client/src/pages/common/TaxInvoicePage.jsx` | **Modified** | Synchronized with 10% platform fee and 18% GST calculation |
-| `TASK_SHEET.md` | **Modified** | Updated Day 22 checklist items, platform fee monetization, UI hygiene, and session draft persistence |
+| `server/controllers/authController.js` | **Hardened** | Removed silent phone fallback `+917975464020`, removed test mechanic verification bypass, and enforced database role checks for admin access |
+| `client/src/components/layout/Navbar.jsx` | **Sanitized** | Replaced hardcoded fallback phone `+91 98765 43210` with `{user?.phone || user?.email || 'Verified Account'}` |
+| `client/src/components/layout/BottomNav.jsx` | **Sanitized** | Replaced hardcoded fallback phone in user profile drawer with `{user?.phone || user?.email || 'Verified Account'}` |
+| `client/src/pages/customer/ConfirmPage.jsx` | **Sanitized** | Removed hardcoded dummy plate `'KA 04 MB 1234'` and dynamicized `/uploads/` URL resolution |
+| `client/src/components/common/FuelOrderModal.jsx` | **Sanitized** | Prefilled vehicle plate dynamically from user profile and removed hardcoded fallback plate |
+| `client/src/pages/customer/LoginPage.jsx` | **Sanitized** | Removed hardcoded person names (`Ramesh Kumar`, `Rahul Sharma`) from simulated fallback session |
+| `client/src/pages/mechanic/AlertPage.jsx` | **Sanitized** | Replaced hardcoded plate `'KA-04-MB-1234'` with dynamic request plate data or `'Plate Not Provided'` |
+| `TASK_SHEET.md` | **Modified** | Updated Day 22 checklist items, platform fee monetization, active flow hardening, and session draft persistence |
 | `SESSION_NOTES.md` | **Modified** | Comprehensive forensic architectural documentation following established multi-section format |
 
 ---
@@ -3217,6 +3251,7 @@ Automatically clears `'rapidfix_breakdown_draft'` upon successful dispatch to pr
 | `6cc2c40` | `fix` | remove internal Stitch Screen 3 planning label from ConfirmPage header |
 | `42861d7` | `fix` | preserve breakdown booking details and photo across page refresh and back navigation via sessionStorage draft |
 | `c7dcc0c` | `docs` | document UI hygiene, session draft persistence, and photo refresh resilience in TASK_SHEET.md and SESSION_NOTES.md |
+| `9878b24` | `fix` | remove hardcoded phone fallbacks and auth bypasses in active client and backend components |
 
 
 

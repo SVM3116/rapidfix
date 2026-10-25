@@ -464,6 +464,20 @@
     - [x] Draft Auto-Cleanup: Purges draft from `sessionStorage` once `createRequest` successfully dispatches.
   - [x] "Confirm & Find Nearby Mechanic" submit button calling `POST /api/requests` with platform fee and vehicle category.
 - [x] On successful submission: redirect to Nearby Mechanics Radar Screen (`/request/radar`).
+- [x] **Active Flow & Authentication Hardening (Hardcoded Fallback & Auth Bypass Sanitization)**:
+  - [x] **Backend Auth Controller (`authController.js`)**:
+    - [x] Purged silent fallback phone `+917975464020` in simulated auth token decoder; enforced strict phone number requirement with `400 Bad Request` validation.
+    - [x] Removed hardcoded test mechanic bypass (`isTestMechanic` auto-approving `+919876543210` / `+919999999999`); all newly registered mechanics default to `verificationStatus: 'pending'` and `isVerified: false`.
+    - [x] Removed hardcoded admin auto-promotion (`phone === '+919999999999'`); admin authentication strictly verifies pre-existing admin role in MongoDB Atlas with `403 Forbidden` guard.
+    - [x] Removed hardcoded phone fallback `+919999999999` in `generateToken` in `adminLogin` and `getDevToken`.
+  - [x] **Active Client Components**:
+    - [x] `Navbar.jsx`: Replaced hardcoded fallback `+91 98765 43210` with `{user?.phone || user?.email || 'Verified Account'}`.
+    - [x] `BottomNav.jsx`: Replaced hardcoded fallback `+91 98765 43210` in the user drawer header with `{user?.phone || user?.email || 'Verified Account'}`.
+    - [x] `ConfirmPage.jsx`: Replaced hardcoded fallback plate `'KA 04 MB 1234'` with actual input or `'Plate Not Provided'`; resolved `/uploads/` URLs dynamically via `import.meta.env.VITE_API_URL` instead of hardcoded `http://localhost:5000`.
+    - [x] `FuelOrderModal.jsx`: Replaced `'KA-04-MB-1234'` fallback plate with dynamic prefill from authenticated user profile vehicles (`user?.vehicleNumber || user?.vehicles?.[0]?.registrationNo || ''`).
+    - [x] `LoginPage.jsx`: Removed hardcoded simulated persona names (`"Ramesh Kumar"` and `"Rahul Sharma"`) in favor of standard persona titles (`"Mechanic Partner"` and `"Vehicle Owner"`).
+    - [x] `AlertPage.jsx`: Replaced hardcoded plate `'KA-04-MB-1234'` with `state.vehicleNumber || state.registrationNo || 'Plate Not Provided'`.
+  - [x] Preserved planned static mockup screens (`HistoryPage`, `BillPage`, `TaxInvoicePage`, `RadarPage`, `TrackingPage`, `DashboardPage`, `EarningsPage`, `AdminOverviewPage`, `AdminDispatchesPage`, `AdminKYCPage`) without premature scope creep.
 - [x] Commit and push
 
 ---
