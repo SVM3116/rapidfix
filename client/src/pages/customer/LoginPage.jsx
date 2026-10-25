@@ -97,9 +97,14 @@ export default function LoginPage() {
   // Auto-redirect if user already has an active authenticated session
   useEffect(() => {
     if (isAuthenticated && user) {
-      if (role === 'admin') navigate('/admin');
-      else if (role === 'mechanic') navigate('/mechanic/dashboard');
-      else navigate('/services');
+      if (role === 'admin') {
+        navigate('/admin');
+      } else if (role === 'mechanic') {
+        const isApproved = user.verificationStatus === 'approved';
+        navigate(isApproved ? '/mechanic/dashboard' : '/mechanic/kyc');
+      } else {
+        navigate('/services');
+      }
     }
   }, [isAuthenticated, user, role, navigate]);
 
@@ -277,7 +282,7 @@ export default function LoginPage() {
         if (backendRes.success && backendRes.token) {
           login(backendRes.user, backendRes.token);
           const targetNav = selectedRole === 'customer' ? 'customer' : (backendRes.user.role || selectedRole);
-          redirectToRoleHome(targetNav);
+          redirectToRoleHome(targetNav, backendRes.user);
           return;
         }
       } catch (backendErr) {
@@ -289,12 +294,14 @@ export default function LoginPage() {
         _id: 'usr_' + Date.now(),
         phone: '+91' + cleanPhone,
         role: selectedRole,
-        name: selectedRole === 'mechanic' ? 'Mechanic Partner' : 'Vehicle Owner'
+        name: '', // Clean default
+        verificationStatus: 'pending',
+        isVerified: false,
       };
       const fallbackJwt = 'rf_jwt_' + Math.random().toString(36).substring(2);
 
       login(fallbackUser, fallbackJwt);
-      redirectToRoleHome(selectedRole);
+      redirectToRoleHome(selectedRole, fallbackUser);
 
     } catch (err) {
       console.error('OTP Verification Error:', err);
@@ -305,11 +312,16 @@ export default function LoginPage() {
   };
 
   /**
-   * Seamless post-login router based on user persona
+   * Seamless post-login router based on user persona and verification status
    */
-  const redirectToRoleHome = (role) => {
+  const redirectToRoleHome = (role, userObj) => {
     if (role === 'mechanic') {
-      navigate('/mechanic/dashboard');
+      const isApproved = userObj?.verificationStatus === 'approved';
+      if (isApproved) {
+        navigate('/mechanic/dashboard');
+      } else {
+        navigate('/mechanic/kyc');
+      }
     } else if (role === 'admin') {
       navigate('/admin');
     } else {
@@ -350,7 +362,7 @@ export default function LoginPage() {
               </div>
               <div>
                 <p style={styles.heroServiceName}>Flat Tyre & Puncture</p>
-                <p style={styles.heroServicePrice}>From ₹250 • Quick dispatch</p>
+                <p style={styles.heroServicePrice}>From ₹249 • Quick dispatch</p>
               </div>
             </div>
 
@@ -360,7 +372,7 @@ export default function LoginPage() {
               </div>
               <div>
                 <p style={styles.heroServiceName}>Battery Jumpstart</p>
-                <p style={styles.heroServicePrice}>From ₹350 • 12V / 24V Boost</p>
+                <p style={styles.heroServicePrice}>From ₹299 • 12V / 24V Boost</p>
               </div>
             </div>
 
@@ -370,7 +382,7 @@ export default function LoginPage() {
               </div>
               <div>
                 <p style={styles.heroServiceName}>On-Demand Fuel</p>
-                <p style={styles.heroServicePrice}>From ₹300 • 5L Petrol/Diesel</p>
+                <p style={styles.heroServicePrice}>From ₹299 • 3L–5L Delivery</p>
               </div>
             </div>
 
@@ -379,8 +391,8 @@ export default function LoginPage() {
                 <Truck size={20} color="var(--primary)" />
               </div>
               <div>
-                <p style={styles.heroServiceName}>Towing & EV Boost</p>
-                <p style={styles.heroServicePrice}>From ₹1,200 • Flatbed & Dollies</p>
+                <p style={styles.heroServiceName}>Towing & Recovery</p>
+                <p style={styles.heroServicePrice}>From ₹799 • Flatbed & Winch</p>
               </div>
             </div>
           </div>

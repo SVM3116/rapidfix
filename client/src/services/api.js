@@ -393,6 +393,31 @@ export const mechanicAPI = {
   getProfile: async (id) => {
     const res = await api.get(`/mechanics/${id}`);
     return res.data;
+  },
+
+  /**
+   * Submits mechanic onboarding profile and multipart KYC documents.
+   *
+   * @param {FormData} formData - Multipart form data
+   * @returns {Promise<{success: boolean, message: string, mechanic: Object}>}
+   */
+  register: async (formData) => {
+    const res = await api.post('/mechanics/register', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return res.data;
+  },
+
+  /**
+   * Retrieves the authenticated mechanic's own profile and KYC verification status.
+   *
+   * @returns {Promise<{success: boolean, user: Object}>}
+   */
+  getKYCStatus: async () => {
+    const res = await api.get('/auth/me');
+    return res.data;
   }
 };
 
@@ -450,6 +475,51 @@ export const adminAPI = {
       isApproved: status === 'approved',
       rejectionReason: note
     });
+    return res.data;
+  },
+
+  /**
+   * Fetches real-time roadside dispatches with filters (status, issueType, search, pagination).
+   *
+   * @param {Object} [params={}] - { status, issueType, search, page, limit }
+   * @returns {Promise<{success: boolean, dispatches: Array, total: number, totalPages: number}>}
+   */
+  getDispatches: async (params = {}) => {
+    const res = await api.get('/admin/dispatches', { params });
+    return res.data;
+  },
+
+  /**
+   * Fetches mechanics fleet roster with filters (status, duty, vehicle, skill, search, pagination).
+   *
+   * @param {Object} [params={}] - { status, duty, vehicle, skill, search, page, limit }
+   * @returns {Promise<{success: boolean, mechanics: Array, total: number, totalPages: number}>}
+   */
+  getAllMechanics: async (params = {}) => {
+    const res = await api.get('/admin/mechanics', { params });
+    return res.data;
+  },
+
+  /**
+   * Suspends or reactivates a partner account.
+   *
+   * @param {string} id - Mechanic document ID
+   * @param {'suspend'|'reactivate'} action
+   * @param {string} [reason='']
+   * @returns {Promise<{success: boolean, message: string, mechanic: Object}>}
+   */
+  suspendMechanic: async (id, action, reason = '') => {
+    const res = await api.patch(`/admin/mechanics/${id}/suspend`, { action, reason });
+    return res.data;
+  },
+
+  /**
+   * Fetches the platform financial ledger: GMV, platform fees, GST breakdown, and transaction log.
+   *
+   * @returns {Promise<{success: boolean, ledger: { summary: Object, recentTransactions: Array }}>}
+   */
+  getFinancials: async () => {
+    const res = await api.get('/admin/financials');
     return res.data;
   }
 };

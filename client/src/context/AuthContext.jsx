@@ -145,6 +145,10 @@ export const AuthProvider = ({ children }) => {
     // Persist across browser tab refreshes
     localStorage.setItem('rapidfix_token', jwtToken);
     localStorage.setItem('rapidfix_user', JSON.stringify(userData));
+
+    // Reset session dismissal flags on new login so onboarding triggers properly
+    sessionStorage.removeItem('rapidfix_profile_gate_dismissed');
+    sessionStorage.removeItem('rapidfix_location_prompted_once');
   };
 
   /**
@@ -156,9 +160,13 @@ export const AuthProvider = ({ children }) => {
     setRole('customer');
     setError(null);
 
-    // Purge tokens from local storage
+    // Purge tokens and stale active booking & dismissal flags from local and session storage
     localStorage.removeItem('rapidfix_token');
     localStorage.removeItem('rapidfix_user');
+    localStorage.removeItem('rapidfix_active_booking');
+    sessionStorage.removeItem('rapidfix_profile_gate_dismissed');
+    sessionStorage.removeItem('rapidfix_location_prompted_once');
+    sessionStorage.removeItem('rapidfix_breakdown_draft');
   };
 
   /**
@@ -215,7 +223,7 @@ export const AuthProvider = ({ children }) => {
     token,
     role,
     isAuthenticated: !!token,
-    isProfileIncomplete: !!(user && (!user.name || !user.email)),
+    isProfileIncomplete: !!(user && (!user.name || user.name.trim() === '' || user.name === 'Vehicle Owner' || !user.email)),
     loading,
     error,
     login,

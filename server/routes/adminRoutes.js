@@ -31,6 +31,10 @@ const {
   getPendingMechanics,
   verifyMechanic,
   getPlatformAnalytics,
+  getAllDispatches,
+  getAllMechanics,
+  toggleMechanicSuspension,
+  getFinancialLedger,
 } = require('../controllers/adminController');
 
 // ── Global Admin Route Protection ────────────────────────────────────────────
@@ -43,4 +47,11 @@ router.get('/mechanics/pending', getPendingMechanics);
 router.patch('/mechanics/:id/verify', validateVerifyMechanic, verifyMechanic);
 router.get('/analytics', getPlatformAnalytics);
 
+// ── Operations Command Center Endpoints ───────────────────────────────────────
+router.get('/dispatches', getAllDispatches);
+router.get('/mechanics', getAllMechanics);
+router.patch('/mechanics/:id/suspend', toggleMechanicSuspension);
+router.get('/financials', getFinancialLedger);
+
 module.exports = router;
+

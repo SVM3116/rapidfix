@@ -429,6 +429,7 @@ const ServiceRequestSchema = new mongoose.Schema(
         'overheating',
         'key_unlock',
         'electrical_repair',
+        'general',
         'other',
       ],
       // Must match one of the mechanic's skills for the mechanic to appear in results

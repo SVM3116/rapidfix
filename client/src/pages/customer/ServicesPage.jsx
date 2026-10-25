@@ -46,15 +46,37 @@ export default function ServicesPage() {
   const [showProfileGate, setShowProfileGate] = useState(false);
   const [isFuelModalOpen, setIsFuelModalOpen] = useState(false);
 
-  // Active in-flight booking state from localStorage
+  // Active in-flight booking state from localStorage (only for matching user account)
   const [activeBooking, setActiveBooking] = useState(() => {
     try {
       const saved = localStorage.getItem('rapidfix_active_booking');
-      return saved ? JSON.parse(saved) : null;
+      if (!saved) return null;
+      const parsed = JSON.parse(saved);
+      if (parsed.customerPhone && user?.phone && parsed.customerPhone !== user.phone) {
+        localStorage.removeItem('rapidfix_active_booking');
+        return null;
+      }
+      return parsed;
     } catch {
       return null;
     }
   });
+
+  // Keep active booking strictly in sync with authenticated user
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('rapidfix_active_booking');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.customerPhone && user?.phone && parsed.customerPhone !== user.phone) {
+          localStorage.removeItem('rapidfix_active_booking');
+          setActiveBooking(null);
+        }
+      }
+    } catch {
+      setActiveBooking(null);
+    }
+  }, [user]);
 
   // Post-login automatic Location prompt: If user has no coordinates, ask first!
   useEffect(() => {
@@ -65,15 +87,16 @@ export default function ServicesPage() {
     }
   }, [coordinates, openLocationModal]);
 
-  // Profile Gate check for first-time user
+  // Profile Gate check for first-time user (Always prompt if name or email is missing)
   useEffect(() => {
     if (isProfileIncomplete) {
       const dismissed = sessionStorage.getItem('rapidfix_profile_gate_dismissed');
-      if (!dismissed) {
+      // If user has no name at all, prioritize onboarding
+      if (!dismissed || !user?.name || user.name.trim() === '' || user.name === 'Vehicle Owner') {
         setShowProfileGate(true);
       }
     }
-  }, [isProfileIncomplete]);
+  }, [isProfileIncomplete, user]);
 
   const handleDismissProfileGate = () => {
     sessionStorage.setItem('rapidfix_profile_gate_dismissed', 'true');
@@ -213,15 +236,15 @@ export default function ServicesPage() {
               <div style={styles.garageBadgeRow}>
                 <span style={styles.garageTag}>REGISTERED GARAGE</span>
                 <span style={styles.verifiedChip}>
-                  <CheckCircle2 size={10} color="#16A34A" />
-                  <span>Ready</span>
+                  <CheckCircle2 size={10} color={user?.vehicleModel || user?.vehicles?.[0] ? "#16A34A" : "#64748B"} />
+                  <span>{user?.vehicleModel || user?.vehicles?.[0] ? "Ready" : "Add Vehicle"}</span>
                 </span>
               </div>
               <p style={styles.garageVehicleTitle}>
-                {user?.vehicleModel || 'Primary Registered Vehicle'}
+                {user?.vehicleModel || user?.vehicles?.[0]?.model || 'No Vehicle Registered Yet'}
               </p>
               <p style={styles.garageVehicleSub}>
-                {user?.vehicleNumber ? `${user.vehicleNumber} • ` : ''}Active for 1-Tap Roadside Dispatch
+                {user?.vehicleNumber || user?.vehicles?.[0]?.registrationNo ? `${user?.vehicleNumber || user?.vehicles?.[0]?.registrationNo} • ` : ''}Active for 1-Tap Roadside Dispatch
               </p>
             </div>
           </div>

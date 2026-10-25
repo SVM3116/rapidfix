@@ -213,7 +213,7 @@ const verifyOtp = async (req, res, next) => {
           phone,
           firebaseUID,
           fcmToken: fcmToken || '',
-          name: 'Mechanic Partner',
+          name: '', // Clean default until partner submits onboarding
           verificationStatus: 'pending',
           isVerified: false,
           isOnline: false, // Default OFFLINE
@@ -259,7 +259,7 @@ const verifyOtp = async (req, res, next) => {
           phone,
           firebaseUID,
           role: 'user',
-          name: 'Vehicle Owner',
+          name: '', // Clean default until customer completes onboarding
           isPhoneVerified: true,
         });
       }
@@ -275,8 +275,9 @@ const verifyOtp = async (req, res, next) => {
       token,
       user: {
         _id:             account._id,
-        name:            account.name || (targetRole === 'mechanic' ? 'Mechanic Partner' : 'Vehicle Owner'),
+        name:            account.name || '',
         phone:           account.phone,
+        email:           account.email || '',
         role:            account.role || targetRole,
         isPhoneVerified: account.isPhoneVerified || true,
         walletBalance:   account.walletBalance !== undefined ? account.walletBalance : 0,

@@ -85,7 +85,32 @@ export default function Navbar() {
         
         {/* ─── 1. LEFT SECTION ──────────────────────────────────────────────── */}
         <div style={styles.leftSection}>
-          {isLoginPage || role === 'mechanic' ? (
+          {role === 'admin' ? (
+            <div style={styles.adminHeaderBrand}>
+              <Link to="/admin" style={styles.brandLink} title="RapidFix Operations HQ">
+                <div style={styles.logoBadge}>
+                  <img 
+                    src="/logo.svg" 
+                    alt="RapidFix" 
+                    style={styles.logoImg}
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                    }}
+                  />
+                </div>
+                <div style={styles.brandTextContainer}>
+                  <span style={styles.brandTitle} className="brand-title">RapidFix</span>
+                  <span style={{ ...styles.brandSubtitle, color: '#DC2626', fontWeight: '700' }} className="brand-subtitle">
+                    Operations HQ
+                  </span>
+                </div>
+              </Link>
+              <div style={styles.adminLiveStatusBadge}>
+                <span style={styles.adminPulseDot} />
+                <span style={styles.adminLiveStatusText}>OPS COMMAND LIVE</span>
+              </div>
+            </div>
+          ) : isLoginPage || role === 'mechanic' ? (
             <Link to={getBrandHomeLink()} style={styles.brandLink} title="RapidFix Home">
               <div style={styles.logoBadge}>
                 <img 
@@ -147,7 +172,7 @@ export default function Navbar() {
                 title="Account Menu"
               >
                 <div style={styles.avatarCircle}>
-                  {user?.name ? user.name.charAt(0).toUpperCase() : (user?.phone ? user.phone.slice(-2) : <User size={14} color="#0F172A" />)}
+                  {user?.name && user.name !== 'Vehicle Owner' ? user.name.charAt(0).toUpperCase() : <User size={14} color="#0F172A" />}
                 </div>
               </button>
 
@@ -157,7 +182,7 @@ export default function Navbar() {
                   {/* User Profile Header */}
                   <div style={styles.dropdownUserHeader}>
                     <p style={styles.dropdownUserName}>
-                      {user?.name || (role === 'admin' ? 'Operations Admin' : role === 'mechanic' ? 'Certified Partner' : 'Vehicle Owner')}
+                      {user?.name && user.name !== 'Vehicle Owner' ? user.name : (user?.phone || 'Customer Profile')}
                     </p>
                     <p style={styles.dropdownUserPhone}>{user?.phone || user?.email || 'Verified Account'}</p>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
@@ -237,28 +262,44 @@ export default function Navbar() {
                   {role === 'admin' && (
                     <>
                       <Link 
-                        to="/admin" 
+                        to="/admin?tab=command" 
                         style={styles.dropdownItem}
                         onClick={() => setProfileDropdownOpen(false)}
                       >
-                        <ShieldCheck size={16} color="#64748B" />
-                        <span>Command Overview</span>
+                        <Activity size={16} color="#64748B" />
+                        <span>Operations Command</span>
                       </Link>
                       <Link 
-                        to="/admin/kyc" 
-                        style={styles.dropdownItem}
-                        onClick={() => setProfileDropdownOpen(false)}
-                      >
-                        <Wrench size={16} color="#64748B" />
-                        <span>Mechanic KYC Vetting</span>
-                      </Link>
-                      <Link 
-                        to="/admin/dispatches" 
+                        to="/admin?tab=dispatches" 
                         style={styles.dropdownItem}
                         onClick={() => setProfileDropdownOpen(false)}
                       >
                         <Car size={16} color="#64748B" />
-                        <span>Live Dispatch Radar</span>
+                        <span>Live Dispatches Matrix</span>
+                      </Link>
+                      <Link 
+                        to="/admin?tab=kyc" 
+                        style={styles.dropdownItem}
+                        onClick={() => setProfileDropdownOpen(false)}
+                      >
+                        <ShieldCheck size={16} color="#64748B" />
+                        <span>KYC Moderation Queue</span>
+                      </Link>
+                      <Link 
+                        to="/admin?tab=fleet" 
+                        style={styles.dropdownItem}
+                        onClick={() => setProfileDropdownOpen(false)}
+                      >
+                        <Wrench size={16} color="#64748B" />
+                        <span>Mechanics & Fleet</span>
+                      </Link>
+                      <Link 
+                        to="/admin?tab=revenue" 
+                        style={styles.dropdownItem}
+                        onClick={() => setProfileDropdownOpen(false)}
+                      >
+                        <Activity size={16} color="#64748B" />
+                        <span>Financial & GST Ledger</span>
                       </Link>
                     </>
                   )}
@@ -335,6 +376,37 @@ const styles = {
     gap: '0.65rem',
     textDecoration: 'none',
     flexShrink: 0,
+  },
+  adminHeaderBrand: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.85rem',
+    minWidth: 0,
+    flexWrap: 'nowrap',
+  },
+  adminLiveStatusBadge: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    backgroundColor: '#FEF2F2',
+    border: '1px solid #FECACA',
+    borderRadius: '9999px',
+    padding: '3px 10px',
+    flexShrink: 0,
+  },
+  adminPulseDot: {
+    width: '7px',
+    height: '7px',
+    borderRadius: '50%',
+    backgroundColor: '#DC2626',
+    boxShadow: '0 0 0 2px rgba(220, 38, 38, 0.25)',
+  },
+  adminLiveStatusText: {
+    fontSize: '0.68rem',
+    fontWeight: '800',
+    letterSpacing: '0.04em',
+    color: '#991B1B',
+    whiteSpace: 'nowrap',
   },
   locationSelectorBtn: {
     display: 'flex',

@@ -38,18 +38,19 @@ const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const trustScoreService = require('../services/trustScoreService');
 
-// Standard base fare estimates by issue type (₹ INR)
+// Standard base fare estimates by issue type (₹ INR) aligned with customer dashboard
 const BASE_ESTIMATED_FARES = {
-  puncture_repair: 250,
-  battery_jumpstart: 350,
-  battery_replacement: 500,
-  fuel_delivery: 300,
-  engine_repair: 700,
-  towing: 1200,
-  overheating: 500,
-  key_unlock: 400,
-  electrical_repair: 600,
-  other: 400,
+  puncture_repair: 249,
+  battery_jumpstart: 299,
+  battery_replacement: 499,
+  fuel_delivery: 299,
+  engine_repair: 299,
+  towing: 799,
+  overheating: 599,
+  key_unlock: 349,
+  electrical_repair: 349,
+  general: 349,
+  other: 349,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

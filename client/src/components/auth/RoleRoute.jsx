@@ -35,7 +35,7 @@ import { ShieldAlert, Loader2 } from 'lucide-react';
  * @param {string[]} props.allowedRoles - e.g. ['customer', 'user'] or ['mechanic'] or ['admin']
  * @param {React.ReactNode} props.children - Target component to render if authorized
  */
-export default function RoleRoute({ allowedRoles = [], children }) {
+export default function RoleRoute({ allowedRoles = [], requireApprovedMechanic = false, children }) {
   const { user, role, isAuthenticated, loading } = useAuth();
   const location = useLocation();
 
@@ -74,13 +74,24 @@ export default function RoleRoute({ allowedRoles = [], children }) {
       return <Navigate to="/admin" replace />;
     }
     if (normalizedUserRole === 'mechanic') {
-      return <Navigate to="/mechanic/dashboard" replace />;
+      const isApproved = user?.verificationStatus === 'approved';
+      return <Navigate to={isApproved ? "/mechanic/dashboard" : "/mechanic/kyc"} replace />;
     }
     // Default vehicle owner home
     return <Navigate to="/services" replace />;
   }
 
-  // 5. Authorized: Render target screen
+  // 5. Strict Mechanic KYC Approval Gate:
+  // If route specifically requires an approved mechanic (e.g., live shift dashboard, radar dispatches),
+  // unregistered or pending mechanics are strictly routed to /mechanic/kyc.
+  if (normalizedUserRole === 'mechanic' && requireApprovedMechanic) {
+    const isApproved = user?.verificationStatus === 'approved';
+    if (!isApproved) {
+      return <Navigate to="/mechanic/kyc" replace />;
+    }
+  }
+
+  // 6. Authorized: Render target screen
   return children;
 }
 

@@ -4,311 +4,1322 @@
  * ============================================================================
  *
  * WHAT IS THIS SCREEN?
- * This is Stitch Screen 15 (Day 25) — Admin KYC Moderation Inspector.
+ * Stitch Screen 15 (Day 25) — Admin KYC Moderation Inspector & Forensic Zoom Modal.
  * Operations administrators inspect mechanic onboarding documents: side-by-side
- * Aadhaar DigiLocker records vs State Commercial Driving Licences, with
- * forensic zoom (1x to 4x), rotation (90°), and OCR confidence matching.
+ * Aadhaar identity records, commercial driving licences, workshop photos, and
+ * equipment inspections with forensic zoom (1x to 4x) and 90° rotation.
  *
- * WHY IS MULTI-DEVICE RESPONSIVENESS CRITICAL HERE?
- * 1. Desktop / Large Display (Primary Moderation Workstation):
- *    - Broad document inspector panel with interactive zoom & rotation controls.
- *    - 2-column moderation checklist displaying OCR verification parameters.
- * 2. Tablet / iPad (Supervisor Review):
- *    - High-density verification view with comfortable tap targets for zoom/rotate.
- * 3. Mobile Phone (On-The-Go Rapid Approval):
- *    - Zero horizontal overflow, wrapped controls, and full-width touch actions.
+ * WORKFLOW:
+ * 1. Loads genuine pending mechanics from `GET /api/admin/mechanics/pending`
+ * 2. Real-time search/filter across applicant name, workshop, or phone
+ * 3. Inspects real uploaded document files via Forensic Zoom Modal
+ * 4. Persists authoritative decision via `PATCH /api/admin/mechanics/:id/verify`:
+ *    - Approve: Sets status 'approved', isVerified: true
+ *    - Reject: Prompts mandatory rejection reason, persists to MongoDB
  * ============================================================================
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { ZoomIn, RotateCw, CheckCircle2, XCircle, ShieldCheck, ArrowRight, FileSearch, Check, ShieldAlert } from 'lucide-react';
+import { adminAPI } from '../../services/api';
+import {
+  FileSearch,
+  ZoomIn,
+  RotateCw,
+  RotateCcw,
+  CheckCircle2,
+  XCircle,
+  ShieldCheck,
+  ShieldAlert,
+  ArrowRight,
+  ArrowLeft,
+  Clock,
+  Search,
+  Filter,
+  Eye,
+  Download,
+  AlertCircle,
+  Loader2,
+  RefreshCw,
+  Building2,
+  Phone,
+  MapPin,
+  Wrench,
+  Car,
+  FileText,
+  X,
+  ExternalLink
+} from 'lucide-react';
 
-export default function AdminKYCPage() {
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const SERVER_BASE = API_URL.replace(/\/api\/?$/, '');
+
+export default function AdminKYCPage({ isEmbedded = false }) {
+  const [mechanics, setMechanics] = useState([]);
+  const [selectedMechanic, setSelectedMechanic] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Forensic Zoom Modal State
+  const [inspectingDoc, setInspectingDoc] = useState(null);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [rotation, setRotation] = useState(0);
 
-  const moderationItems = [
-    {
-      title: 'Aadhaar DigiLocker vs DL',
-      desc: 'UIDAI official database fetch cross-matched with RTO Commercial Driving Licence.',
-      status: '98.4% OCR Match'
-    },
-    {
-      title: 'Forensic Zoom Inspection',
-      desc: 'Inspect holograms, micro-print text, and digital government watermarks at up to 4x.',
-      status: 'Active HUD'
-    },
-    {
-      title: 'Approval Authorization',
-      desc: 'Sets verificationStatus: approved, unlocks verified badge, and enables GPS broadcast.',
-      status: '1-Click Action'
-    },
-    {
-      title: 'Defect Rejection Pipeline',
-      desc: 'Notifies mechanic via SMS and push notification to re-upload clear unblurred photos.',
-      status: 'Audit Logged'
+  // Decision Modal State
+  const [decisionModal, setDecisionModal] = useState({
+    isOpen: false,
+    action: null, // 'approve' | 'reject'
+    mechanic: null,
+  });
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [isProcessingDecision, setIsProcessingDecision] = useState(false);
+  const [decisionFeedback, setDecisionFeedback] = useState(null);
+
+  /**
+   * Fetch pending mechanics queue from backend
+   */
+  const loadPendingQueue = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await adminAPI.getPendingMechanics(1, 50);
+      if (res && res.success) {
+        const list = res.mechanics || [];
+        setMechanics(list);
+
+        // Retain or select first mechanic if none selected
+        if (list.length > 0) {
+          setSelectedMechanic((prev) => {
+            if (!prev) return list[0];
+            const updated = list.find((m) => m._id === prev._id);
+            return updated || list[0];
+          });
+        } else {
+          setSelectedMechanic(null);
+        }
+      } else {
+        throw new Error(res?.message || 'Failed to retrieve pending mechanics queue.');
+      }
+    } catch (err) {
+      console.error('Pending queue fetch error:', err);
+      setError(err.response?.data?.message || err.message || 'Unable to connect to verification queue.');
+    } finally {
+      setIsLoading(false);
     }
-  ];
+  }, []);
+
+  useEffect(() => {
+    loadPendingQueue();
+  }, [loadPendingQueue]);
+
+  /**
+   * Filter mechanics by search query
+   */
+  const filteredMechanics = mechanics.filter((m) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    const name = (m.name || '').toLowerCase();
+    const phone = (m.phone || '').toLowerCase();
+    const address = (m.shopAddress || m.address || '').toLowerCase();
+    return name.includes(q) || phone.includes(q) || shop.includes(q) || address.includes(q);
+  });
+
+  /**
+   * Open Forensic Zoom Modal for a document
+   */
+  const openForensicInspector = (doc) => {
+    setInspectingDoc(doc);
+    setZoomLevel(1);
+    setRotation(0);
+  };
+
+  const closeForensicInspector = () => {
+    setInspectingDoc(null);
+    setZoomLevel(1);
+    setRotation(0);
+  };
+
+  /**
+   * Open Decision Dialog (Approve or Reject)
+   */
+  const triggerDecisionModal = (action, mechanic) => {
+    setDecisionFeedback(null);
+    setRejectionReason('');
+    setDecisionModal({
+      isOpen: true,
+      action,
+      mechanic,
+    });
+  };
+
+  const closeDecisionModal = () => {
+    setDecisionModal({ isOpen: false, action: null, mechanic: null });
+    setRejectionReason('');
+  };
+
+  /**
+   * Submit Persisted Decision to Backend
+   */
+  const handleConfirmDecision = async () => {
+    const { action, mechanic } = decisionModal;
+    if (!mechanic) return;
+
+    if (action === 'reject' && !rejectionReason.trim()) {
+      alert('Please enter a specific rejection reason explaining why the application was declined.');
+      return;
+    }
+
+    setIsProcessingDecision(true);
+    setDecisionFeedback(null);
+
+    try {
+      const status = action === 'approve' ? 'approved' : 'rejected';
+      const note = action === 'approve' ? 'All KYC credentials and workshop details approved.' : rejectionReason.trim();
+
+      const res = await adminAPI.verifyMechanic(mechanic._id, status, note);
+
+      if (res && res.success) {
+        setDecisionFeedback({
+          type: 'success',
+          text: `Mechanic ${mechanic.name || mechanic.phone} successfully ${status === 'approved' ? 'approved' : 'rejected'}.`,
+        });
+        closeDecisionModal();
+        await loadPendingQueue();
+      } else {
+        throw new Error(res?.message || 'Server failed to persist verification decision.');
+      }
+    } catch (err) {
+      console.error('Decision persistence error:', err);
+      alert(err.response?.data?.message || err.message || 'Failed to update verification status.');
+    } finally {
+      setIsProcessingDecision(false);
+    }
+  };
+
+  // Helper to resolve full document URL
+  const getFullFileUrl = (url) => {
+    if (!url) return '';
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    return `${SERVER_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
+  };
 
   return (
-    <div className="responsive-page-container" style={styles.pageWrapper}>
-      <div className="responsive-page-centered" style={{ width: '100%' }}>
-        <div className="responsive-card" style={styles.mainCard}>
-          {/* Header Icon & Stitch Screen Badge */}
-          <div style={styles.header}>
-            <div style={styles.iconCircle}>
-              <ZoomIn size={28} color="var(--primary)" />
-            </div>
-            <span style={styles.screenBadge}>Stitch Screen 15 • Day 25</span>
-            <h1 style={styles.title}>Admin KYC Moderation Inspector</h1>
-            <p style={styles.subtitle}>
-              Side-by-side Aadhaar DigiLocker vs Commercial Driving Licence validation
-              with forensic zoom and OCR confidence matching.
-            </p>
-          </div>
-
-          {/* Forensic Zoom Controls & Document Simulation Box */}
-          <div style={styles.forensicContainer}>
-            <div style={styles.forensicHeader}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <FileSearch size={16} color="var(--primary)" />
-                <span style={styles.forensicTitle}>Forensic Document Inspector</span>
+    <div className={isEmbedded ? "" : "responsive-page-container"} style={isEmbedded ? { width: '100%' } : styles.pageWrapper}>
+      <div style={{ maxWidth: '1160px', margin: '0 auto', width: '100%' }}>
+        {/* Header Bar */}
+        <div className="responsive-card" style={styles.headerCard}>
+          <div style={styles.headerRow}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+              <div style={styles.headerIconBox}>
+                <FileSearch size={26} color="var(--primary)" />
               </div>
-              <div style={styles.forensicControls}>
-                <button 
-                  type="button" 
-                  style={styles.controlBtn}
-                  onClick={() => setZoomLevel(prev => (prev < 4 ? prev + 1 : 1))}
-                >
-                  <ZoomIn size={14} /> Zoom: {zoomLevel}x
-                </button>
-                <button 
-                  type="button" 
-                  style={styles.controlBtn}
-                  onClick={() => setRotation(prev => (prev + 90) % 360)}
-                >
-                  <RotateCw size={14} /> Rotate: {rotation}°
-                </button>
-              </div>
-            </div>
-
-            <div style={{
-              ...styles.docMockBox,
-              transform: `scale(${1 + (zoomLevel - 1) * 0.05}) rotate(${rotation}deg)`,
-              transition: 'transform 0.2s ease'
-            }}>
-              <p style={styles.docText}>
-                [Aadhaar Card: Ramesh Kumar Raju • UIDAI Verified ✓ • 98.4% OCR Match with DL #KA052021008429]
-              </p>
-            </div>
-          </div>
-
-          {/* Moderation Checklist Grid (Responsive 2-Col Grid) */}
-          <div className="responsive-grid-2" style={{ marginBottom: '1.5rem', gap: '0.75rem' }}>
-            {moderationItems.map((item, idx) => (
-              <div key={idx} style={styles.moderationCard}>
-                <div style={styles.modHeader}>
-                  <h4 style={styles.modTitle}>{item.title}</h4>
-                  <span style={styles.modBadge}>{item.status}</span>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <h1 style={styles.title}>KYC Moderation & Forensic Document Inspector</h1>
+                  <span style={styles.queueBadge}>
+                    {mechanics.length} Pending
+                  </span>
                 </div>
-                <p style={styles.modDesc}>{item.desc}</p>
+                <p style={styles.subtitle}>
+                  Review government identity, commercial driving licence, and equipment photos before authorizing roadside duty.
+                </p>
               </div>
-            ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+              {!isEmbedded && (
+                <Link to="/admin" style={styles.overviewLink}>
+                  <ArrowLeft size={15} /> Dashboard Overview
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={loadPendingQueue}
+                disabled={isLoading}
+                style={styles.refreshBtn}
+                title="Refresh queue"
+              >
+                <RefreshCw size={14} style={isLoading ? styles.spinIcon : {}} />
+                <span>{isLoading ? 'Updating...' : 'Refresh'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Feedback / Error Toast */}
+        {decisionFeedback && (
+          <div style={styles.feedbackBanner}>
+            <CheckCircle2 size={18} color="#166534" />
+            <span style={styles.feedbackText}>{decisionFeedback.text}</span>
+          </div>
+        )}
+
+        {error && (
+          <div style={styles.errorBanner}>
+            <AlertCircle size={18} color="#DC2626" />
+            <span style={styles.errorText}>{error}</span>
+          </div>
+        )}
+
+        {/* Workstation 2-Column Layout (Queue List on Left, Detail Inspector on Right) */}
+        <div style={styles.workstationGrid}>
+          {/* ─── LEFT COLUMN: PENDING APPLICANTS QUEUE ──────────────────────── */}
+          <div className="responsive-card" style={styles.queueCard}>
+            <div style={styles.queueCardHeader}>
+              <div style={styles.searchBox}>
+                <Search size={15} color="#64748B" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search name, phone, workshop..."
+                  style={styles.searchInput}
+                />
+                {searchQuery && (
+                  <button type="button" onClick={() => setSearchQuery('')} style={{ background: 'none' }}>
+                    <X size={14} color="#64748B" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Queue List Items */}
+            <div style={styles.queueList}>
+              {isLoading && mechanics.length === 0 ? (
+                <div style={styles.emptyState}>
+                  <Loader2 size={24} color="var(--primary)" style={styles.spinIcon} />
+                  <p style={styles.emptyText}>Loading pending KYC applications...</p>
+                </div>
+              ) : filteredMechanics.length === 0 ? (
+                <div style={styles.emptyState}>
+                  <ShieldCheck size={36} color="#16A34A" />
+                  <h4 style={styles.emptyHeading}>Queue is Clear</h4>
+                  <p style={styles.emptyText}>
+                    {searchQuery ? 'No applicants match search filter.' : 'All mechanic applications have been reviewed.'}
+                  </p>
+                </div>
+              ) : (
+                filteredMechanics.map((m) => {
+                  const isSelected = selectedMechanic?._id === m._id;
+                  const docCount = m.documents?.length || 0;
+                  return (
+                    <button
+                      type="button"
+                      key={m._id}
+                      onClick={() => setSelectedMechanic(m)}
+                      style={{
+                        ...styles.queueItem,
+                        backgroundColor: isSelected ? 'var(--primary-soft)' : '#FFFFFF',
+                        borderColor: isSelected ? 'var(--primary)' : 'var(--border)',
+                      }}
+                    >
+                      <div style={styles.queueItemHeader}>
+                        <h4 style={styles.applicantName}>{m.name || 'Unnamed Partner'}</h4>
+                        <span style={styles.pendingChip}>Pending</span>
+                      </div>
+
+                      <div style={styles.queueItemDetails}>
+                        <div style={styles.queueDetailRow}>
+                          <Phone size={12} color="#64748B" />
+                          <span>{m.phone}</span>
+                        </div>
+                        <div style={styles.queueDetailRow}>
+                          <Building2 size={12} color="#64748B" />
+                          <span style={styles.truncateText}>{m.shopName || m.workshopName || 'Workshop Base'}</span>
+                        </div>
+                        <div style={styles.queueDetailRow}>
+                          <FileText size={12} color="#64748B" />
+                          <span>{docCount} document{docCount !== 1 ? 's' : ''} uploaded</span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
 
-          {/* Action Buttons (Responsive Button Group: Row on Desktop/Tablet, Full-width Stack on Mobile) */}
-          <div className="responsive-button-group" style={styles.actions}>
-            <Link to="/admin/dispatches" style={styles.primaryButton}>
-              View Citywide Dispatches Matrix (Screen 16) <ArrowRight size={18} />
-            </Link>
-            <Link to="/admin" style={styles.secondaryButton}>
-              Back to Admin Overview
-            </Link>
+          {/* ─── RIGHT COLUMN: DETAIL INSPECTOR & DOCUMENT GALLERY ─────────── */}
+          <div className="responsive-card" style={styles.inspectorCard}>
+            {selectedMechanic ? (
+              <div>
+                {/* Inspector Header & Actions Bar */}
+                <div style={styles.inspectorHeader}>
+                  <div>
+                    <span style={styles.inspectorBadge}>Application Under Review</span>
+                    <h2 style={styles.inspectorName}>{selectedMechanic.name || 'Mechanic Partner'}</h2>
+                    <p style={styles.inspectorMeta}>
+                      ID: {selectedMechanic._id} • Registered {new Date(selectedMechanic.createdAt || Date.now()).toLocaleDateString('en-IN')}
+                    </p>
+                  </div>
+
+                  {/* Primary Decision Actions */}
+                  <div style={styles.decisionActionRow}>
+                    <button
+                      type="button"
+                      onClick={() => triggerDecisionModal('approve', selectedMechanic)}
+                      style={styles.approveBtn}
+                    >
+                      <CheckCircle2 size={16} /> Approve Partner
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => triggerDecisionModal('reject', selectedMechanic)}
+                      style={styles.rejectBtn}
+                    >
+                      <XCircle size={16} /> Reject with Reason
+                    </button>
+                  </div>
+                </div>
+
+                {/* Profile Overview Matrix */}
+                <div style={styles.profileMatrixGrid}>
+                  <div style={styles.profileInfoBox}>
+                    <span style={styles.infoLabel}>Contact Number</span>
+                    <strong style={styles.infoValue}>{selectedMechanic.phone}</strong>
+                  </div>
+                  <div style={styles.profileInfoBox}>
+                    <span style={styles.infoLabel}>Workshop Name</span>
+                    <strong style={styles.infoValue}>
+                      {selectedMechanic.shopName || selectedMechanic.workshopName || 'N/A'}
+                    </strong>
+                  </div>
+                  <div style={styles.profileInfoBox}>
+                    <span style={styles.infoLabel}>Service Vehicles</span>
+                    <strong style={styles.infoValue}>
+                      {Array.isArray(selectedMechanic.ownVehicleTypes) && selectedMechanic.ownVehicleTypes.length > 0
+                        ? selectedMechanic.ownVehicleTypes.map(v => v.toUpperCase()).join(', ')
+                        : (selectedMechanic.ownVehicleType || 'BIKE').toUpperCase()}
+                    </strong>
+                  </div>
+                  <div style={styles.profileInfoBox}>
+                    <span style={styles.infoLabel}>Experience</span>
+                    <strong style={styles.infoValue}>{selectedMechanic.experienceYears ?? 0} Years</strong>
+                  </div>
+                </div>
+
+                {/* Workshop Address & Vehicle */}
+                <div style={{ ...styles.profileMatrixGrid, marginTop: '0.75rem' }}>
+                  <div style={{ ...styles.profileInfoBox, gridColumn: 'span 2' }}>
+                    <span style={styles.infoLabel}>Workshop Physical Address</span>
+                    <p style={{ ...styles.infoValue, fontWeight: '500', fontSize: '0.85rem' }}>
+                      {selectedMechanic.shopAddress || selectedMechanic.address || 'Address not specified'}
+                    </p>
+                  </div>
+                  <div style={styles.profileInfoBox}>
+                    <span style={styles.infoLabel}>Primary Service Plate</span>
+                    <strong style={styles.infoValue}>
+                      {selectedMechanic.ownVehicleNumber || 'Plate N/A'}
+                    </strong>
+                  </div>
+                  <div style={styles.profileInfoBox}>
+                    <span style={styles.infoLabel}>Identity Numbers</span>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--foreground)' }}>
+                      Aadhaar: {selectedMechanic.aadharNumber || 'On file'}
+                      {selectedMechanic.drivingLicenceNo ? ` • DL: ${selectedMechanic.drivingLicenceNo}` : ''}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Mechanical Skills Badges */}
+                <div style={{ marginTop: '1.25rem' }}>
+                  <h4 style={styles.sectionHeader}>Declared Skills & Service Capabilities</h4>
+                  <div style={styles.skillsTagRow}>
+                    {selectedMechanic.skills && selectedMechanic.skills.length > 0 ? (
+                      selectedMechanic.skills.map((skill, idx) => (
+                        <span key={idx} style={styles.skillTag}>
+                          <Wrench size={12} color="var(--primary)" />
+                          <span>{skill.replace(/_/g, ' ')}</span>
+                        </span>
+                      ))
+                    ) : (
+                      <span style={{ color: 'var(--muted-foreground)', fontSize: '0.85rem' }}>
+                        No specific skills declared.
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Document Verification Gallery */}
+                <div style={{ marginTop: '1.5rem' }}>
+                  <h4 style={styles.sectionHeader}>
+                    Submitted Documents ({selectedMechanic.documents?.length || 0})
+                  </h4>
+
+                  {selectedMechanic.documents && selectedMechanic.documents.length > 0 ? (
+                    <div style={styles.docsGrid}>
+                      {selectedMechanic.documents.map((doc, idx) => {
+                        const fileUrl = getFullFileUrl(doc.fileUrl);
+                        const isPdf = doc.fileUrl?.toLowerCase().endsWith('.pdf');
+                        const docLabel =
+                          doc.type === 'aadhar'
+                            ? 'Aadhaar Identity Card'
+                            : doc.type === 'driving_licence'
+                            ? 'Commercial Driving Licence'
+                            : doc.type === 'workshop_photo'
+                            ? 'Workshop / Garage Proof'
+                            : doc.type === 'toolkit_photo'
+                            ? 'Mobile Toolkit Inspection'
+                            : doc.type === 'police_clearance'
+                            ? 'Police Clearance Certificate'
+                            : 'Supporting Document';
+
+                        return (
+                          <div key={idx} style={styles.docCard}>
+                            <div style={styles.docCardTop}>
+                              <div>
+                                <h5 style={styles.docCardTitle}>{docLabel}</h5>
+                                <span style={styles.docCardMeta}>
+                                  Uploaded: {new Date(doc.uploadedAt || Date.now()).toLocaleDateString('en-IN')}
+                                </span>
+                              </div>
+                              <span style={styles.docStatusPill}>
+                                {doc.status?.toUpperCase() || 'PENDING'}
+                              </span>
+                            </div>
+
+                            {/* Thumbnail or PDF Preview */}
+                            <div style={styles.docThumbnailContainer}>
+                              {isPdf ? (
+                                <div style={styles.pdfPlaceholder}>
+                                  <FileText size={36} color="var(--primary)" />
+                                  <span style={{ fontSize: '0.75rem', fontWeight: '600' }}>PDF DOCUMENT</span>
+                                </div>
+                              ) : fileUrl ? (
+                                <img
+                                  src={fileUrl}
+                                  alt={docLabel}
+                                  style={styles.docThumbnailImg}
+                                  onError={(e) => {
+                                    e.target.style.display = 'none';
+                                    e.target.parentNode.innerHTML = '<div style="padding: 1.5rem; text-align: center; color: #94A3B8; font-size: 0.8rem;">Image preview unavailable</div>';
+                                  }}
+                                />
+                              ) : (
+                                <div style={styles.pdfPlaceholder}>
+                                  <FileText size={32} color="#94A3B8" />
+                                  <span style={{ fontSize: '0.75rem', color: '#94A3B8' }}>No preview</span>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Inspect Action */}
+                            <button
+                              type="button"
+                              onClick={() => openForensicInspector(doc)}
+                              style={styles.inspectBtn}
+                            >
+                              <ZoomIn size={14} /> Forensic Zoom & Inspect
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div style={styles.noDocsBox}>
+                      <AlertCircle size={20} color="#D97706" />
+                      <p style={{ fontSize: '0.88rem', color: '#92400E' }}>
+                        This applicant has not uploaded document files yet.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div style={styles.noSelectionBox}>
+                <FileSearch size={42} color="#94A3B8" />
+                <h3 style={{ fontSize: '1.1rem', fontWeight: '700', color: 'var(--foreground)' }}>
+                  Select an Application to Inspect
+                </h3>
+                <p style={{ fontSize: '0.85rem', color: 'var(--muted-foreground)', maxWidth: '380px' }}>
+                  Choose a pending applicant from the left moderation queue to inspect their documents, workshop details, and mechanical credentials.
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      {/* ─── FORENSIC ZOOM INSPECTOR MODAL ─────────────────────────────────── */}
+      {inspectingDoc && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.forensicModalCard}>
+            {/* Modal Header */}
+            <div style={styles.forensicModalHeader}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <ZoomIn size={20} color="var(--primary)" />
+                <div>
+                  <h3 style={styles.forensicModalTitle}>
+                    {inspectingDoc.type === 'aadhar'
+                      ? 'Aadhaar Identity Card Inspection'
+                      : inspectingDoc.type === 'driving_licence'
+                      ? 'Commercial Driving Licence Inspection'
+                      : inspectingDoc.type === 'workshop_photo'
+                      ? 'Workshop Proof Inspection'
+                      : inspectingDoc.type === 'toolkit_photo'
+                      ? 'Toolkit Equipment Inspection'
+                      : inspectingDoc.type === 'police_clearance'
+                      ? 'Police Background Certificate'
+                      : 'KYC Document Inspector'}
+                  </h3>
+                  <span style={styles.forensicModalSub}>
+                    High-resolution forensic inspector • Zoom up to 4x • Rotate 90°
+                  </span>
+                </div>
+              </div>
+
+              {/* Controls */}
+              <div style={styles.forensicControls}>
+                <button
+                  type="button"
+                  style={styles.zoomCtrlBtn}
+                  onClick={() => setZoomLevel((prev) => (prev < 4 ? prev + 1 : 1))}
+                  title="Cycle zoom levels (1x to 4x)"
+                >
+                  <ZoomIn size={14} /> {zoomLevel}x
+                </button>
+                <button
+                  type="button"
+                  style={styles.zoomCtrlBtn}
+                  onClick={() => setRotation((prev) => (prev + 90) % 360)}
+                  title="Rotate 90 degrees clockwise"
+                >
+                  <RotateCw size={14} /> {rotation}°
+                </button>
+                <button
+                  type="button"
+                  style={styles.zoomCtrlBtn}
+                  onClick={() => {
+                    setZoomLevel(1);
+                    setRotation(0);
+                  }}
+                  title="Reset view"
+                >
+                  Reset
+                </button>
+                <a
+                  href={getFullFileUrl(inspectingDoc.fileUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={styles.zoomCtrlBtn}
+                  title="Open original file in new tab"
+                >
+                  <ExternalLink size={14} /> Open Full
+                </a>
+                <button
+                  type="button"
+                  onClick={closeForensicInspector}
+                  style={styles.closeModalBtn}
+                  title="Close Inspector"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+
+            {/* Document Inspection Canvas */}
+            <div style={styles.inspectionCanvas}>
+              {inspectingDoc.fileUrl?.toLowerCase().endsWith('.pdf') ? (
+                <iframe
+                  src={getFullFileUrl(inspectingDoc.fileUrl)}
+                  title="PDF Document"
+                  style={{ width: '100%', height: '550px', border: 'none', borderRadius: 'var(--radius-md)' }}
+                />
+              ) : (
+                <div style={styles.imageCanvasViewport}>
+                  <img
+                    src={getFullFileUrl(inspectingDoc.fileUrl)}
+                    alt="Inspected Document"
+                    style={{
+                      ...styles.canvasImg,
+                      transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
+                      transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── DECISION MODAL (APPROVE / REJECT) ──────────────────────────────── */}
+      {decisionModal.isOpen && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.decisionModalCard}>
+            <div style={styles.decisionModalHeader}>
+              <div
+                style={{
+                  ...styles.decisionIconCircle,
+                  backgroundColor: decisionModal.action === 'approve' ? '#DCFCE7' : '#FEE2E2',
+                }}
+              >
+                {decisionModal.action === 'approve' ? (
+                  <CheckCircle2 size={28} color="#16A34A" />
+                ) : (
+                  <XCircle size={28} color="#DC2626" />
+                )}
+              </div>
+              <h3 style={styles.decisionModalTitle}>
+                {decisionModal.action === 'approve' ? 'Approve Service Partner' : 'Reject KYC Application'}
+              </h3>
+              <p style={styles.decisionModalDesc}>
+                {decisionModal.action === 'approve'
+                  ? `Confirm approval for ${decisionModal.mechanic?.name || 'this mechanic'}. This will issue the Verified Partner Badge and allow going on-duty to accept breakdown alerts.`
+                  : `Please specify the defect reason for declining ${decisionModal.mechanic?.name || 'this application'}. This reason will be displayed to the mechanic so they can correct their documents.`}
+              </p>
+            </div>
+
+            {decisionModal.action === 'reject' && (
+              <div style={{ marginTop: '1rem' }}>
+                <label style={styles.decisionLabel}>
+                  Rejection Reason (Displayed to Mechanic) <span style={{ color: '#DC2626' }}>*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  value={rejectionReason}
+                  onChange={(e) => setRejectionReason(e.target.value)}
+                  placeholder="e.g. Aadhaar card photo is blurry. Please upload a clear color photo showing address. Driving licence expired."
+                  style={styles.rejectionTextarea}
+                />
+              </div>
+            )}
+
+            <div style={styles.decisionModalActions}>
+              <button
+                type="button"
+                onClick={closeDecisionModal}
+                disabled={isProcessingDecision}
+                style={styles.cancelBtn}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDecision}
+                disabled={isProcessingDecision}
+                style={{
+                  ...styles.confirmBtn,
+                  backgroundColor: decisionModal.action === 'approve' ? '#16A34A' : '#DC2626',
+                }}
+              >
+                {isProcessingDecision ? (
+                  <>
+                    <Loader2 size={16} style={styles.spinIcon} />
+                    <span>Persisting Decision...</span>
+                  </>
+                ) : decisionModal.action === 'approve' ? (
+                  'Confirm & Authorize Partner'
+                ) : (
+                  'Confirm Rejection'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// DESIGN TOKENS & STYLES (Strict index.css Master System)
+// ─────────────────────────────────────────────────────────────────────────────
 const styles = {
   pageWrapper: {
     minHeight: 'calc(100vh - 70px)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 'clamp(1rem, 3vw, 2.5rem) 1rem',
-    backgroundColor: 'var(--canvas)'
+    backgroundColor: 'var(--canvas)',
+    padding: 'clamp(1rem, 2.5vw, 2rem) 1rem',
   },
-  mainCard: {
+  headerCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 'var(--radius-xl)',
     border: '1px solid var(--border)',
-    padding: 'clamp(1.25rem, 3.5vw, 2.5rem)',
-    maxWidth: '820px',
-    width: '100%',
-    boxShadow: 'var(--shadow-soft)'
+    padding: '1.25rem 1.5rem',
+    boxShadow: 'var(--shadow-soft)',
+    marginBottom: '1rem',
   },
-  header: {
-    textAlign: 'center',
-    marginBottom: '1.5rem'
+  headerRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: '1rem',
   },
-  iconCircle: {
-    width: '56px',
-    height: '56px',
-    borderRadius: '50%',
+  headerIconBox: {
+    width: '44px',
+    height: '44px',
+    borderRadius: 'var(--radius-lg)',
     backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    margin: '0 auto 0.75rem'
-  },
-  screenBadge: {
-    display: 'inline-block',
-    fontSize: '0.75rem',
-    fontWeight: '700',
-    color: 'var(--primary)',
-    backgroundColor: 'var(--primary-soft)',
-    padding: '0.25rem 0.75rem',
-    borderRadius: '9999px',
-    marginBottom: '0.75rem'
+    flexShrink: 0,
   },
   title: {
-    fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: 'clamp(1.25rem, 2.5vw, 1.6rem)',
+    fontSize: 'clamp(1.15rem, 2.2vw, 1.35rem)',
     fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: '0.5rem'
+    color: 'var(--foreground)',
   },
   subtitle: {
-    fontSize: 'clamp(0.8rem, 1.8vw, 0.9rem)',
+    fontSize: '0.85rem',
     color: 'var(--muted-foreground)',
-    maxWidth: '560px',
-    margin: '0 auto',
-    lineHeight: '1.5'
+    marginTop: '2px',
   },
-  forensicContainer: {
+  queueBadge: {
+    padding: '2px 8px',
+    borderRadius: 'var(--radius-full)',
+    backgroundColor: '#FEF3C7',
+    color: '#92400E',
+    fontSize: '0.72rem',
+    fontWeight: '800',
+  },
+  overviewLink: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '8px 12px',
+    borderRadius: 'var(--radius-md)',
+    border: '1px solid var(--border)',
     backgroundColor: '#FFFFFF',
+    color: 'var(--foreground)',
+    fontSize: '0.85rem',
+    fontWeight: '600',
+  },
+  refreshBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '8px 12px',
+    borderRadius: 'var(--radius-md)',
+    backgroundColor: 'var(--primary)',
+    color: '#FFFFFF',
+    fontSize: '0.85rem',
+    fontWeight: '600',
+    cursor: 'pointer',
+  },
+  spinIcon: {
+    animation: 'spin 1s linear infinite',
+  },
+  feedbackBanner: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '10px 14px',
+    backgroundColor: '#DCFCE7',
+    borderRadius: 'var(--radius-md)',
+    marginBottom: '1rem',
+  },
+  feedbackText: {
+    fontSize: '0.88rem',
+    color: '#166534',
+    fontWeight: '600',
+  },
+  errorBanner: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '10px 14px',
+    backgroundColor: '#FEE2E2',
+    borderRadius: 'var(--radius-md)',
+    marginBottom: '1rem',
+  },
+  errorText: {
+    fontSize: '0.85rem',
+    color: '#991B1B',
+    fontWeight: '500',
+  },
+  workstationGrid: {
+    display: 'grid',
+    gridTemplateColumns: '320px 1fr',
+    gap: '1rem',
+    alignItems: 'start',
+  },
+  queueCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
+    border: '1px solid var(--border)',
+    padding: '1rem',
+    boxShadow: 'var(--shadow-soft)',
+    height: 'calc(100vh - 180px)',
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  queueCardHeader: {
+    marginBottom: '0.75rem',
+  },
+  searchBox: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '0 10px',
+    height: '38px',
+    borderRadius: 'var(--radius-md)',
+    border: '1px solid var(--border)',
+    backgroundColor: 'var(--canvas)',
+  },
+  searchInput: {
+    border: 'none',
+    outline: 'none',
+    backgroundColor: 'transparent',
+    fontSize: '0.85rem',
+    width: '100%',
+    color: 'var(--foreground)',
+  },
+  queueList: {
+    flex: 1,
+    overflowY: 'auto',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+    paddingRight: '2px',
+  },
+  emptyState: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '3rem 1rem',
+    textAlign: 'center',
+    gap: '8px',
+  },
+  emptyHeading: {
+    fontSize: '0.95rem',
+    fontWeight: '700',
+    color: 'var(--foreground)',
+  },
+  emptyText: {
+    fontSize: '0.8rem',
+    color: 'var(--muted-foreground)',
+  },
+  queueItem: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+    padding: '12px',
+    borderRadius: 'var(--radius-lg)',
+    border: '1px solid',
+    textAlign: 'left',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
+  },
+  queueItemHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  applicantName: {
+    fontSize: '0.9rem',
+    fontWeight: '700',
+    color: 'var(--foreground)',
+  },
+  pendingChip: {
+    padding: '2px 6px',
+    borderRadius: 'var(--radius-full)',
+    backgroundColor: '#FEF3C7',
+    color: '#92400E',
+    fontSize: '0.68rem',
+    fontWeight: '700',
+  },
+  queueItemDetails: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '3px',
+  },
+  queueDetailRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    fontSize: '0.78rem',
+    color: 'var(--muted-foreground)',
+  },
+  truncateText: {
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    maxWidth: '220px',
+  },
+  inspectorCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
+    border: '1px solid var(--border)',
+    padding: '1.5rem',
+    boxShadow: 'var(--shadow-soft)',
+    minHeight: 'calc(100vh - 180px)',
+  },
+  inspectorHeader: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: '1rem',
+    paddingBottom: '1.25rem',
+    borderBottom: '1px solid var(--border)',
+  },
+  inspectorBadge: {
+    display: 'inline-block',
+    padding: '2px 8px',
+    borderRadius: 'var(--radius-full)',
+    backgroundColor: '#FEF3C7',
+    color: '#92400E',
+    fontSize: '0.72rem',
+    fontWeight: '800',
+    marginBottom: '4px',
+  },
+  inspectorName: {
+    fontSize: '1.35rem',
+    fontWeight: '800',
+    color: 'var(--foreground)',
+  },
+  inspectorMeta: {
+    fontSize: '0.8rem',
+    color: 'var(--muted-foreground)',
+    marginTop: '2px',
+  },
+  decisionActionRow: {
+    display: 'flex',
+    gap: '8px',
+  },
+  approveBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '10px 18px',
+    borderRadius: 'var(--radius-md)',
+    backgroundColor: '#16A34A',
+    color: '#FFFFFF',
+    fontSize: '0.88rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
+  },
+  rejectBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '10px 16px',
+    borderRadius: 'var(--radius-md)',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #DC2626',
+    color: '#DC2626',
+    fontSize: '0.88rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+  },
+  profileMatrixGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+    gap: '0.75rem',
+    marginTop: '1.25rem',
+  },
+  profileInfoBox: {
+    padding: '10px 12px',
+    backgroundColor: 'var(--canvas)',
+    borderRadius: 'var(--radius-md)',
+    border: '1px solid var(--border)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '3px',
+  },
+  infoLabel: {
+    fontSize: '0.72rem',
+    color: 'var(--muted-foreground)',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+  },
+  infoValue: {
+    fontSize: '0.9rem',
+    color: 'var(--foreground)',
+  },
+  sectionHeader: {
+    fontSize: '0.95rem',
+    fontWeight: '700',
+    color: 'var(--foreground)',
+    marginBottom: '8px',
+  },
+  skillsTagRow: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '6px',
+  },
+  skillTag: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    padding: '5px 10px',
+    borderRadius: 'var(--radius-md)',
+    backgroundColor: 'var(--primary-soft)',
+    color: 'var(--foreground)',
+    fontSize: '0.8rem',
+    fontWeight: '600',
+  },
+  docsGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+    gap: '1rem',
+  },
+  docCard: {
+    backgroundColor: 'var(--canvas)',
     borderRadius: 'var(--radius-lg)',
     border: '1px solid var(--border)',
-    padding: 'clamp(0.85rem, 2.5vw, 1.25rem)',
-    marginBottom: '1.5rem',
-    boxShadow: 'var(--shadow-soft)'
-  },
-  forensicHeader: {
+    padding: '12px',
     display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '0.5rem',
-    marginBottom: '0.75rem'
+    flexDirection: 'column',
+    gap: '10px',
   },
-  forensicTitle: {
-    fontSize: '0.825rem',
+  docCardTop: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: '6px',
+  },
+  docCardTitle: {
+    fontSize: '0.88rem',
     fontWeight: '700',
-    color: '#334155'
+    color: 'var(--foreground)',
+  },
+  docCardMeta: {
+    fontSize: '0.72rem',
+    color: 'var(--muted-foreground)',
+    display: 'block',
+  },
+  docStatusPill: {
+    padding: '2px 6px',
+    borderRadius: 'var(--radius-full)',
+    backgroundColor: '#FEF3C7',
+    color: '#92400E',
+    fontSize: '0.68rem',
+    fontWeight: '700',
+  },
+  docThumbnailContainer: {
+    width: '100%',
+    height: '140px',
+    borderRadius: 'var(--radius-md)',
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid var(--border)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  docThumbnailImg: {
+    width: '100%',
+    height: '100%',
+    objectFit: 'contain',
+  },
+  pdfPlaceholder: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+  },
+  inspectBtn: {
+    width: '100%',
+    height: '36px',
+    borderRadius: 'var(--radius-md)',
+    border: '1px solid var(--border)',
+    backgroundColor: '#FFFFFF',
+    color: 'var(--foreground)',
+    fontSize: '0.82rem',
+    fontWeight: '600',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    cursor: 'pointer',
+  },
+  noDocsBox: {
+    padding: '14px',
+    backgroundColor: '#FFFBEB',
+    borderRadius: 'var(--radius-md)',
+    border: '1px solid #FDE68A',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+  },
+  noSelectionBox: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: '400px',
+    textAlign: 'center',
+    gap: '10px',
+  },
+  modalOverlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '1rem',
+    zIndex: 1000,
+    backdropFilter: 'blur(3px)',
+  },
+  forensicModalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 'var(--radius-xl)',
+    maxWidth: '960px',
+    width: '100%',
+    maxHeight: '90vh',
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    boxShadow: 'var(--shadow-modal)',
+  },
+  forensicModalHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: '1rem 1.25rem',
+    borderBottom: '1px solid var(--border)',
+    flexWrap: 'wrap',
+    gap: '0.75rem',
+  },
+  forensicModalTitle: {
+    fontSize: '1.05rem',
+    fontWeight: '700',
+    color: 'var(--foreground)',
+  },
+  forensicModalSub: {
+    fontSize: '0.75rem',
+    color: 'var(--muted-foreground)',
   },
   forensicControls: {
     display: 'flex',
-    gap: '0.4rem'
-  },
-  controlBtn: {
-    display: 'inline-flex',
     alignItems: 'center',
-    gap: '0.25rem',
-    fontSize: '0.75rem',
-    fontWeight: '600',
-    color: 'var(--primary)',
-    backgroundColor: 'var(--primary-soft)',
-    border: '1px solid #BFDBFE',
-    borderRadius: '6px',
-    padding: '0.35rem 0.65rem',
-    cursor: 'pointer'
+    gap: '6px',
   },
-  docMockBox: {
-    backgroundColor: 'var(--primary)',
-    borderRadius: '8px',
-    padding: 'clamp(1rem, 3vw, 1.5rem)',
-    textAlign: 'center',
-    overflow: 'hidden',
-    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.12)'
-  },
-  docText: {
-    fontSize: 'clamp(0.72rem, 1.8vw, 0.825rem)',
-    fontFamily: 'monospace',
-    color: '#38BDF8',
-    margin: 0,
-    lineHeight: '1.5'
-  },
-  moderationCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 'var(--radius-md)',
+  zoomCtrlBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '4px',
+    padding: '6px 10px',
+    borderRadius: 'var(--radius-sm)',
     border: '1px solid var(--border)',
-    padding: '0.85rem',
-    textAlign: 'left',
-    boxShadow: 'var(--shadow-soft)'
-  },
-  modHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '0.25rem'
-  },
-  modTitle: {
-    fontSize: '0.825rem',
-    fontWeight: '700',
-    color: '#0F172A',
-    margin: 0
-  },
-  modBadge: {
-    fontSize: '0.68rem',
-    fontWeight: '700',
-    color: 'var(--success)',
-    backgroundColor: 'var(--success-soft)',
-    padding: '0.15rem 0.45rem',
-    borderRadius: '4px'
-  },
-  modDesc: {
-    fontSize: '0.75rem',
-    color: 'var(--muted-foreground)',
-    margin: 0,
-    lineHeight: '1.35'
-  },
-  actions: {
-    display: 'flex',
-    gap: '0.75rem'
-  },
-  primaryButton: {
-    flex: 1.2,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '0.5rem',
-    minHeight: '48px',
-    padding: '0.85rem 1.25rem',
-    backgroundColor: 'var(--primary)',
-    color: '#FFFFFF',
+    backgroundColor: 'var(--canvas)',
+    fontSize: '0.78rem',
     fontWeight: '600',
-    fontSize: '0.875rem',
-    borderRadius: 'var(--radius-md)',
-    textDecoration: 'none',
-    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.12)'
+    color: 'var(--foreground)',
+    cursor: 'pointer',
   },
-  secondaryButton: {
+  closeModalBtn: {
+    padding: '6px',
+    borderRadius: 'var(--radius-sm)',
+    border: 'none',
+    backgroundColor: 'transparent',
+    color: '#64748B',
+    cursor: 'pointer',
+  },
+  inspectionCanvas: {
     flex: 1,
-    display: 'inline-flex',
+    overflow: 'auto',
+    padding: '1.5rem',
+    backgroundColor: '#0F172A',
+    display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: '48px',
-    padding: '0.85rem 1.25rem',
+    minHeight: '480px',
+  },
+  imageCanvasViewport: {
+    overflow: 'auto',
+    maxWidth: '100%',
+    maxHeight: '65vh',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  canvasImg: {
+    maxWidth: '100%',
+    maxHeight: '60vh',
+    objectFit: 'contain',
+    transformOrigin: 'center center',
+  },
+  decisionModalCard: {
     backgroundColor: '#FFFFFF',
-    border: '1px solid var(--border)',
-    color: '#475569',
+    borderRadius: 'var(--radius-xl)',
+    maxWidth: '460px',
+    width: '100%',
+    padding: '1.75rem',
+    boxShadow: 'var(--shadow-modal)',
+  },
+  decisionModalHeader: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    textAlign: 'center',
+  },
+  decisionIconCircle: {
+    width: '56px',
+    height: '56px',
+    borderRadius: 'var(--radius-full)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: '1rem',
+  },
+  decisionModalTitle: {
+    fontSize: '1.2rem',
+    fontWeight: '800',
+    color: 'var(--foreground)',
+  },
+  decisionModalDesc: {
+    fontSize: '0.85rem',
+    color: 'var(--muted-foreground)',
+    marginTop: '6px',
+    lineHeight: '1.45',
+  },
+  decisionLabel: {
+    fontSize: '0.82rem',
     fontWeight: '600',
-    fontSize: '0.875rem',
+    color: 'var(--foreground)',
+    marginBottom: '4px',
+    display: 'block',
+  },
+  rejectionTextarea: {
+    width: '100%',
+    padding: '8px 10px',
     borderRadius: 'var(--radius-md)',
-    textDecoration: 'none'
-  }
+    border: '1px solid var(--border)',
+    fontSize: '0.85rem',
+    color: 'var(--foreground)',
+    outline: 'none',
+    boxSizing: 'border-box',
+    resize: 'vertical',
+  },
+  decisionModalActions: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: '8px',
+    marginTop: '1.5rem',
+  },
+  cancelBtn: {
+    padding: '9px 16px',
+    borderRadius: 'var(--radius-md)',
+    border: '1px solid var(--border)',
+    backgroundColor: '#FFFFFF',
+    color: 'var(--foreground)',
+    fontSize: '0.85rem',
+    fontWeight: '600',
+    cursor: 'pointer',
+  },
+  confirmBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '9px 18px',
+    borderRadius: 'var(--radius-md)',
+    border: 'none',
+    color: '#FFFFFF',
+    fontSize: '0.85rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+  },
 };
-

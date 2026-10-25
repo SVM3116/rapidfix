@@ -102,8 +102,9 @@ const getPendingMechanics = async (req, res, next) => {
       Mechanic.find(filter)
         .select(
           '_id name phone email shopName workshopName shopAddress address skills experienceYears ' +
-          'aadharNumber drivingLicenceNo panNumber profilePhoto ' +
-          'verificationStatus isVerified createdAt'
+          'aadharNumber drivingLicenceNo panNumber profilePhoto documents ' +
+          'ownVehicleType ownVehicleTypes ownVehicleNumber ownVehicleModel ' +
+          'verificationStatus isVerified rejectionReason adminNote createdAt'
         )
         .sort({ createdAt: -1 }) // Newest registrations first
         .skip(skip)
@@ -213,11 +214,15 @@ const verifyMechanic = async (req, res, next) => {
 
     if (status === 'approved') {
       mechanic.isVerified = true;
+      mechanic.rejectionReason = '';
+      mechanic.adminNote = note || '';
     } else {
       // Rejection or suspension revokes verified badge and forces offline
       mechanic.isVerified = false;
       mechanic.isOnline = false;
       mechanic.isOnDuty = false;
+      mechanic.rejectionReason = note || rejectionReason || 'Application rejected by administrator.';
+      mechanic.adminNote = note || rejectionReason || '';
     }
 
     await mechanic.save();
@@ -400,8 +405,265 @@ const getPlatformAnalytics = async (req, res, next) => {
   }
 };
 
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * CONTROLLER 4: getAllDispatches
+ * ─────────────────────────────────────────────────────────────────────────────
+ * GET /api/admin/dispatches
+ * Fetches all service requests across citywide operations with filters
+ */
+const getAllDispatches = async (req, res, next) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
+    const skip = (page - 1) * limit;
+
+    const filter = {};
+    const statusQuery = (req.query.status || 'all').toLowerCase();
+    if (statusQuery === 'active') {
+      filter.status = { $in: ['pending', 'accepted', 'en_route', 'arrived', 'in_progress'] };
+    } else if (statusQuery !== 'all' && statusQuery.trim()) {
+      filter.status = statusQuery.trim();
+    }
+
+    if (req.query.issueType && req.query.issueType !== 'all') {
+      filter.issueType = req.query.issueType.trim();
+    }
+
+    if (req.query.search && req.query.search.trim()) {
+      const searchRegex = new RegExp(req.query.search.trim(), 'i');
+      filter.$or = [
+        { 'vehicle.registrationNo': searchRegex },
+        { 'vehicle.model': searchRegex },
+        { 'location.address': searchRegex },
+        { issueDescription: searchRegex },
+      ];
+    }
+
+    const [total, rawRequests] = await Promise.all([
+      ServiceRequest.countDocuments(filter),
+      ServiceRequest.find(filter)
+        .populate('userId', 'name phone email')
+        .populate('mechanicId', 'name phone workshopName ownVehicleTypes ownVehicleNumber ownVehicleModel currentLocation')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+    ]);
+
+    const requests = rawRequests.map((r) => ({
+      ...r,
+      user: r.userId || null,
+      mechanic: r.mechanicId || null,
+    }));
+
+    res.status(200).json({
+      success: true,
+      count: requests.length,
+      total,
+      totalPages: Math.ceil(total / limit) || 1,
+      currentPage: page,
+      dispatches: requests,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * CONTROLLER 5: getAllMechanics
+ * ─────────────────────────────────────────────────────────────────────────────
+ * GET /api/admin/mechanics
+ * Fetches all mechanics with comprehensive status and fleet filtering
+ */
+const getAllMechanics = async (req, res, next) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
+    const skip = (page - 1) * limit;
+
+    const filter = {};
+    const statusQuery = (req.query.status || 'all').toLowerCase();
+    if (statusQuery !== 'all' && statusQuery.trim()) {
+      filter.verificationStatus = statusQuery.trim();
+    }
+
+    const dutyQuery = (req.query.duty || 'all').toLowerCase();
+    if (dutyQuery === 'online') {
+      filter.isOnline = true;
+    } else if (dutyQuery === 'on_duty') {
+      filter.isOnDuty = true;
+    } else if (dutyQuery === 'offline') {
+      filter.isOnline = false;
+    }
+
+    if (req.query.vehicle && req.query.vehicle !== 'all') {
+      filter.ownVehicleTypes = req.query.vehicle.trim();
+    }
+
+    if (req.query.skill && req.query.skill !== 'all') {
+      filter.skills = req.query.skill.trim();
+    }
+
+    if (req.query.search && req.query.search.trim()) {
+      const searchRegex = new RegExp(req.query.search.trim(), 'i');
+      filter.$or = [
+        { name: searchRegex },
+        { phone: searchRegex },
+        { shopName: searchRegex },
+        { workshopName: searchRegex },
+        { ownVehicleNumber: searchRegex },
+        { ownVehicleModel: searchRegex },
+      ];
+    }
+
+    const [total, mechanics] = await Promise.all([
+      Mechanic.countDocuments(filter),
+      Mechanic.find(filter)
+        .select('-fcmToken -arrivalOtp -password')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      count: mechanics.length,
+      total,
+      totalPages: Math.ceil(total / limit) || 1,
+      currentPage: page,
+      mechanics,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * CONTROLLER 6: toggleMechanicSuspension
+ * ─────────────────────────────────────────────────────────────────────────────
+ * PATCH /api/admin/mechanics/:id/suspend
+ * Suspends or reactivates a partner account
+ */
+const toggleMechanicSuspension = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { action, reason } = req.body;
+    const adminId = req.user.id;
+
+    const mechanic = await Mechanic.findById(id);
+    if (!mechanic) {
+      return res.status(404).json({ success: false, message: 'Mechanic not found' });
+    }
+
+    if (action === 'suspend') {
+      mechanic.verificationStatus = 'suspended';
+      mechanic.isVerified = false;
+      mechanic.isOnline = false;
+      mechanic.isOnDuty = false;
+      mechanic.adminNote = reason || 'Suspended by operations administrator';
+      mechanic.rejectionReason = reason || 'Partner account suspended due to compliance review.';
+    } else if (action === 'reactivate') {
+      mechanic.verificationStatus = 'approved';
+      mechanic.isVerified = true;
+      mechanic.rejectionReason = '';
+      mechanic.adminNote = reason || 'Reactivated by operations administrator';
+    }
+    mechanic.verifiedBy = adminId;
+    mechanic.verifiedAt = new Date();
+
+    await mechanic.save();
+
+    res.status(200).json({
+      success: true,
+      message: `Mechanic ${action === 'suspend' ? 'suspended' : 'reactivated'} successfully.`,
+      mechanic: {
+        _id: mechanic._id,
+        name: mechanic.name,
+        phone: mechanic.phone,
+        verificationStatus: mechanic.verificationStatus,
+        isVerified: mechanic.isVerified,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * CONTROLLER 7: getFinancialLedger
+ * ─────────────────────────────────────────────────────────────────────────────
+ * GET /api/admin/financials
+ * Aggregates platform fee collection, GST compliance, and transaction history
+ */
+const getFinancialLedger = async (req, res, next) => {
+  try {
+    const [completedSummary, rawTransactions] = await Promise.all([
+      ServiceRequest.aggregate([
+        { $match: { status: 'completed' } },
+        {
+          $group: {
+            _id: null,
+            totalGMV: { $sum: '$fare.finalFare' },
+            totalPlatformFees: { $sum: '$fare.platformFee' },
+            totalGst: { $sum: '$fare.gst' },
+            totalLabor: { $sum: '$fare.fareBreakdown.laborCharge' },
+            completedJobsCount: { $sum: 1 },
+          },
+        },
+      ]),
+      ServiceRequest.find({ status: 'completed' })
+        .populate('userId', 'name phone email')
+        .populate('mechanicId', 'name phone workshopName')
+        .sort({ completedAt: -1, createdAt: -1 })
+        .limit(20)
+        .lean(),
+    ]);
+
+    const recentTransactions = (rawTransactions || []).map((tx) => ({
+      ...tx,
+      user: tx.userId || null,
+      mechanic: tx.mechanicId || null,
+    }));
+
+    const summary = completedSummary[0] || {
+      totalGMV: 0,
+      totalPlatformFees: 0,
+      totalGst: 0,
+      totalLabor: 0,
+      completedJobsCount: 0,
+    };
+
+    res.status(200).json({
+      success: true,
+      ledger: {
+        summary: {
+          totalGMV: Math.round((summary.totalGMV || 0) * 100) / 100,
+          totalPlatformFees: Math.round((summary.totalPlatformFees || 0) * 100) / 100,
+          totalGst: Math.round((summary.totalGst || 0) * 100) / 100,
+          totalLabor: Math.round((summary.totalLabor || 0) * 100) / 100,
+          netPartnerPayout: Math.round(((summary.totalGMV || 0) - (summary.totalPlatformFees || 0) - (summary.totalGst || 0)) * 100) / 100,
+          completedJobsCount: summary.completedJobsCount || 0,
+          averageTicket: summary.completedJobsCount > 0 ? Math.round((summary.totalGMV / summary.completedJobsCount) * 100) / 100 : 0,
+        },
+        recentTransactions,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getPendingMechanics,
   verifyMechanic,
   getPlatformAnalytics,
+  getAllDispatches,
+  getAllMechanics,
+  toggleMechanicSuspension,
+  getFinancialLedger,
 };

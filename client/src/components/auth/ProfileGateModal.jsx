@@ -20,7 +20,7 @@ import Badge from '../ui/Badge';
 
 export default function ProfileGateModal({ isOpen, onClose }) {
   const { user, updateUserProfile } = useAuth();
-  const [name, setName] = useState(user?.name || '');
+  const [name, setName] = useState(user?.name && user.name !== 'Vehicle Owner' ? user.name : '');
   const [email, setEmail] = useState(user?.email || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');

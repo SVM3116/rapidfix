@@ -186,7 +186,7 @@ export default function App() {
               <Route
                 path="/mechanic/dashboard"
                 element={
-                  <RoleRoute allowedRoles={['mechanic']}>
+                  <RoleRoute allowedRoles={['mechanic']} requireApprovedMechanic>
                     <DashboardPage />
                   </RoleRoute>
                 }
@@ -194,7 +194,7 @@ export default function App() {
               <Route
                 path="/mechanic/alert"
                 element={
-                  <RoleRoute allowedRoles={['mechanic']}>
+                  <RoleRoute allowedRoles={['mechanic']} requireApprovedMechanic>
                     <AlertPage />
                   </RoleRoute>
                 }
@@ -202,7 +202,7 @@ export default function App() {
               <Route
                 path="/mechanic/nav/:id"
                 element={
-                  <RoleRoute allowedRoles={['mechanic']}>
+                  <RoleRoute allowedRoles={['mechanic']} requireApprovedMechanic>
                     <NavigationPage />
                   </RoleRoute>
                 }
@@ -210,7 +210,7 @@ export default function App() {
               <Route
                 path="/mechanic/job/:id"
                 element={
-                  <RoleRoute allowedRoles={['mechanic']}>
+                  <RoleRoute allowedRoles={['mechanic']} requireApprovedMechanic>
                     <ActiveRepairPage />
                   </RoleRoute>
                 }
@@ -218,7 +218,7 @@ export default function App() {
               <Route
                 path="/mechanic/earnings"
                 element={
-                  <RoleRoute allowedRoles={['mechanic']}>
+                  <RoleRoute allowedRoles={['mechanic']} requireApprovedMechanic>
                     <EarningsPage />
                   </RoleRoute>
                 }

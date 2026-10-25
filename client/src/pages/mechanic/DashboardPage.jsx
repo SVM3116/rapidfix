@@ -336,10 +336,10 @@ export default function DashboardPage() {
 
     const previousOnline = isOnline;
     const targetOnline = !previousOnline;
-    const currentVerification = dashboardData?.mechanic?.verificationStatus || user?.verificationStatus || 'approved';
+    const currentVerification = dashboardData?.mechanic?.verificationStatus || user?.verificationStatus || 'pending';
 
-    if (targetOnline && (currentVerification === 'rejected' || currentVerification === 'suspended')) {
-      setToggleError(`Cannot go online. Profile verification status is '${currentVerification}'. Please visit KYC.`);
+    if (targetOnline && currentVerification !== 'approved') {
+      setToggleError(`Cannot go online. Profile verification status is '${currentVerification}'. Administrator KYC approval is required before accepting dispatches.`);
       return;
     }
 
@@ -382,7 +382,29 @@ export default function DashboardPage() {
     ? `${totalRatings} rating${totalRatings > 1 ? 's' : ''}` 
     : 'No jobs serviced yet';
 
-  const verificationStatus = dashboardData?.mechanic?.verificationStatus || user?.verificationStatus || 'approved';
+  const verificationStatus = dashboardData?.mechanic?.verificationStatus || user?.verificationStatus || 'pending';
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // STRICT COMPLIANCE GATE: Unapproved or pending partners never leak dashboard
+  // ───────────────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!isLoading && verificationStatus !== 'approved') {
+      navigate('/mechanic/kyc', { replace: true });
+    }
+  }, [isLoading, verificationStatus, navigate]);
+
+  if (isLoading || verificationStatus !== 'approved') {
+    return (
+      <div style={styles.gateLoadingWrapper}>
+        <Loader2 size={36} color="var(--primary)" style={{ animation: 'rfSpin 1s linear infinite' }} />
+        <p style={styles.gateLoadingText}>
+          {verificationStatus !== 'approved'
+            ? 'Access Restricted: Routing to Partner KYC Verification...'
+            : 'Connecting to Live Shift Telemetry...'}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div style={styles.pageWrapper}>
@@ -420,27 +442,16 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Verification Warning Alert (Only if KYC is not approved) */}
-        {verificationStatus !== 'approved' && (
-          <div style={styles.verificationAlertBox}>
-            <ShieldAlert size={18} color="#D97706" style={{ flexShrink: 0 }} />
-            <div>
-              <p style={styles.verificationAlertTitle}>Verification In Review</p>
-              <p style={styles.verificationAlertText}>
-                Your partner account status is currently <strong>{verificationStatus}</strong>.
-              </p>
-              <Link to="/mechanic/kyc" style={styles.verificationAlertLink}>
-                Review KYC Documents →
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* Toggle Error Toast Banner */}
+        {/* Executive Duty Error Toast Card */}
         {toggleError && (
-          <div style={styles.errorToast}>
-            <AlertCircle size={16} color="#DC2626" style={{ flexShrink: 0 }} />
-            <span style={styles.errorToastText}>{toggleError}</span>
+          <div style={styles.executiveErrorCard}>
+            <div style={styles.executiveErrorIconWrap}>
+              <AlertCircle size={18} color="#DC2626" />
+            </div>
+            <div style={{ flex: 1 }}>
+              <span style={styles.executiveErrorTag}>DUTY ACCESS NOTICE</span>
+              <p style={styles.executiveErrorText}>{toggleError}</p>
+            </div>
           </div>
         )}
 
@@ -730,49 +741,62 @@ const styles = {
     boxShadow: '0 4px 12px rgba(15, 23, 42, 0.15)'
   },
 
-  // Alerts
-  verificationAlertBox: {
+  gateLoadingWrapper: {
+    minHeight: 'calc(100vh - 62px)',
     display: 'flex',
-    gap: '0.65rem',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F8FAFC',
+    fontFamily: 'var(--font-body)',
+    padding: '24px',
+    textAlign: 'center',
+  },
+  gateLoadingText: {
+    marginTop: '14px',
+    fontSize: '13px',
+    fontWeight: '700',
+    color: '#0F172A',
+    fontFamily: 'var(--font-heading)',
+  },
+
+  // Executive Alerts & Badges
+  executiveErrorCard: {
+    display: 'flex',
     alignItems: 'flex-start',
-    backgroundColor: '#FFFBEB',
-    border: '1px solid #FDE68A',
+    gap: '12px',
+    backgroundColor: '#FFFFFF',
+    border: '1.5px solid #FECACA',
     borderRadius: '14px',
-    padding: '0.85rem 1rem',
-    marginBottom: '1rem'
+    padding: '12px 14px',
+    marginBottom: '1rem',
+    boxShadow: '0 4px 14px rgba(220, 38, 38, 0.06)',
   },
-  verificationAlertTitle: {
-    margin: 0,
-    fontSize: '0.85rem',
-    fontWeight: '700',
-    color: '#92400E'
-  },
-  verificationAlertText: {
-    margin: '0.2rem 0 0.35rem 0',
-    fontSize: '0.78rem',
-    color: '#B45309',
-    lineHeight: 1.4
-  },
-  verificationAlertLink: {
-    fontSize: '0.78rem',
-    fontWeight: '700',
-    color: '#92400E',
-    textDecoration: 'underline'
-  },
-  errorToast: {
+  executiveErrorIconWrap: {
+    width: '32px',
+    height: '32px',
+    borderRadius: '10px',
+    backgroundColor: '#FEE2E2',
     display: 'flex',
     alignItems: 'center',
-    gap: '0.5rem',
-    backgroundColor: '#FEF2F2',
-    border: '1px solid #FECACA',
-    borderRadius: '12px',
-    padding: '0.75rem 0.9rem',
-    marginBottom: '1rem'
+    justifyContent: 'center',
+    flexShrink: 0,
   },
-  errorToastText: {
-    fontSize: '0.78rem',
+  executiveErrorTag: {
+    fontSize: '10px',
+    fontWeight: '800',
     color: '#DC2626',
-    fontWeight: '600'
+    letterSpacing: '0.04em',
+    textTransform: 'uppercase',
+    display: 'block',
+    marginBottom: '2px',
+  },
+  executiveErrorText: {
+    fontSize: '12px',
+    color: '#475569',
+    margin: 0,
+    lineHeight: 1.4,
+    fontWeight: '500',
   },
 
   // 1. Duty Card

@@ -56,10 +56,10 @@ import { requestAPI } from '../../services/api';
 
 // Available Vehicles (Step 1)
 const VEHICLES = [
-  { id: 'bike', label: 'Bike', sub: 'Motorcycle', icon: Bike, multiplier: 0.8 },
-  { id: 'scooter', label: 'Scooter', sub: 'Activa, Jupiter etc.', icon: Bike, multiplier: 0.8 },
+  { id: 'bike', label: 'Bike', sub: 'Motorcycle', icon: Bike, multiplier: 1.0 },
+  { id: 'scooter', label: 'Scooter', sub: 'Activa, Jupiter etc.', icon: Bike, multiplier: 1.0 },
   { id: 'car', label: 'Car', sub: 'Hatchback / Sedan', icon: Car, multiplier: 1.0 },
-  { id: 'suv', label: 'SUV / Commercial', sub: 'Heavy 4×4 / MUV', icon: Car, multiplier: 1.25 },
+  { id: 'suv', label: 'SUV / Commercial', sub: 'Heavy 4×4 / MUV', icon: Car, multiplier: 1.0 },
 ];
 
 /**
@@ -75,6 +75,7 @@ const VEHICLES = [
  * - 'overheating'
  * - 'key_unlock'
  * - 'electrical_repair'
+ * - 'general'
  * - 'other'
  */
 const VEHICLE_PROBLEMS = {
@@ -85,7 +86,7 @@ const VEHICLE_PROBLEMS = {
     { id: 'bike_cable', title: 'Clutch / Accelerator cable snap', backendIssueType: 'engine_repair', basePrice: 299, icon: Wrench },
     { id: 'bike_spark', title: 'Spark plug / Ignition failure', backendIssueType: 'electrical_repair', basePrice: 349, icon: Zap },
     { id: 'bike_fuel', title: 'Emergency petrol delivery (3L)', backendIssueType: 'fuel_delivery', basePrice: 299, icon: Droplet },
-    { id: 'bike_brake', title: 'Brake jam / Disc pad lock', backendIssueType: 'other', basePrice: 349, icon: Disc },
+    { id: 'bike_brake', title: 'Brake jam / Disc pad lock', backendIssueType: 'general', basePrice: 349, icon: Disc },
     { id: 'bike_towing', title: 'Bike flatbed towing', backendIssueType: 'towing', basePrice: 799, icon: Truck },
     { id: 'bike_other', title: 'Other motorcycle problem', backendIssueType: 'other', basePrice: 349, icon: FileText, isCustom: true },
   ],
@@ -105,7 +106,7 @@ const VEHICLE_PROBLEMS = {
     { id: 'car_battery', title: '12V Battery dead / Jumpstart', backendIssueType: 'battery_jumpstart', basePrice: 449, icon: BatteryCharging },
     { id: 'car_overheating', title: 'Engine overheating / Coolant boil', backendIssueType: 'overheating', basePrice: 599, icon: Thermometer },
     { id: 'car_lock', title: 'Car key lockout / Door unlock', backendIssueType: 'key_unlock', basePrice: 499, icon: Key },
-    { id: 'car_brake', title: 'Brake failure / Fluid leak', backendIssueType: 'other', basePrice: 599, icon: AlertOctagon },
+    { id: 'car_brake', title: 'Brake failure / Fluid leak', backendIssueType: 'general', basePrice: 599, icon: AlertOctagon },
     { id: 'car_ac', title: 'AC compressor / Climate failure', backendIssueType: 'electrical_repair', basePrice: 799, icon: Snowflake },
     { id: 'car_fuel', title: 'Emergency fuel (Petrol/Diesel 5L)', backendIssueType: 'fuel_delivery', basePrice: 399, icon: Droplet },
     { id: 'car_towing', title: 'Hydraulic flatbed car towing', backendIssueType: 'towing', basePrice: 1199, icon: Truck },
@@ -116,7 +117,7 @@ const VEHICLE_PROBLEMS = {
     { id: 'suv_battery', title: 'Heavy 12V/24V dual battery boost', backendIssueType: 'battery_jumpstart', basePrice: 599, icon: BatteryCharging },
     { id: 'suv_overheating', title: 'Radiator boil / Heavy overheating', backendIssueType: 'overheating', basePrice: 749, icon: Thermometer },
     { id: 'suv_axle', title: '4×4 Axle / Propeller / Clutch jam', backendIssueType: 'engine_repair', basePrice: 899, icon: AlertOctagon },
-    { id: 'suv_airbrake', title: 'Air brake pressure / Fluid loss', backendIssueType: 'other', basePrice: 849, icon: AlertOctagon },
+    { id: 'suv_airbrake', title: 'Air brake pressure / Fluid loss', backendIssueType: 'general', basePrice: 849, icon: AlertOctagon },
     { id: 'suv_fuel', title: 'Commercial diesel / DEF delivery', backendIssueType: 'fuel_delivery', basePrice: 499, icon: Droplet },
     { id: 'suv_electrical', title: 'Alternator / Heavy electrical short', backendIssueType: 'electrical_repair', basePrice: 749, icon: Zap },
     { id: 'suv_towing', title: 'Heavy-duty winch & flatbed towing', backendIssueType: 'towing', basePrice: 1799, icon: Truck },
