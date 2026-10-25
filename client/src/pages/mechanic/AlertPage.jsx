@@ -34,7 +34,7 @@ export default function AlertPage() {
   const state = routerLocation.state || {};
 
   const vehicleModel = state.vehicleModel || 'Vehicle in distress';
-  const vehicleNumber = state.vehicleNumber || 'KA-04-MB-1234';
+  const vehicleNumber = state.vehicleNumber || state.registrationNo || 'Plate Not Provided';
   const vehiclePlatePhoto = state.vehiclePlatePhoto || null;
   const issueTitle = state.serviceTitle || state.issueType || 'Flat Tyre Assistance';
   const address = state.address || '2.4 km away (~8 mins)';

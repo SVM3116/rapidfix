@@ -289,7 +289,7 @@ export default function LoginPage() {
         _id: 'usr_' + Date.now(),
         phone: '+91' + cleanPhone,
         role: selectedRole,
-        name: selectedRole === 'mechanic' ? 'Ramesh Kumar (Mechanic Partner)' : 'Rahul Sharma (Vehicle Owner)'
+        name: selectedRole === 'mechanic' ? 'Mechanic Partner' : 'Vehicle Owner'
       };
       const fallbackJwt = 'rf_jwt_' + Math.random().toString(36).substring(2);
 

@@ -105,7 +105,7 @@ export default function ConfirmPage() {
   const issueType = state.issueType || 'other';
   const vehicleCategory = state.vehicleId || state.vehicle || 'car';
   const vehicleType = state.vehicleType || 'Car';
-  const vehicleNumber = (state.vehicleNumber || 'KA 04 MB 1234').toUpperCase();
+  const vehicleNumber = (state.vehicleNumber || '').toUpperCase();
   const vehicleModel = state.vehicleModel || vehicleType;
 
   // Extract individual itemized breakdown problems
@@ -123,7 +123,10 @@ export default function ConfirmPage() {
   const resolvePhotoUrl = (url) => {
     if (!url) return null;
     if (url.startsWith('data:') || url.startsWith('http')) return url;
-    if (url.startsWith('/uploads/')) return `http://localhost:5000${url}`;
+    if (url.startsWith('/uploads/')) {
+      const apiOrigin = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
+      return `${apiOrigin}${url}`;
+    }
     if (url.startsWith('blob:')) return url;
     return url;
   };
@@ -396,7 +399,7 @@ export default function ConfirmPage() {
                     <span style={styles.plateIndMiniText}>IND</span>
                     <div style={styles.plateChakraDotMini} />
                   </div>
-                  <span style={styles.plateNumberText}>{vehicleNumber}</span>
+                  <span style={styles.plateNumberText}>{vehicleNumber || 'Plate Not Provided'}</span>
                 </div>
               </div>
 

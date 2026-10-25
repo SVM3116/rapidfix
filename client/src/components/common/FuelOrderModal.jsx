@@ -55,8 +55,8 @@ export default function FuelOrderModal({ isOpen, onClose }) {
   // Fuel Options State
   const [fuelType, setFuelType] = useState('petrol');
   const [quantity, setQuantity] = useState(5);
-  const [vehicleReg, setVehicleReg] = useState(user?.vehicleNumber || 'KA-04-MB-1234');
-  const [vehicleModel, setVehicleModel] = useState(user?.vehicleModel || 'Primary Vehicle');
+  const [vehicleReg, setVehicleReg] = useState(user?.vehicleNumber || user?.vehicles?.[0]?.registrationNo || '');
+  const [vehicleModel, setVehicleModel] = useState(user?.vehicleModel || user?.vehicles?.[0]?.model || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -79,12 +79,12 @@ export default function FuelOrderModal({ isOpen, onClose }) {
         address: formattedAddress || 'Current Breakdown Spot',
         landmark: landmark || '',
         issueType: 'fuel_delivery',
-        issueDescription: `Emergency Roadside Fuel Delivery: ${quantity}L ${fuelType.toUpperCase()} for vehicle ${vehicleReg} (${vehicleModel})`,
+        issueDescription: `Emergency Roadside Fuel Delivery: ${quantity}L ${fuelType.toUpperCase()}${vehicleReg ? ` for vehicle ${vehicleReg}` : ''}${vehicleModel ? ` (${vehicleModel})` : ''}`,
         urgencyLevel: 'high',
         vehicle: {
           make: vehicleModel || 'Vehicle',
           model: vehicleModel || 'Vehicle',
-          registrationNo: vehicleReg || 'KA-04-MB-1234',
+          registrationNo: (vehicleReg || '').trim(),
           fuelType,
         },
         fuelDeliveryDetails: {

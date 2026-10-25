@@ -150,7 +150,7 @@ export default function BottomNav() {
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <h4 style={styles.userName}>{user?.name || 'RapidFix Member'}</h4>
-                  <p style={styles.userContact}>{user?.phone || user?.email || '+91 98765 43210'}</p>
+                  <p style={styles.userContact}>{user?.phone || user?.email || 'Verified Account'}</p>
                   <span style={styles.roleBadge}>VERIFIED CUSTOMER</span>
                 </div>
               </div>

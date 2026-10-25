@@ -157,7 +157,7 @@ export default function Navbar() {
                     <p style={styles.dropdownUserName}>
                       {user?.name || (role === 'admin' ? 'Operations Admin' : role === 'mechanic' ? 'Certified Partner' : 'Vehicle Owner')}
                     </p>
-                    <p style={styles.dropdownUserPhone}>{user?.email || user?.phone || '+91 98765 43210'}</p>
+                    <p style={styles.dropdownUserPhone}>{user?.phone || user?.email || 'Verified Account'}</p>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
                       <span style={{
                         ...styles.roleTag,

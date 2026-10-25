@@ -158,7 +158,13 @@ const verifyOtp = async (req, res, next) => {
 
     if (isSimulatedToken) {
       // Development & Demo mode: generate simulated claims for testing without SMS credits
-      const phoneRaw = directPhone || '+917975464020';
+      const phoneRaw = directPhone || req.body.phone;
+      if (!phoneRaw) {
+        return res.status(400).json({
+          success: false,
+          message: 'Phone number is required for authentication.',
+        });
+      }
       const cleanPhone = phoneRaw.startsWith('+') ? phoneRaw : `+${phoneRaw}`;
       decodedToken = {
         phone_number: cleanPhone,
@@ -201,35 +207,34 @@ const verifyOtp = async (req, res, next) => {
         if (fcmToken) account.fcmToken = fcmToken;
         await account.save();
       } else {
-        const isTestMechanic = phone === '+919876543210' || phone === '+919999999999';
         account = await Mechanic.create({
           phone,
           firebaseUID,
           fcmToken: fcmToken || '',
-          name: isTestMechanic ? 'Test Mechanic Raju' : 'Mechanic Partner',
-          verificationStatus: isTestMechanic ? 'approved' : 'pending',
-          isVerified: isTestMechanic,
+          name: 'Mechanic Partner',
+          verificationStatus: 'pending',
+          isVerified: false,
         });
       }
     } else if (targetRole === 'admin') {
-      // ADMIN FLOW — restricted to designated administrator phone
+      // ADMIN FLOW — restricted to designated administrator accounts in database
       account = await User.findOne({ phone });
 
       if (account) {
-        account.firebaseUID = firebaseUID;
-        if (phone === '+919999999999' || account.role === 'admin') {
-          account.role = 'admin';
+        if (account.role !== 'admin') {
+          return res.status(403).json({
+            success: false,
+            message: 'Access denied: Phone number is not registered as an administrator.',
+          });
         }
+        account.firebaseUID = firebaseUID;
         account.lastLoginAt = new Date();
         account.isPhoneVerified = true;
         await account.save();
       } else {
-        account = await User.create({
-          phone,
-          firebaseUID,
-          role: phone === '+919999999999' ? 'admin' : 'user',
-          name: phone === '+919999999999' ? 'RapidFix Chief Administrator' : 'Vehicle Owner',
-          isPhoneVerified: true,
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied: No administrator account found with this phone number.',
         });
       }
     } else {
@@ -240,8 +245,8 @@ const verifyOtp = async (req, res, next) => {
         account.firebaseUID = firebaseUID;
         account.lastLoginAt = new Date();
         account.isPhoneVerified = true;
-        // Non-admin accounts remain standard users
-        if (phone !== '+919999999999') {
+        // Non-admin accounts remain standard users; preserve existing admin status
+        if (account.role !== 'admin') {
           account.role = 'user';
         }
         await account.save();
@@ -447,10 +452,9 @@ const getDevToken = async (req, res, next) => {
     } else if (role === 'admin') {
       account = await User.findOne({ role: 'admin' });
       if (!account) {
-        account = await User.create({
-          phone: '+919999999999',
-          role: 'admin',
-          name: 'RapidFix Chief Administrator',
+        return res.status(404).json({
+          success: false,
+          message: 'No administrator account found in MongoDB to generate test token for.',
         });
       }
     } else {
@@ -528,7 +532,7 @@ const adminLogin = async (req, res, next) => {
     }
 
     // Generate authentic RapidFix JWT with role 'admin'
-    const token = generateToken(adminUser._id.toString(), 'admin', adminUser.phone || '+919999999999');
+    const token = generateToken(adminUser._id.toString(), 'admin', adminUser.phone || adminUser.email || '');
 
     adminUser.lastLoginAt = new Date();
     await adminUser.save();
