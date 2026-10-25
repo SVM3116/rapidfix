@@ -3382,6 +3382,7 @@ Automatically clears `'rapidfix_breakdown_draft'` upon successful dispatch to pr
 | `02d3947` | `feat` | refine Stitch Screen 9 shift dashboard with compact grid, sliding switch, and partner nav |
 | `91f9c03` | `fix` | anchor live radar marker to GPS coordinates, evaluate truthful trust score, eliminate radar green tint |
 | `09c7fd9` | `fix` | use loading=async and AdvancedMarkerElement, default mechanic duty to offline on login |
+| `a0bce78` | `fix` | resolve LatLng constructor and mapId styling conflicts |
 
 ---
 
