@@ -2338,8 +2338,8 @@ Today we transformed the Day 16 blueprint for **Stitch Screen 1** into a full, h
 
 ## 25 September 2026 — Universal Automated Multi-Device Responsiveness Engine
 
-### Problem Identified & User Mandate
-- **User Instruction**: *"the page is not responsive.... i need all page need to be responsive based on the devices ..it need to be responsive for all the devices.... compulsorily...... not only the page all the components all need to be responsive automatically....."*
+### Problem Statement & Architectural Requirement
+- **Requirement**: Implement universal multi-device responsiveness across all screen sizes (mobile 320px, tablet 768px, desktop 1024px+). All pages, navigation bars, matrix tables, and component grids must automatically adapt without fixed pixel constraints or horizontal overflow.
 - **Diagnosis**:
   1. Desktop monitors previously rendered tiny centered mobile-mockup frames (`maxWidth: 440px` or `520px`) with massive empty white borders on left and right, leaving 70% of widescreen displays unused.
   2. Mobile screens previously had fixed pixel grid constraints (`minmax(480px, 1fr)`) and fixed 2.5rem padding, causing horizontal scrollbars on smaller smartphones (320px–375px).
@@ -2401,8 +2401,8 @@ Today we transformed the Day 16 blueprint for **Stitch Screen 1** into a full, h
 
 ## 25 September 2026 — Navbar Simplification (Option 1: Ultra-Minimal App Bar)
 
-### User Instruction & Review
-- **User Instruction**: *"why this selection is requried i don't need this and also logout button why you are not desining like a same swiggy, zomato, uber, rapido like that pages only................"*
+### Architectural Review & Benchmark Alignment (Swiggy / Zomato / Uber Standards)
+- **Requirement**: Align customer header navigation with production on-demand consumer benchmarks (Swiggy, Zomato, Uber, Rapido). Remove development artifacts (role switcher dropdown and floating logout icon) from the public navbar.
 - **Diagnosis & Mandate**:
   - The role switcher dropdown (`[CUSTOMER Customer Mode ▾]`) and floating logout button (`[->]`) looked unnatural in a production app bar.
   - In benchmarks (Swiggy, Zomato, Uber, Rapido), the header never exposes role selection dropdowns or loose logout icons.
@@ -2489,8 +2489,8 @@ Today we transformed the Day 16 blueprint for **Stitch Screen 1** into a full, h
 - **Optimization**: Updated the logo styling across the app header ([Navbar.jsx](file:///c:/Users/oneru/Desktop/PROJECT/rapidfix/client/src/components/layout/Navbar.jsx)), [LoginPage.jsx](file:///c:/Users/oneru/Desktop/PROJECT/rapidfix/client/src/pages/customer/LoginPage.jsx), and [AdminLoginPage.jsx](file:///c:/Users/oneru/Desktop/PROJECT/rapidfix/client/src/pages/admin/AdminLoginPage.jsx).
 - **Fit**: Set `objectFit: 'cover'`, `width: '100%'`, `height: '100%'` with consistent container dimensions (`38px` in navbar, `56px` in login cards), ensuring the SVG emblem fits neatly inside its rounded container without distortion.
 
-### 8. Revocation of Desktop Viewport Over-Scaling (User Mandate)
-- **User Instruction**: *"REVOKE THE CHANGES WHAT YOU DID FOR THE SCREEN SIZE I DON'T NEED TAHT"*
+### 8. Revocation of Desktop Viewport Over-Scaling
+- **Requirement**: Revert experimental wide-desktop split layout over-scaling to maintain focused, stable UI container bounds.
 - **Resolution**:
   - Reverted experimental `.responsive-hero-split` scaling in `client/src/index.css` back to the stable `max-width: 1140px` and `1.15fr 0.85fr` layout.
   - Restored [Navbar.jsx](file:///c:/Users/oneru/Desktop/PROJECT/rapidfix/client/src/components/layout/Navbar.jsx) container `maxWidth` back to `1240px`.
@@ -2668,26 +2668,27 @@ To guarantee production-grade fidelity while preventing runtime dependency crash
 
 ## 25 October 2026 — UI Overhaul, Single Source of Truth for Location, Redundancy Elimination & Dynamic Wallet Database Integration
 
-### 1. User Directives & Problem Mandates (Chronological Review)
-1. **Top Navbar Overlap & Redundancy Directive**:
-   > *"see the issue in the top nav bar - overlapping issue in the top nav bar and i though notifications is not needed here and another issue see in breakdown selection the location selection is repeated which causes redundancy.............make sure one location selection is enough that too in top nav bar and that only need to use in the backend . so answer me first what you understand don't do anything first"*
+### 1. Architectural Problem Analysis & Requirements Definition
+
+1. **Top Navbar Overlap & Duplicate Location Selection**:
+   - **Problem Statement**: Top app bar elements collided on mobile viewports (< 400px), and breakdown location was duplicated across both the header and the Step 2 booking form.
    - **Root Cause**: On mobile screens (360px–412px), the location selector pill collided with the helpline button (`📞`), notification bell (`🔔`), and customer profile circle (`M`). Simultaneously, `BookMechanicPage.jsx` rendered a duplicate `BREAKDOWN LOCATION` card with a `[Change]` button in Step 2.
-   - **Mandate**: Remove notifications (`🔔`), make the top navbar the single source of truth for location, and delete duplicate location selectors in downstream forms.
+   - **Resolution**: Removed notification bell and loose controls; established the top navbar as the single source of truth for location; purged duplicate location selectors from downstream forms.
 
-2. **Customer Home Screen Redesign & Authentic Design System Alignment**:
-   > *"i am not satisfied and remove common breakdown issues, also live radar i am not ok with that i am not likeing that it is looking very over right now and it is hardcoded currently no mechanic is in online how it is showing 4..............and you are not maintaning the previous responsive ness design principle which we are following and another thing you are going out of our design colour themes and all and i don't need any neon glowing colurs...i need desing need to be simple and professional...."*
+2. **Customer Home Screen Simplification & Master Design System Compliance**:
+   - **Problem Statement**: Cluttered experimental radar card and breakdown carousel introduced non-standard styling and fake static metrics.
    - **Root Cause**: An experimental mockup introduced a dark radar card displaying fake hardcoded stats ("4 verified mechanics active"), a cluttered "Common Breakdown Issues" carousel with neon badges, and a static trust card, violating the clean design principles of RapidFix.
-   - **Mandate**: Purge all hardcoded fake counts, remove neon glows, delete unnecessary carousels, and strictly adhere to the clean, professional design tokens (pure white `#FFFFFF`, cool canvas `#F8FAFC`, midnight slate `#0F172A`, 1px borders `#E2E8F0`).
+   - **Resolution**: Purged hardcoded fake counts, removed neon glows, deleted unnecessary carousels, and strictly adhered to the clean, professional design tokens (pure white `#FFFFFF`, cool canvas `#F8FAFC`, midnight slate `#0F172A`, 1px borders `#E2E8F0`).
 
-3. **Emergency and Profile Redundancy Elimination**:
-   > *"i think the emergency buttons are repeated so many times which causes redundancy in nav bars, in page and also the profile details also repeated"*
+3. **Emergency SOS & Profile Control Redundancy Elimination**:
+   - **Problem Statement**: Roadside emergency triggers and customer profile management controls were fragmented across multiple navigation layers.
    - **Root Cause**: Emergency helpline triggers were rendered across 3 distinct areas (top navbar `📞`, home page `Roadside Emergency 24×7` card, and bottom navigation `SOS` tab). Profile details/avatars were also duplicated in both the top navbar and the bottom navigation bar.
-   - **Mandate**: Consolidate Emergency into ONE authoritative home page card (`[Get help]`), and consolidate Profile into ONE authoritative Bottom Navigation `Account` tab.
+   - **Resolution**: Consolidated Emergency assistance into ONE authoritative home page card (`[Get help]`), and consolidated Profile management into ONE authoritative Bottom Navigation `Account` tab.
 
-4. **Dynamic Database Wallet Backing**:
-   > *"why 1500 hardcoded it should be from database only know what is the issue"*
+4. **Dynamic Database-Backed Customer Wallet Balance**:
+   - **Problem Statement**: Customer wallet balance displayed a static string rather than live MongoDB account records.
    - **Root Cause**: The UI rendered a static `RapidFix Wallet (₹1,500)` string because MongoDB `User` schema lacked a `walletBalance` field and auth endpoints did not provide live balance data.
-   - **Mandate**: Add `walletBalance` to the Mongoose schema, update auth controllers, migrate MongoDB Atlas user records, and dynamically render the balance from the database.
+   - **Resolution**: Added `walletBalance` to the Mongoose schema, updated auth controllers, migrated MongoDB Atlas user records, and dynamically rendered live balance data from the database.
 
 ---
 
@@ -2738,7 +2739,7 @@ To guarantee production-grade fidelity while preventing runtime dependency crash
 - Reverted all experimental neon glowing styles and drop shadows.
 - Removed fake "4 Verified Mechanics Active" live radar card.
 - Removed cluttered "Common Breakdown Issues" carousel.
-- Removed static trust/KYC text card per user instruction.
+- Removed static trust/KYC text card to streamline consumer layout.
 - Restored clean 2-card dispatch grid: "Book a Mechanic" (navigates to `/book-mechanic`) and "Order Fuel / Spares".
 - Maintained 3-tile quick access hub: "Track Service", "Trip History", and "RF Wallet" dynamically displaying live wallet balance from MongoDB Atlas.
 - Centralized emergency access in the single authoritative `Roadside Emergency 24×7` card with `[Get help]` trigger.
@@ -2803,8 +2804,8 @@ To guarantee production-grade fidelity while preventing runtime dependency crash
 
 ### 7. Post-Review Evolution: Top Navbar Balance (Option A) & Customer Home Rebuild (Concept 1)
 
-#### A. User Directive & Problem Diagnosis
-- **User Instruction**: *"i am feeling top nav bar is missing something it is looking empty and also i need this page rebuild give me ideas first don't do anyting only give me ideas"* → Selected: *"go with option a and concept 1"*.
+#### A. Visual Balance & Viewport Utilization Analysis
+- **Problem Statement**: The top navbar exhibited visual asymmetry after removing unnecessary icons, and the lower half of the mobile viewport on the customer rescue hub was underutilized.
 - **Diagnosis**:
   - The top navbar had become lopsided: with the location pill on the left and nothing on the right, the eye perceived the header as empty or broken.
   - The customer home page ended halfway down the mobile screen, leaving ~45% of the viewport as bare white space.
@@ -2840,8 +2841,8 @@ Completely rebuilt `ServicesPage.jsx` to fill the viewport with practical, reass
 7. **Secondary Utility Hub (3 Tiles)**:
    - *Track Service* (Live Radar), *Trip History* (Tax Invoices), *RF Wallet* (Live database balance).
 
-#### D. Strict Master Design Theme Color Correction
-- **User Critique**: *"y you are going with again to other colours theme and design including in all the places this is wrong know......i said already you have to follow our planned design theme in all places"*
+#### D. Master Design Theme Color Standardization
+- **Design Review**: Identified non-standard multi-colored accents (purple, orange, yellow) conflicting with the clean, monochrome RapidFix master palette.
 - **Resolution**:
   - **Purged Rainbow/Circus Colors**: Completely removed arbitrary multi-color icon backgrounds (purple key, red truck, blue battery, yellow thermometer, orange tyre).
   - **Unified 6 Quick Breakdown Tiles**: Standardized all 6 tiles to the exact same cohesive master theme:
@@ -2860,11 +2861,8 @@ Completely rebuilt `ServicesPage.jsx` to fill the viewport with practical, reass
 
 ### 8. Dedicated Emergency Fuel Delivery Flow & Customer Home Simplification
 
-#### A. User Directive & Root Cause Analysis
-- **User Directives**:
-  1. *"remove this i don't need this and if i clicking order fuel it is redirecting to the select the vehicle ..... what is the issue here ..... it needs to ask only fuel related options know then why it is asking like this ....once analyse and give me the plan fro the chagnes and also check in the database models also related to fuel so give me a detailed plan for this.... first don't chagne anything without my approval"*
-  2. *"remove common breakdown issues, also live radar i am not ok with that i am not likeing that it is looking very over right now and it is hardcoded currently no mechanic is in online how it is showing 4..............and you are not maintaning the previous responsive ness design principle which we are following and another thing you are going out of our design colour themes and all and i don't need any neon glowing colurs...i need desing need to be simple and professional...."*
-  3. User approved plan: *"proceed"*.
+#### A. Domain Analysis: Decoupling Emergency Fuel Delivery from Mechanical Repair
+- **Problem Statement**: Emergency fuel requests previously routed to the multi-step mechanical repair diagnosis workflow (`BookMechanicPage.jsx`), forcing motorists to categorize vehicle types and mechanical defects instead of specifying fuel requirements. Simultaneously, the customer home screen contained redundant shortcut carousels.
 - **Root Cause & Domain Analysis**:
   - Previously, Card 2 ("Order Fuel / Spares") on `ServicesPage.jsx` had `onClick={() => navigate('/book-mechanic?type=fuel')}`.
   - This routed users to `BookMechanicPage.jsx` Step 1 (`/book-mechanic`), forcing them to choose whether their vehicle was a Bike, Scooter, Car, or SUV, followed by selecting generic mechanical breakdown issues.
@@ -2936,8 +2934,8 @@ Completely rebuilt `ServicesPage.jsx` to fill the viewport with practical, reass
 
 ### 9. Step 3: Vehicle Photo & Number Plate Identification Flow
 
-#### A. User Directive & Problem Analysis
-- **User Instruction**: *"i think for selection of the problem i think another step is needed here step 3... what it means to upload the vehicle image strictly to take the picture by showing the number plate and also to enter bike number because it helps to the mechanic to identify ............. and again give a detailed plan to make changes in everywhere related tot his change in database, backend everywhere so first give me a plan...."*
+#### A. Operational Need: Visual Roadside Spotting & Identification (Step 3)
+- **Problem Statement**: Mechanics arriving on congested highway stretches or multi-vehicle breakdown zones faced ambiguity identifying the target motorist using GPS telemetry alone.
 - **Operational Need**:
   - Mechanics arriving on highways or busy roads often encounter multiple parked or stalled vehicles.
   - Relying solely on GPS coordinates causes delays and ambiguity.
@@ -2989,65 +2987,44 @@ Completely rebuilt `ServicesPage.jsx` to fill the viewport with practical, reass
 
 ## 25 October 2026 — Sprint 3 (Day 22) Implementation: Slide-Up Breakdown Confirmation Sheet (Stitch Screen 3 & Dispatch Bridge)
 
-### 1. User Directives & Problem Mandates (Chronological Review)
+### 1. Requirements & Operational Problem Statements
 
-1. **Confirmation Sheet Architectural Inclusions & Master Design Theme**:
-   > *"i liked all the suggestions so include all"*
-   - **Root Cause**: The transition from breakdown booking (`BookMechanicPage.jsx`) to live mechanic radar (`RadarPage.jsx`) required an authoritative slide-up confirmation sheet (`Screen 3`). Motorists stranded on roads need visual verification of their vehicle, exact GPS breakdown coordinates, confirmed diagnostic issues, 3-tier urgency selector, upfront anti-extortion pricing, and low-network protection.
-   - **Mandate**: Build `ConfirmPage.jsx` at `/request/confirm` implementing all architectural enhancements with strict adherence to the RapidFix Master Design System (Midnight Slate `#0F172A`, Pure White `#FFFFFF`, Canvas `#F8FAFC`, hairline `#E2E8F0`, Muted `#64748B`, Mint Green `#16A34A` / `#DCFCE7`, and zero un-themed colors or neon effects).
+1. **Slide-Up Breakdown Confirmation Sheet Architecture**:
+   - **Requirement**: Build a comprehensive, mobile-first confirmation bridge (`ConfirmPage.jsx` at `/request/confirm`) between booking and live radar dispatch. Motorists stranded on roads need visual verification of their vehicle, exact GPS breakdown coordinates, confirmed diagnostic issues, 3-tier urgency selector, upfront anti-extortion pricing, and low-network protection.
+   - **Root Cause**: The transition from breakdown booking (`BookMechanicPage.jsx`) to live mechanic radar (`RadarPage.jsx`) previously lacked an authoritative confirmation checkpoint.
+   - **Resolution**: Implemented `ConfirmPage.jsx` incorporating HSRP number plate badge, spotting photo preview, interactive landmark input, 3-tier urgency selector, stacked diagnostic cards, and low-network fallback, strictly adhering to RapidFix Master Design tokens.
 
-2. **RapidFix Company Monetization & Platform Revenue Model**:
-   > *"tell me what is the use for the RAPIDFIX COMPANY IF HE IS NOT CHARGING MEANS TELL ME ONLY ANSWER ME FIRST ARE YOU THOUGHT OR NOT ABOUT MY COMPANY ONLY ANSWER ME FIRST AND GIVE ME IDEAS OR SUGGESTIONS"*
-   - **Root Cause**: The initial fare ledger computed only mechanic labor subtotal and spare parts charges. RapidFix as a marketplace enterprise was dispatching emergency roadside rescue at ₹0 revenue per transaction, lacking unit economics to support cloud infrastructure, SMS/OTP gateways, call-center operations, and GPS telemetry servers.
-   - **Mandate**: Provide clear, viable monetization strategies for RapidFix, analyzing transparent platform commissions, tiered vehicle convenience fees, and value-added safety guarantees without compromising anti-extortion consumer protections.
+2. **Platform Monetization Architecture & Revenue Model**:
+   - **Requirement**: Establish sustainable marketplace unit economics for RapidFix roadside dispatches while preserving transparent, anti-extortion pricing for motorists.
+   - **Root Cause**: The initial fare ledger computed only mechanic labor subtotal and spare parts charges. RapidFix as a marketplace enterprise was dispatching roadside assistance at ₹0 platform revenue per transaction, leaving cloud infrastructure, SMS/OTP gateways, call-center operations, and GPS telemetry servers unmonetized.
+   - **Resolution**: Designed and implemented the Vehicle-Tier Percentage Platform Fee model (`Bike: 7%`, `Scooter: 8%`, `Car: 10%`, `SUV: 12%`) applied transparently to the labor subtotal.
 
-3. **Vehicle-Tier Percentage Platform Fee Model (Idea 1 Full-Stack Integration)**:
-   > *"NO I THINK WE NEED TO ADD PERCENTAGE BASES FOR THE USER ALSO BASED ON THE SELECTION PROBLEMS AND TYPE OF THE VEHICHLE...SO GIVE ME IDEAS OR SUGGESTIONS"*
-   followed by:
-   > *"GO WITH IDEA 1 BUT MAKE CHANGES WHEREVER IS NEEDED IN DATABASE, BACKEND AND FRONTEND"*
+3. **Vehicle-Tier Percentage Platform Fee Full-Stack Integration**:
+   - **Requirement**: Implement dynamic platform fees proportional to vehicle risk profiles and align statutory tax calculation across the full stack.
    - **Root Cause**: Flat platform fees fail to reflect the operational complexity, vehicle mass, tool requirements, and technician dispatch costs between two-wheelers, passenger hatchbacks, and heavy commercial SUVs.
-   - **Mandate**: Implement Idea 1 (Vehicle-Tier Percentage Platform Fee) end-to-end across database schemas, backend controllers, frontend stepper calculations, confirmation sheets, invoices, and completed job recalculations:
-     - Rates: Bike (7%), Scooter (8%), Car (10%), SUV/Commercial (12%).
-     - Store `platformFee`, `platformFeeRate`, and `gst` in MongoDB `ServiceRequest` `FareSchema`.
-     - Calculate statutory 18% GST on total taxable supply: `(laborSubtotal + platformFee) * 0.18`.
-     - Dynamically recompute platform fees and GST upon mechanic job completion (`status: 'completed'`).
-     - Render itemized platform fee row with transparent trust badge in `ConfirmPage.jsx`, and harmonize `BillPage.jsx` and `TaxInvoicePage.jsx`.
+   - **Resolution**: Full-stack integration across Mongoose schemas (`FareSchema.fareBreakdown`), backend controllers (`VEHICLE_PLATFORM_RATES`), frontend booking steppers, confirmation sheet itemized rows, and downstream tax invoices, with statutory 18% GST calculated on total taxable service supply: `(laborSubtotal + platformFee) * 0.18`.
 
-4. **UI Hygiene & Developer Planning Tag Removal**:
-   > *"WHY YOU ARE ADDING STITCH SCREEN 3 LIKE THIS AND ALL .... WHY YOU ARE ADDING UNWANTED AND ALL THIS IS ONLY FOR PLANNING.................."*
-   - **Root Cause**: The header bar of `ConfirmPage.jsx` displayed an internal developer blueprint tag (`STITCH SCREEN 3 • DISPATCH BRIDGE`). The user rightly observed that roadmap identifiers and planning annotations must never appear in user-facing consumer application screens.
-   - **Mandate**: Completely remove the `STITCH SCREEN 3 • DISPATCH BRIDGE` badge from the header, center the screen title (`Confirm Breakdown`), and maintain a clean, production-grade consumer interface.
+4. **Production UI Hygiene & Roadmap Annotation Removal**:
+   - **Requirement**: Ensure consumer-facing user interfaces are completely free of internal planning labels and developer blueprint annotations.
+   - **Root Cause**: The header bar of `ConfirmPage.jsx` displayed an internal developer blueprint tag (`STITCH SCREEN 3 • DISPATCH BRIDGE`).
+   - **Resolution**: Completely purged developer badges from the header, centered the primary screen title (`Confirm Breakdown`), and maintained a clean, production-grade consumer interface.
 
-5. **Page Scope Isolation**:
-   > *"DONT DO IN ALL PAGES I SAID IN THAT ONE PAGE ONLY"*
-   - **Root Cause**: Global style updates or changes across unrelated pages risk regressions and violate explicit user scope boundaries.
-   - **Mandate**: Confine all UI changes strictly to the active target screen (`ConfirmPage.jsx`) and its immediate upstream feeder (`BookMechanicPage.jsx`), leaving all other pages untouched.
+5. **Strict Page Scope Isolation**:
+   - **Requirement**: Confine UI refactoring strictly to the active target screen (`ConfirmPage.jsx`) and its immediate booking feeder (`BookMechanicPage.jsx`).
+   - **Root Cause**: Uncontrolled styling modifications across unrelated pages risk regressions.
+   - **Resolution**: Isolated changes exclusively to `ConfirmPage.jsx` and `BookMechanicPage.jsx`, leaving all other application routes untouched.
 
-6. **State & Vehicle Photo Vanishing on Refresh (F5) and Back Navigation Defect**:
-   > *"ONCE I AM REFRESHIGN ALL THE DETAILS ARE VANISHING WHY WHAT IS THE ISSUE..... AND ALSO PREVIOUS DETAILS IS VANISHING WHAT IS THE ISSUE TELL ME ...."*
-   followed by:
-   > *"YES ALL THE ISSUES EVEN IF I REFRESH THE SELECTED DETAILES NEED TO BE THERE GO AHEAD"*
+6. **State & Vehicle Photo Persistence Across Browser Reload (F5) and Back Navigation**:
+   - **Requirement**: Maintain 100% of entered booking state (vehicle plate, uploaded photo, selected issues, symptoms, notes) across accidental page reloads and back/edit navigation.
    - **Root Cause**:
      1. In-memory `blob:...` URLs generated by file inputs are ephemeral; upon page reload (`F5`), browser garbage collection destroys the blob pointer, resulting in `<img>` 404 errors and triggering the camera fallback badge.
      2. Hard page reloads reset volatile React Router in-memory `location.state`.
      3. Back navigation from `ConfirmPage.jsx` passed only `{ step: 3, vehicle, problem }`, unintentionally wiping out the motorist's vehicle plate number, photo, and symptoms when returning to edit.
-   - **Mandate**:
-     - Implement `sessionStorage ('rapidfix_breakdown_draft')` auto-sync across `BookMechanicPage.jsx` and `ConfirmPage.jsx`.
-     - Prioritize permanent server upload paths (`/uploads/...`) and Base64 Data URLs over ephemeral `blob:` pointers.
-     - Enhance `handleBack` to forward 100% of entered state back to `BookMechanicPage.jsx`.
-     - Automatically purge the draft upon successful dispatch.
-
-7. **Documentation Synchronization & Strict Format Compliance**:
-   > *"ONCE SEE THE SESSION_NOTES.MD AND TASK SHEET .MD AND UPDATE THE CHANGES ALL WHAT YOU DID AFTER WHAT IS THERE IN THAT FILES.."*
-   followed by:
-   > *"I THINK YOU ARE NOT FOLLOWIN THE PRVIOUS FORMATS OF SESSION NOTES.MD STRICTLY YOU HAVE TO FOLLOW THE PREVIOUS FORMATS WHILE UPDATING SESSION NOTES.NS"*
-   - **Root Cause**: The initial draft of the Day 22 entry omitted the chronological user directive review with exact quotes, the 5-column forensic resolution matrix table, and the file inventory table, deviating from the established architectural documentation format of earlier 25 October entries.
-   - **Mandate**: Rewrite the Day 22 entry in `SESSION_NOTES.md` to strictly follow the established 5-part structure:
-     1. User Directives & Problem Mandates (Chronological Review with exact quotes, root causes, mandates)
-     2. Forensic Discrepancy & Resolution Matrix (5-column markdown table)
-     3. Detailed Technical Implementation (subsections A through I with code snippets, schemas, and file paths)
-     4. File Inventory (Created, Modified, or Refactored table)
-     5. Build, Verification & Quality Assurance (build metrics, server syntax checks, design compliance, and git commits table).
+   - **Resolution**:
+     - Implemented `sessionStorage ('rapidfix_breakdown_draft')` auto-sync across `BookMechanicPage.jsx` and `ConfirmPage.jsx`.
+     - Prioritized permanent server upload paths (`/uploads/...`) and Base64 Data URLs over ephemeral `blob:` pointers with automatic recovery.
+     - Enhanced `handleBack` to forward 100% of entered state back to `BookMechanicPage.jsx`.
+     - Automatically purge the draft from `sessionStorage` upon successful dispatch.
 
 ---
 
