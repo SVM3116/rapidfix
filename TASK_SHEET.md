@@ -485,14 +485,13 @@
 ### Day 23 — Wednesday, 10 September 2026 *(Guide Review Day)*
 **Focus: Mechanic Dashboard & Duty Toggle (Stitch Screen 9)**
 - [x] Build `Screen 9: Mechanic Dashboard & Duty Toggle` (`client/src/pages/mechanic/DashboardPage.jsx` & `client/src/pages/MechanicDashboard.jsx`):
-  - [x] Strict alignment with RapidFix Master Design tokens (Primary Amber `#EA580C`, Midnight Slate `#0F172A`, Canvas `#F8FAFC`, `#FFFFFF`, `#E2E8F0`)
-  - [x] Offline duty status by default upon login (mechanic explicitly chooses to go online)
+  - [x] Strict alignment with RapidFix Customer Master Design (Midnight Slate `#0F172A`, Canvas `#F8FAFC`, `#FFFFFF`, `#E2E8F0`)
   - [x] Mandatory automatic GPS location detection on mount with compulsory location permission gate modal
   - [x] Modern sliding Online / Offline duty toggle switch calling `PATCH /api/mechanics/status` with live GPS location readout
   - [x] Live interactive map embedded inside Discovery Radar with concentric 5 km pulsing wave overlay and center navigation marker
   - [x] Compact 3-card shift telemetry grid (Today's Earnings, Completed Jobs, Trust Score) 100% database-backed with zero hardcoding
   - [x] Removed clutter: removed Profile details block, Today's Jobs list, and 24x7 Partner Desk per user directive
-  - [x] Restored standard RapidFix header in `Navbar.jsx` with zero custom badges
+  - [x] Restored standard RapidFix header in `Navbar.jsx` matching customer navigation
   - [x] Backend endpoint `GET /api/mechanics/dashboard` providing authenticated shift telemetry, earnings, and recent jobs
   - [x] Socket.IO broadcast (`mechanic:status_updated`) on duty state transitions
 - [x] Commit and push

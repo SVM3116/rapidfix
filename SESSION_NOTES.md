@@ -3380,7 +3380,6 @@ Automatically clears `'rapidfix_breakdown_draft'` upon successful dispatch to pr
 | `758cf3b` | `docs` | document active flow hardcoded fallback and auth bypass sanitization in SESSION_NOTES.md and TASK_SHEET.md |
 | `8ebe85d` | `feat` | implement mechanic partner shift dashboard, duty toggle, and telemetry APIs (day 23) |
 | `02d3947` | `feat` | refine Stitch Screen 9 shift dashboard with compact grid, sliding switch, and partner nav |
-| `0346938` | `feat` | enforce offline default, compulsory GPS gate, live map radar, and clean master design |
 
 
 

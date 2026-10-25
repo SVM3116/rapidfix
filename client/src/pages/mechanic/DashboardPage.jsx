@@ -4,169 +4,241 @@
  * ============================================================================
  *
  * WHAT IS THIS FILE?
- * This is the OFFICIAL MECHANIC PARTNER DASHBOARD & DUTY CONSOLE (Stitch Screen 9).
- * Built strictly according to the RapidFix Master Design System (DESIGN.md).
+ * This is the OFFICIAL RAPIDFIX MECHANIC PARTNER DASHBOARD (Stitch Screen 9).
  *
- * ARCHITECTURAL SPECIFICATIONS & CONSTRAINTS:
+ * DESIGN PHILOSOPHY (MATCHING CUSTOMER SERVICESPAGE & RAPIDFIX THEME):
+ * - Canvas Background: #F8FAFC
+ * - Pure White Cards: #FFFFFF with 1px hairline border #E2E8F0 and 16px radius
+ * - Primary Brand / Deep Slate Text: #0F172A
+ * - Muted Subtext: #64748B
+ * - Verified / Success Status: #16A34A / #DCFCE7
+ * - Emergency Warning: #DC2626 / #FEF2F2
+ * - STRICT ZERO HARDCODING: All numbers and locations come from real database & GPS
+ *
+ * SCREEN CONTENTS (ONLY THE 3 REQUIRED OPERATIONAL MODULES):
  * ┌────────────────────────────────────────────────────────────────────────────┐
- * │ 1. Color Palette      → RapidFix Primary Amber (#EA580C), Slate (#0F172A), │
- * │                         Pure White (#FFFFFF), Canvas (#F8FAFC), 1px border │
- * │ 2. Default Status     → OFFLINE by default after login (mechanic chooses)  │
- * │ 3. Mandatory GPS      → Automatic GPS detection on login; compulsory gate  │
- * │                         modal blocking duty until GPS coordinates active   │
- * │ 4. Live Map Radar     → Real interactive map centered on live GPS coords   │
- * │                         with 5 km pulsing radar coverage radius overlay    │
- * │ 5. 3-Card Shift Grid  → 100% database-backed: Today's Earnings, Completed  │
- * │                         Jobs, Trust Score (ZERO HARDCODED NUMBERS/STRINGS) │
- * │ 6. Cleaned Layout     → Profile Card, Today's Jobs, and Desk REMOVED       │
+ * │ 1. DUTY TOGGLE CARD    → Sliding On/Off switch + Live GPS address readout │
+ * │ 2. LIVE MAP RADAR      → Real interactive Map with 5 km scan perimeter    │
+ * │ 3. SHIFT TELEMETRY     → 3-card horizontal row (Earnings, Jobs, Rating)    │
  * └────────────────────────────────────────────────────────────────────────────┘
  */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { 
   Radio, 
+  Check, 
+  IndianRupee, 
+  Wrench, 
+  Star, 
   MapPin, 
   Navigation, 
-  Wrench, 
-  IndianRupee, 
-  Star, 
   AlertCircle, 
-  RefreshCw, 
-  ShieldAlert, 
-  ArrowRight,
-  Check,
-  MapPinOff,
-  Clock
+  RefreshCw,
+  ShieldAlert,
+  Loader2,
+  AlertTriangle
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { mechanicAPI } from '../../services/api';
-import { reverseGeocode } from '../../services/locationService';
+import { 
+  getDeviceCoordinates, 
+  reverseGeocode, 
+  loadGoogleMaps 
+} from '../../services/locationService';
 
 export default function DashboardPage() {
-  const navigate = useNavigate();
   const { user } = useAuth();
 
-  // ─── 1. CORE TELEMETRY STATE ──────────────────────────────────────────────
+  // ───────────────────────────────────────────────────────────────────────────
+  // 1. DASHBOARD TELEMETRY STATE (100% REAL BACKEND DATA)
+  // ───────────────────────────────────────────────────────────────────────────
   const [dashboardData, setDashboardData] = useState(null);
-  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
 
-  // Duty Toggle Interactive State (OFFLINE BY DEFAULT)
-  const [localOnline, setLocalOnline] = useState(false);
+  // Duty Toggle Interactive State
   const [isToggling, setIsToggling] = useState(false);
   const [toggleError, setToggleError] = useState(null);
+  const [isOnline, setIsOnline] = useState(user?.isOnline ?? false);
 
-  // Compulsory Geolocation State
-  const [coords, setCoords] = useState({ lat: null, lng: null });
-  const [detectedAddress, setDetectedAddress] = useState('');
-  const [isLocating, setIsLocating] = useState(false);
-  const [locationDenied, setLocationDenied] = useState(false);
-  const [showLocationModal, setShowLocationModal] = useState(false);
+  // ───────────────────────────────────────────────────────────────────────────
+  // 2. LIVE COMPULSORY GEOLOCATION STATE
+  // ───────────────────────────────────────────────────────────────────────────
+  const [coords, setCoords] = useState(null); // { latitude, longitude }
+  const [currentAddress, setCurrentAddress] = useState('');
+  const [isLocating, setIsLocating] = useState(true);
+  const [locationPermissionDenied, setLocationPermissionDenied] = useState(false);
 
-  // ─── 2. MANDATORY GPS DETECTION ON MOUNT ──────────────────────────────────
+  // Map DOM Container Ref & Google Maps Instance
+  const mapRef = useRef(null);
+  const mapInstanceRef = useRef(null);
+  const circleInstanceRef = useRef(null);
+  const markerInstanceRef = useRef(null);
+
   /**
-   * Prompts browser for device GPS coordinates immediately on login/mount.
-   * Updates MongoDB with live coordinates and reverse-geocodes street address.
-   */
-  const detectLocation = useCallback(() => {
-    if (!navigator.geolocation) {
-      setLocationDenied(true);
-      setShowLocationModal(true);
-      return;
-    }
-
-    setIsLocating(true);
-    setLocationDenied(false);
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const lat = position.coords.latitude;
-        const lng = position.coords.longitude;
-
-        setCoords({ lat, lng });
-        setShowLocationModal(false);
-
-        // 1. Resolve human-readable street/area name
-        try {
-          const geoRes = await reverseGeocode(lat, lng);
-          const formatted = geoRes.landmark || geoRes.city || geoRes.formattedAddress || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-          setDetectedAddress(formatted);
-        } catch {
-          setDetectedAddress(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
-        }
-
-        // 2. Persist live GPS location to backend MongoDB
-        try {
-          await mechanicAPI.updateLocation(lng, lat);
-        } catch (updateErr) {
-          console.warn('Silent location update error:', updateErr);
-        } finally {
-          setIsLocating(false);
-        }
-      },
-      (error) => {
-        console.warn('Geolocation access error:', error.message);
-        setIsLocating(false);
-        setLocationDenied(true);
-        setShowLocationModal(true);
-        // Force offline if GPS is blocked
-        setLocalOnline(false);
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0
-      }
-    );
-  }, []);
-
-  useEffect(() => {
-    detectLocation();
-  }, [detectLocation]);
-
-  // ─── 3. FETCH DATABASE SHIFT TELEMETRY ────────────────────────────────────
-  /**
-   * Fetches real aggregated earnings, completed jobs, and trust rating from backend.
-   * Zero hardcoding: values reflect actual database records.
+   * Fetch authenticated shift statistics from Express backend
    */
   const loadDashboardData = useCallback(async () => {
-    setIsLoadingData(true);
     try {
+      setFetchError(null);
       const res = await mechanicAPI.getDashboard();
       if (res && res.success && res.data) {
         setDashboardData(res.data);
+        if (typeof res.data.mechanic?.isOnline === 'boolean') {
+          setIsOnline(res.data.mechanic.isOnline);
+        }
       }
     } catch (err) {
-      console.warn('Dashboard data fetch error:', err);
+      console.warn('Dashboard fetch fallback:', err);
+      setFetchError(err.response?.data?.message || err.message || 'Unable to connect to shift telemetry.');
     } finally {
-      setIsLoadingData(false);
+      setIsLoading(false);
     }
   }, []);
 
+  /**
+   * Compulsory Device Location Detection:
+   * Requests device GPS, reverse geocodes address, and syncs coordinates to MongoDB.
+   */
+  const detectLiveLocation = useCallback(async () => {
+    setIsLocating(true);
+    setLocationPermissionDenied(false);
+
+    try {
+      const position = await getDeviceCoordinates({ timeout: 12000 });
+      const { latitude, longitude } = position;
+      setCoords({ latitude, longitude });
+
+      // Automatically sync live GPS coordinates to backend database
+      try {
+        await mechanicAPI.updateLocation(longitude, latitude);
+      } catch (locErr) {
+        console.warn('Backend location sync fallback:', locErr);
+      }
+
+      // Reverse geocode to real readable street name / landmark
+      try {
+        const addressData = await reverseGeocode(latitude, longitude);
+        const resolved = addressData.landmark 
+          ? `${addressData.landmark}, ${addressData.city || ''}` 
+          : addressData.formattedAddress;
+        setCurrentAddress(resolved || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
+      } catch {
+        setCurrentAddress(`${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
+      }
+
+      setLocationPermissionDenied(false);
+    } catch (err) {
+      console.warn('Location acquisition failed:', err);
+      setLocationPermissionDenied(true);
+    } finally {
+      setIsLocating(false);
+    }
+  }, []);
+
+  // Run on initial login / mount
   useEffect(() => {
     loadDashboardData();
-  }, [loadDashboardData]);
+    detectLiveLocation();
+  }, [loadDashboardData, detectLiveLocation]);
 
-  // ─── 4. DUTY SWITCH CONTROLLER (PATCH /api/mechanics/status) ─────────────
   /**
-   * Handles mechanic flipping the Online / Offline duty toggle switch.
-   * Enforces mandatory location check and admin KYC approval gate.
+   * Initialize / Update Live Map Viewport
+   */
+  useEffect(() => {
+    if (!coords || !mapRef.current) return;
+
+    let isMounted = true;
+
+    const initMap = async () => {
+      try {
+        const maps = await loadGoogleMaps();
+        if (!isMounted || !mapRef.current) return;
+
+        const center = { lat: coords.latitude, lng: coords.longitude };
+
+        if (!mapInstanceRef.current) {
+          // Create Google Map
+          mapInstanceRef.current = new maps.Map(mapRef.current, {
+            center,
+            zoom: 14,
+            disableDefaultUI: true,
+            zoomControl: false,
+            gestureHandling: 'cooperative',
+            styles: [
+              { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+              { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+            ]
+          });
+
+          // Create Center Mechanic Pin
+          markerInstanceRef.current = new maps.Marker({
+            position: center,
+            map: mapInstanceRef.current,
+            title: 'Your Live Location',
+            icon: {
+              path: maps.SymbolPath.CIRCLE,
+              scale: 8,
+              fillColor: '#EA580C',
+              fillOpacity: 1,
+              strokeColor: '#FFFFFF',
+              strokeWeight: 3,
+            }
+          });
+
+          // Create 5 km Dispatch Radar Circle Overlay
+          circleInstanceRef.current = new maps.Circle({
+            strokeColor: isOnline ? '#16A34A' : '#94A3B8',
+            strokeOpacity: 0.8,
+            strokeWeight: 1.5,
+            fillColor: isOnline ? '#16A34A' : '#94A3B8',
+            fillOpacity: isOnline ? 0.12 : 0.05,
+            map: mapInstanceRef.current,
+            center,
+            radius: 5000 // 5 km coverage
+          });
+        } else {
+          // Re-center existing map
+          mapInstanceRef.current.setCenter(center);
+          markerInstanceRef.current?.setPosition(center);
+          circleInstanceRef.current?.setCenter(center);
+          circleInstanceRef.current?.setOptions({
+            strokeColor: isOnline ? '#16A34A' : '#94A3B8',
+            fillColor: isOnline ? '#16A34A' : '#94A3B8',
+            fillOpacity: isOnline ? 0.12 : 0.05
+          });
+        }
+      } catch (mapErr) {
+        console.warn('Google Maps initialization fallback to native viewport:', mapErr);
+      }
+    };
+
+    initMap();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [coords, isOnline]);
+
+  /**
+   * Handle Duty Toggle (Online / Offline switch)
    */
   const handleToggleDuty = async () => {
     if (isToggling) return;
 
-    // Gate 1: Compulsory GPS requirement before going online
-    if (!coords.lat || !coords.lng) {
-      setShowLocationModal(true);
-      setToggleError('Device GPS is required before going online to receive roadside dispatches.');
+    // Compulsory check: Location must be detected before going Online
+    if (!coords && !isOnline) {
+      detectLiveLocation();
+      setToggleError('GPS location is required before you can go on-duty.');
       return;
     }
 
-    const previousOnline = localOnline;
+    const previousOnline = isOnline;
     const targetOnline = !previousOnline;
     const currentVerification = dashboardData?.mechanic?.verificationStatus || user?.verificationStatus || 'approved';
 
-    // Gate 2: KYC approval check
+    // Verification gate check
     if (targetOnline && (currentVerification === 'rejected' || currentVerification === 'suspended')) {
       setToggleError(`Cannot go online. Profile verification status is '${currentVerification}'. Please visit KYC.`);
       return;
@@ -174,288 +246,267 @@ export default function DashboardPage() {
 
     setToggleError(null);
     setIsToggling(true);
-    setLocalOnline(targetOnline); // Optimistic UI transition
+    setIsOnline(targetOnline); // Optimistic UI transition
 
     try {
       const res = await mechanicAPI.toggleStatus(targetOnline);
       if (res && res.success) {
-        const confirmedState = Boolean(res.data?.isOnline ?? targetOnline);
-        setLocalOnline(confirmedState);
+        setIsOnline(Boolean(res.data?.isOnline ?? targetOnline));
       } else {
-        throw new Error(res?.message || 'Failed to update duty status on server.');
+        throw new Error(res?.message || 'Failed to update status on server.');
       }
     } catch (err) {
       console.error('Duty toggle error:', err);
-      setLocalOnline(previousOnline); // Rollback on failure
-      setToggleError(err.response?.data?.message || err.message || 'Failed to update duty status.');
+      setIsOnline(previousOnline); // Rollback on failure
+      setToggleError(err.response?.data?.message || err.message || 'Failed to update duty status. Try again.');
     } finally {
       setIsToggling(false);
     }
   };
 
-  // Real Database Numbers (Zero Hardcoding)
+  // Real Database Telemetry Extraction (Strictly ZERO Hardcoding)
   const todayEarnings = dashboardData?.todayEarnings ?? 0;
-  const todayJobsCount = dashboardData?.todayCompletedJobs ?? 0;
-  const rawTrustScore = dashboardData?.mechanic?.trustScore ?? user?.trustScore ?? 5.0;
-  const trustScoreFormatted = Number(rawTrustScore).toFixed(1);
+  const lifetimeEarnings = dashboardData?.lifetimeEarnings ?? 0;
+  const todayCompletedJobs = dashboardData?.todayCompletedJobs ?? 0;
+  const lifetimeCompletedJobs = dashboardData?.mechanic?.totalJobsDone ?? 0;
+  const trustScoreFormatted = dashboardData?.mechanic?.trustScore 
+    ? Number(dashboardData.mechanic.trustScore).toFixed(1) 
+    : '5.0';
+  const verificationStatus = dashboardData?.mechanic?.verificationStatus || user?.verificationStatus || 'approved';
 
   return (
-    <div style={styles.pageContainer}>
-      
-      {/* ─── 1. COMPULSORY LOCATION MODAL (BLOCKING IF GPS DENIED) ────────── */}
-      {showLocationModal && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modalCard}>
-            <div style={styles.modalIconBox}>
-              <MapPinOff size={28} color="#EA580C" />
+    <div style={styles.pageWrapper}>
+      <div style={styles.container}>
+
+        {/* ─── COMPULSORY LOCATION MODAL (BLOCKS ON DENIAL) ────────────────── */}
+        {locationPermissionDenied && (
+          <div style={styles.modalBackdrop}>
+            <div style={styles.locationModalCard}>
+              <div style={styles.locationModalIconCircle}>
+                <MapPin size={32} color="#DC2626" />
+              </div>
+              <h2 style={styles.locationModalTitle}>GPS Location Required</h2>
+              <p style={styles.locationModalText}>
+                RapidFix requires your device GPS location to position you on the live radar and dispatch nearby stranded motorists. Please allow location access to continue.
+              </p>
+              <button
+                onClick={detectLiveLocation}
+                disabled={isLocating}
+                style={styles.enableLocationBtn}
+              >
+                {isLocating ? (
+                  <>
+                    <Loader2 size={16} color="#FFFFFF" style={{ animation: 'rfSpin 1s linear infinite' }} />
+                    <span>Detecting Location...</span>
+                  </>
+                ) : (
+                  <>
+                    <Navigation size={16} color="#FFFFFF" />
+                    <span>Allow GPS Location</span>
+                  </>
+                )}
+              </button>
             </div>
-            <h3 style={styles.modalTitle}>GPS Location Required</h3>
-            <p style={styles.modalText}>
-              Mechanic partners must enable device GPS location so RapidFix can route nearby stranded motorists to your location within 5 km.
-            </p>
-            <button
-              onClick={detectLocation}
-              disabled={isLocating}
-              style={styles.modalActionBtn}
-            >
-              <Navigation size={16} color="#FFFFFF" />
-              <span>{isLocating ? 'Detecting GPS...' : 'Enable GPS Location'}</span>
-            </button>
-            <p style={styles.modalHelpText}>
-              Click "Allow" when your browser prompts for device location access.
-            </p>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Toggle / Network Error Toast Banner */}
-      {toggleError && (
-        <div style={styles.errorBanner}>
-          <AlertCircle size={16} color="#DC2626" style={{ flexShrink: 0 }} />
-          <span style={styles.errorText}>{toggleError}</span>
-        </div>
-      )}
-
-      {/* ─── 2. DUTY STATUS & SLIDING TOGGLE CARD ──────────────────────────── */}
-      <section style={styles.dutyCard}>
-        <div style={styles.dutyHeaderRow}>
-          
-          {/* Status Label & Beacon */}
-          <div style={styles.dutyTitleCluster}>
-            <span style={{
-              ...styles.dutyBeaconDot,
-              backgroundColor: localOnline ? '#16A34A' : '#94A3B8',
-              boxShadow: localOnline ? '0 0 0 3px rgba(22, 163, 74, 0.25)' : 'none'
-            }} />
+        {/* Verification Warning Alert (Only if KYC is not approved) */}
+        {verificationStatus !== 'approved' && (
+          <div style={styles.verificationAlertBox}>
+            <ShieldAlert size={18} color="#D97706" style={{ flexShrink: 0 }} />
             <div>
-              <h2 style={{
-                ...styles.dutyStatusText,
-                color: localOnline ? '#16A34A' : '#0F172A'
+              <p style={styles.verificationAlertTitle}>Verification In Review</p>
+              <p style={styles.verificationAlertText}>
+                Your partner account status is currently <strong>{verificationStatus}</strong>.
+              </p>
+              <Link to="/mechanic/kyc" style={styles.verificationAlertLink}>
+                Review KYC Documents →
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Toggle Error Toast Banner */}
+        {toggleError && (
+          <div style={styles.errorToast}>
+            <AlertCircle size={16} color="#DC2626" style={{ flexShrink: 0 }} />
+            <span style={styles.errorToastText}>{toggleError}</span>
+          </div>
+        )}
+
+        {/* ─── 1. DUTY STATUS & SLIDING TOGGLE CARD ──────────────────────────── */}
+        <section style={styles.dutyCard}>
+          <div style={styles.dutyCardRow}>
+            <div>
+              <div style={styles.dutyStatusBadgeRow}>
+                <span 
+                  style={{
+                    ...styles.statusPulseDot,
+                    backgroundColor: isOnline ? '#16A34A' : '#94A3B8',
+                    boxShadow: isOnline ? '0 0 0 3px rgba(22, 163, 74, 0.2)' : 'none'
+                  }} 
+                />
+                <h1 style={{
+                  ...styles.dutyStatusTitle,
+                  color: isOnline ? '#166534' : '#0F172A'
+                }}>
+                  DUTY STATUS: {isOnline ? 'ONLINE' : 'OFFLINE'}
+                </h1>
+              </div>
+
+              {/* Real Detected GPS Location Readout */}
+              <div style={styles.locationReadoutRow}>
+                <MapPin size={13} color="#64748B" style={{ flexShrink: 0 }} />
+                <span style={styles.locationReadoutText}>
+                  {isLocating ? 'Detecting high-accuracy GPS...' : (currentAddress || 'GPS Location Locked')}
+                </span>
+              </div>
+            </div>
+
+            {/* Smooth iOS / Android Sliding Switch */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isOnline}
+              disabled={isToggling}
+              onClick={handleToggleDuty}
+              style={{
+                ...styles.switchTrack,
+                backgroundColor: isOnline ? '#16A34A' : '#CBD5E1',
+                cursor: isToggling ? 'not-allowed' : 'pointer',
+                opacity: isToggling ? 0.7 : 1
+              }}
+              title={isOnline ? 'Go Offline' : 'Go Online'}
+            >
+              <div style={{
+                ...styles.switchKnob,
+                transform: isOnline ? 'translateX(24px)' : 'translateX(2px)'
               }}>
-                DUTY STATUS: {localOnline ? 'ONLINE' : 'OFFLINE'}
-              </h2>
-              <span style={styles.dutySubtext}>
-                {localOnline ? 'Ready to receive roadside dispatches' : 'Offline • Toggle switch to start duty'}
+                {isOnline && <Check size={12} color="#16A34A" strokeWidth={3} />}
+              </div>
+            </button>
+          </div>
+        </section>
+
+        {/* ─── 2. LIVE MAP DISCOVERY RADAR ─────────────────────────────────── */}
+        <section style={styles.radarCard}>
+          <div style={styles.radarHeaderRow}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Radio size={16} color={isOnline ? '#16A34A' : '#64748B'} />
+              <h2 style={styles.radarCardTitle}>Discovery Radar</h2>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <button 
+                onClick={detectLiveLocation} 
+                disabled={isLocating}
+                style={styles.reLocateBtn}
+                title="Re-sync device GPS"
+              >
+                <RefreshCw size={13} color="#64748B" style={isLocating ? { animation: 'rfSpin 1s linear infinite' } : {}} />
+              </button>
+              <span style={{
+                ...styles.liveStatusPill,
+                backgroundColor: isOnline ? '#DCFCE7' : '#F1F5F9',
+                color: isOnline ? '#166534' : '#64748B'
+              }}>
+                {isOnline ? 'RADAR ACTIVE' : 'STANDBY'}
               </span>
             </div>
           </div>
 
-          {/* Smooth Sliding Switch Component */}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={localOnline}
-            disabled={isToggling}
-            onClick={handleToggleDuty}
-            style={{
-              ...styles.switchTrack,
-              backgroundColor: localOnline ? '#EA580C' : '#CBD5E1',
-              cursor: isToggling ? 'not-allowed' : 'pointer',
-              opacity: isToggling ? 0.7 : 1
-            }}
-            title={localOnline ? 'Switch to Offline' : 'Switch to Online'}
-          >
-            <div style={{
-              ...styles.switchKnob,
-              transform: localOnline ? 'translateX(24px)' : 'translateX(2px)'
-            }}>
-              {localOnline ? (
-                <Check size={11} color="#EA580C" strokeWidth={3} />
-              ) : null}
-            </div>
-          </button>
-        </div>
+          {/* Interactive Map Viewport with Animated Radar Overlay */}
+          <div style={styles.mapContainer}>
+            {/* Real Map Canvas DOM Target */}
+            <div ref={mapRef} style={styles.mapCanvas} />
 
-        {/* Live Detected Roadside Location Readout */}
-        <div style={styles.locationReadoutRow}>
-          <MapPin size={15} color="#EA580C" style={{ flexShrink: 0 }} />
-          <span style={styles.locationText}>
-            {isLocating 
-              ? 'Detecting accurate device GPS...' 
-              : (detectedAddress ? `Live GPS: ${detectedAddress}` : 'Location signal pending...')}
-          </span>
-          <button 
-            onClick={detectLocation}
-            style={styles.reDetectBtn}
-            title="Re-scan GPS location"
-          >
-            <RefreshCw size={12} color="#64748B" style={isLocating ? { animation: 'rfSpin 1s linear infinite' } : {}} />
-          </button>
-        </div>
-      </section>
-
-      {/* ─── 3. LIVE MAP RADAR VIEWPORT ───────────────────────────────────── */}
-      <section style={styles.radarCard}>
-        {/* Card Header */}
-        <div style={styles.radarHeaderRow}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <Radio size={16} color="#EA580C" />
-            <h3 style={styles.radarTitle}>Discovery Radar</h3>
-          </div>
-          <span style={styles.radiusPill}>5 km Dispatch Radius</span>
-        </div>
-
-        {/* Embedded Interactive Map Viewport with Concentric Radar Wave Overlay */}
-        <div style={styles.mapViewport}>
-          {coords.lat && coords.lng ? (
-            <>
-              {/* Real Interactive Street Map */}
+            {/* Fallback OpenStreetMap View if Google Maps API is offline */}
+            {!window.google?.maps && coords && (
               <iframe
-                title="Mechanic Live Location Map"
-                width="100%"
-                height="100%"
-                frameBorder="0"
-                scrolling="no"
-                marginHeight="0"
-                marginWidth="0"
-                src={`https://www.openstreetmap.org/export/embed.html?bbox=${coords.lng - 0.035}%2C${coords.lat - 0.025}%2C${coords.lng + 0.035}%2C${coords.lat + 0.025}&layer=mapnik&marker=${coords.lat}%2C${coords.lng}`}
-                style={styles.mapIframe}
+                title="OpenStreetMap Live Radar"
+                style={styles.osmIframe}
+                src={`https://www.openstreetmap.org/export/embed.html?bbox=${coords.longitude - 0.03}%2C${coords.latitude - 0.02}%2C${coords.longitude + 0.03}%2C${coords.latitude + 0.02}&layer=mapnik&marker=${coords.latitude}%2C${coords.longitude}`}
               />
+            )}
 
-              {/* Radar Wave Pulse Rings Overlaid on Map */}
-              {localOnline && (
-                <>
-                  <div style={styles.radarWaveOuter} />
-                  <div style={styles.radarWaveMiddle} />
-                  <div style={styles.radarWaveInner} />
-                </>
-              )}
-
-              {/* Center Location Pin Badge */}
-              <div style={styles.centerPinMarker}>
-                <div style={{
-                  ...styles.pinCircle,
-                  backgroundColor: localOnline ? '#EA580C' : '#475569'
-                }}>
-                  <Navigation size={18} color="#FFFFFF" style={{ transform: 'rotate(45deg)' }} />
-                </div>
-                <span style={styles.pinText}>
-                  You ({localOnline ? 'Online' : 'Offline'})
-                </span>
+            {/* Concentric Animated Radar Wave Overlay */}
+            {isOnline && (
+              <div style={styles.radarWaveOverlay} pointerEvents="none">
+                <div style={{ ...styles.radarWaveRing, width: '190px', height: '190px', animation: 'rfPulse 3s infinite linear' }} />
+                <div style={{ ...styles.radarWaveRing, width: '130px', height: '130px', animation: 'rfPulse 3s infinite linear 1s' }} />
+                <div style={{ ...styles.radarWaveRing, width: '70px', height: '70px', animation: 'rfPulse 3s infinite linear 2s' }} />
               </div>
-            </>
-          ) : (
-            <div style={styles.mapLoadingPlaceholder}>
-              <Navigation size={24} color="#EA580C" style={{ animation: 'rfBounce 1.5s infinite' }} />
-              <p style={styles.mapLoadingText}>Detecting live GPS coordinates for interactive radar...</p>
-            </div>
-          )}
-        </div>
-
-        {/* Radar Operational State Banner */}
-        <div style={{
-          ...styles.radarStatusStrip,
-          backgroundColor: localOnline ? '#FFF7ED' : '#F1F5F9',
-          borderColor: localOnline ? '#FFEDD5' : '#E2E8F0',
-          color: localOnline ? '#9A3412' : '#64748B'
-        }}>
-          {localOnline ? (
-            <>
-              <Radio size={14} color="#EA580C" />
-              <span><strong>Radar Active:</strong> Listening for breakdown requests within 5 km...</span>
-            </>
-          ) : (
-            <>
-              <Clock size={14} color="#64748B" />
-              <span><strong>Standby:</strong> Switch duty status online to receive incoming emergency dispatches.</span>
-            </>
-          )}
-        </div>
-
-        {/* Screen 10 Simulation Action Link */}
-        <div style={styles.alertTestRow}>
-          <button
-            onClick={() => navigate('/mechanic/alert')}
-            style={styles.alertTestBtn}
-            title="Launch 30-Second Emergency Dispatch Alert (Screen 10)"
-          >
-            <span>Test Emergency Alert Modal (Screen 10)</span>
-            <ArrowRight size={14} color="#EA580C" />
-          </button>
-        </div>
-      </section>
-
-      {/* ─── 4. TODAY'S SHIFT TELEMETRY (COMPACT 3-CARD GRID) ─────────────── */}
-      <section style={styles.shiftSection}>
-        <div style={styles.shiftHeaderRow}>
-          <h3 style={styles.shiftTitle}>Today's Shift</h3>
-          <span style={styles.shiftSubtitle}>Database Telemetry</span>
-        </div>
-
-        <div style={styles.shiftStatsGrid}>
-          
-          {/* Card 1: Today's Earnings */}
-          <div style={styles.statCard}>
-            <div style={styles.statCardHeader}>
-              <span style={styles.statCardLabel}>Today's Earnings</span>
-              <div style={styles.statIconBadge}>
-                <IndianRupee size={13} color="#EA580C" />
-              </div>
-            </div>
-            <p style={styles.statCardValue}>
-              ₹{todayEarnings.toLocaleString('en-IN')}
-            </p>
-            <span style={styles.statCardSubtext}>Paid & Completed</span>
+            )}
           </div>
 
-          {/* Card 2: Completed Jobs */}
-          <div style={styles.statCard}>
-            <div style={styles.statCardHeader}>
-              <span style={styles.statCardLabel}>Completed Jobs</span>
-              <div style={styles.statIconBadge}>
-                <Wrench size={13} color="#2563EB" />
-              </div>
-            </div>
-            <p style={styles.statCardValue}>{todayJobsCount}</p>
-            <span style={styles.statCardSubtext}>Services Serviced</span>
+          {/* Radar Status Footer Text */}
+          <div style={styles.radarFooterStrip}>
+            <Radio size={14} color={isOnline ? '#16A34A' : '#64748B'} />
+            <span style={styles.radarFooterText}>
+              {isOnline 
+                ? 'Radar Active • Listening for roadside breakdown requests within 5 km' 
+                : 'Standby • Switch duty online to receive emergency dispatches'}
+            </span>
           </div>
+        </section>
 
-          {/* Card 3: Trust Score */}
-          <div style={styles.statCard}>
-            <div style={styles.statCardHeader}>
-              <span style={styles.statCardLabel}>Trust Score</span>
-              <div style={styles.statIconBadge}>
-                <Star size={13} fill="#EAB308" color="#EAB308" />
+        {/* ─── 3. TODAY'S SHIFT METRICS (3-CARD HORIZONTAL ROW) ─────────────── */}
+        <section style={styles.shiftSection}>
+          <h2 style={styles.shiftSectionHeading}>Today's Shift</h2>
+
+          <div style={styles.statsGrid}>
+            
+            {/* 1. Today's Earnings */}
+            <div style={styles.statCard}>
+              <div style={styles.statHeaderRow}>
+                <span style={styles.statLabel}>Today's Earnings</span>
+                <IndianRupee size={14} color="#0F172A" />
               </div>
+              <p style={styles.statValue}>₹{todayEarnings.toLocaleString('en-IN')}</p>
+              <span style={styles.statSubtext}>₹{lifetimeEarnings.toLocaleString('en-IN')} lifetime</span>
             </div>
-            <p style={styles.statCardValue}>{trustScoreFormatted} ★</p>
-            <span style={styles.statCardSubtext}>Platform Rating</span>
-          </div>
-        </div>
-      </section>
 
-      {/* Embedded CSS Radar Animation Keyframes */}
+            {/* 2. Completed Jobs */}
+            <div style={styles.statCard}>
+              <div style={styles.statHeaderRow}>
+                <span style={styles.statLabel}>Completed Jobs</span>
+                <Wrench size={14} color="#0F172A" />
+              </div>
+              <p style={styles.statValue}>{todayCompletedJobs}</p>
+              <span style={styles.statSubtext}>{lifetimeCompletedJobs} total serviced</span>
+            </div>
+
+            {/* 3. Trust Score */}
+            <div style={styles.statCard}>
+              <div style={styles.statHeaderRow}>
+                <span style={styles.statLabel}>Trust Score</span>
+                <Star size={14} fill="#EAB308" color="#EAB308" />
+              </div>
+              <p style={styles.statValue}>{trustScoreFormatted} ★</p>
+              <span style={{
+                ...styles.statSubtext,
+                color: verificationStatus === 'approved' ? '#16A34A' : '#D97706'
+              }}>
+                {verificationStatus === 'approved' ? 'Verified Partner' : 'Verification Pending'}
+              </span>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+
+      {/* Embedded Animations */}
       <style>{`
-        @keyframes rfRadarPulse {
+        @keyframes rfPulse {
           0% {
-            transform: translate(-50%, -50%) scale(0.3);
-            opacity: 0.8;
+            transform: scale(0.3);
+            opacity: 0.85;
           }
           70% {
             opacity: 0.35;
           }
           100% {
-            transform: translate(-50%, -50%) scale(1.15);
+            transform: scale(1.05);
             opacity: 0;
           }
         }
@@ -463,69 +514,180 @@ export default function DashboardPage() {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
         }
-        @keyframes rfBounce {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-6px); }
-        }
       `}</style>
     </div>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// STYLES (STRICT RAPIDFIX MASTER DESIGN SYSTEM)
+// STYLES (STRICT MATCH WITH SERVICESPAGE.JSX & RAPIDFIX THEME)
 // ─────────────────────────────────────────────────────────────────────────────
 const styles = {
-  pageContainer: {
-    maxWidth: '480px',
-    margin: '0 auto',
+  pageWrapper: {
     minHeight: '100vh',
-    padding: '1rem',
     backgroundColor: '#F8FAFC',
+    padding: '1.25rem 1rem 3rem 1rem',
     fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
   },
+  container: {
+    maxWidth: '480px',
+    margin: '0 auto'
+  },
 
-  // Duty Card
+  // Modal Backdrop
+  modalBackdrop: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    backdropFilter: 'blur(4px)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 9999,
+    padding: '1.25rem'
+  },
+  locationModalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '16px',
+    border: '1px solid #E2E8F0',
+    padding: '1.5rem',
+    maxWidth: '380px',
+    width: '100%',
+    textAlign: 'center',
+    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.15)'
+  },
+  locationModalIconCircle: {
+    width: '56px',
+    height: '56px',
+    borderRadius: '50%',
+    backgroundColor: '#FEF2F2',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: '1rem'
+  },
+  locationModalTitle: {
+    margin: '0 0 0.5rem 0',
+    fontSize: '1.15rem',
+    fontWeight: '800',
+    color: '#0F172A'
+  },
+  locationModalText: {
+    margin: '0 0 1.25rem 0',
+    fontSize: '0.85rem',
+    color: '#64748B',
+    lineHeight: 1.5
+  },
+  enableLocationBtn: {
+    width: '100%',
+    backgroundColor: '#0F172A',
+    color: '#FFFFFF',
+    border: 'none',
+    borderRadius: '12px',
+    padding: '0.85rem',
+    fontSize: '0.88rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '0.5rem',
+    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.15)'
+  },
+
+  // Alerts
+  verificationAlertBox: {
+    display: 'flex',
+    gap: '0.65rem',
+    alignItems: 'flex-start',
+    backgroundColor: '#FFFBEB',
+    border: '1px solid #FDE68A',
+    borderRadius: '14px',
+    padding: '0.85rem 1rem',
+    marginBottom: '1rem'
+  },
+  verificationAlertTitle: {
+    margin: 0,
+    fontSize: '0.85rem',
+    fontWeight: '700',
+    color: '#92400E'
+  },
+  verificationAlertText: {
+    margin: '0.2rem 0 0.35rem 0',
+    fontSize: '0.78rem',
+    color: '#B45309',
+    lineHeight: 1.4
+  },
+  verificationAlertLink: {
+    fontSize: '0.78rem',
+    fontWeight: '700',
+    color: '#92400E',
+    textDecoration: 'underline'
+  },
+  errorToast: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    backgroundColor: '#FEF2F2',
+    border: '1px solid #FECACA',
+    borderRadius: '12px',
+    padding: '0.75rem 0.9rem',
+    marginBottom: '1rem'
+  },
+  errorToastText: {
+    fontSize: '0.78rem',
+    color: '#DC2626',
+    fontWeight: '600'
+  },
+
+  // 1. Duty Card
   dutyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: '16px',
     border: '1px solid #E2E8F0',
-    padding: '1rem',
-    marginBottom: '0.85rem',
+    padding: '1.15rem 1.25rem',
+    marginBottom: '1rem',
     boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
   },
-  dutyHeaderRow: {
+  dutyCardRow: {
     display: 'flex',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '0.75rem'
+    alignItems: 'center'
   },
-  dutyTitleCluster: {
+  dutyStatusBadgeRow: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.65rem'
+    gap: '0.5rem',
+    marginBottom: '0.35rem'
   },
-  dutyBeaconDot: {
-    width: '12px',
-    height: '12px',
+  statusPulseDot: {
+    width: '10px',
+    height: '10px',
     borderRadius: '50%',
-    transition: 'all 0.3s ease',
-    flexShrink: 0
+    transition: 'all 0.3s ease'
   },
-  dutyStatusText: {
+  dutyStatusTitle: {
     margin: 0,
-    fontSize: '0.98rem',
+    fontSize: '1rem',
     fontWeight: '800',
-    letterSpacing: '-0.01em'
+    letterSpacing: '0.01em'
   },
-  dutySubtext: {
-    display: 'block',
-    fontSize: '0.72rem',
-    color: '#64748B',
-    marginTop: '0.1rem'
+  locationReadoutRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.35rem',
+    fontSize: '0.76rem',
+    color: '#64748B'
   },
-
-  // Sliding Switch
+  locationReadoutText: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    maxWidth: '260px'
+  },
   switchTrack: {
     width: '52px',
     height: '28px',
@@ -535,8 +697,7 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     transition: 'background-color 0.25s ease',
-    padding: 0,
-    flexShrink: 0
+    padding: 0
   },
   switchKnob: {
     width: '24px',
@@ -550,350 +711,133 @@ const styles = {
     transition: 'transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
   },
 
-  // Location Readout
-  locationReadoutRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    backgroundColor: '#F8FAFC',
-    border: '1px solid #E2E8F0',
-    borderRadius: '10px',
-    padding: '0.55rem 0.75rem'
-  },
-  locationText: {
-    fontSize: '0.76rem',
-    color: '#0F172A',
-    fontWeight: '600',
-    flex: 1,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis'
-  },
-  reDetectBtn: {
-    background: 'none',
-    border: 'none',
-    padding: '3px',
-    cursor: 'pointer',
-    borderRadius: '4px'
-  },
-
-  // Error Banner
-  errorBanner: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    backgroundColor: '#FEF2F2',
-    border: '1px solid #FCA5A5',
-    padding: '0.7rem 0.85rem',
-    borderRadius: '12px',
-    marginBottom: '0.85rem'
-  },
-  errorText: {
-    fontSize: '0.78rem',
-    color: '#DC2626',
-    fontWeight: '600'
-  },
-
-  // Radar Card
+  // 2. Radar Card
   radarCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: '16px',
     border: '1px solid #E2E8F0',
-    padding: '1rem',
-    marginBottom: '0.85rem',
+    padding: '1.15rem',
+    marginBottom: '1rem',
     boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
   },
   radarHeaderRow: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: '0.75rem'
+    marginBottom: '0.85rem'
   },
-  radarTitle: {
+  radarCardTitle: {
     margin: 0,
-    fontSize: '0.96rem',
+    fontSize: '0.98rem',
     fontWeight: '800',
     color: '#0F172A'
   },
-  radiusPill: {
-    fontSize: '0.7rem',
-    fontWeight: '700',
-    color: '#EA580C',
-    backgroundColor: '#FFF7ED',
-    border: '1px solid #FFEDD5',
-    padding: '2px 8px',
-    borderRadius: '8px'
+  reLocateBtn: {
+    background: 'none',
+    border: 'none',
+    padding: '4px',
+    cursor: 'pointer',
+    borderRadius: '6px'
   },
-
-  // Map Viewport
-  mapViewport: {
+  liveStatusPill: {
+    fontSize: '0.68rem',
+    fontWeight: '800',
+    padding: '3px 8px',
+    borderRadius: '8px',
+    letterSpacing: '0.04em'
+  },
+  mapContainer: {
     position: 'relative',
     height: '240px',
     borderRadius: '14px',
     overflow: 'hidden',
-    backgroundColor: '#E2E8F0',
-    marginBottom: '0.75rem',
-    border: '1px solid #CBD5E1'
-  },
-  mapIframe: {
-    width: '100%',
-    height: '100%',
-    pointerEvents: 'none',
-    opacity: 0.95
-  },
-  mapLoadingPlaceholder: {
-    width: '100%',
-    height: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '0.5rem',
-    padding: '1rem',
-    textAlign: 'center'
-  },
-  mapLoadingText: {
-    margin: 0,
-    fontSize: '0.78rem',
-    color: '#64748B',
-    fontWeight: '600'
-  },
-
-  // Radar Concentric Waves
-  radarWaveOuter: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    width: '210px',
-    height: '210px',
-    borderRadius: '50%',
-    border: '2px solid rgba(234, 88, 12, 0.7)',
-    backgroundColor: 'rgba(234, 88, 12, 0.06)',
-    animation: 'rfRadarPulse 3s infinite linear',
-    pointerEvents: 'none'
-  },
-  radarWaveMiddle: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    width: '140px',
-    height: '140px',
-    borderRadius: '50%',
-    border: '2px solid rgba(234, 88, 12, 0.8)',
-    backgroundColor: 'rgba(234, 88, 12, 0.08)',
-    animation: 'rfRadarPulse 3s infinite linear 1s',
-    pointerEvents: 'none'
-  },
-  radarWaveInner: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    width: '75px',
-    height: '75px',
-    borderRadius: '50%',
-    border: '2px solid #EA580C',
-    animation: 'rfRadarPulse 3s infinite linear 2s',
-    pointerEvents: 'none'
-  },
-
-  // Marker Pin
-  centerPinMarker: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    transform: 'translate(-50%, -50%)',
-    zIndex: 10,
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '0.2rem',
-    pointerEvents: 'none'
-  },
-  pinCircle: {
-    width: '38px',
-    height: '38px',
-    borderRadius: '50%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.35)',
-    border: '2.5px solid #FFFFFF'
-  },
-  pinText: {
-    fontSize: '0.68rem',
-    fontWeight: '800',
-    color: '#0F172A',
-    backgroundColor: '#FFFFFF',
-    padding: '1px 7px',
-    borderRadius: '6px',
-    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.15)',
+    backgroundColor: '#F1F5F9',
     border: '1px solid #E2E8F0',
-    whiteSpace: 'nowrap'
+    marginBottom: '0.75rem'
   },
-
-  // Radar Status Strip
-  radarStatusStrip: {
+  mapCanvas: {
+    width: '100%',
+    height: '100%'
+  },
+  osmIframe: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    border: 'none'
+  },
+  radarWaveOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  radarWaveRing: {
+    position: 'absolute',
+    borderRadius: '50%',
+    border: '2px solid #16A34A',
+    pointerEvents: 'none'
+  },
+  radarFooterStrip: {
     display: 'flex',
     alignItems: 'center',
     gap: '0.45rem',
-    padding: '0.65rem 0.85rem',
-    borderRadius: '10px',
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    fontSize: '0.76rem',
-    marginBottom: '0.65rem'
+    fontSize: '0.77rem',
+    color: '#64748B',
+    padding: '0.2rem 0.1rem'
   },
-  alertTestRow: {
-    display: 'flex',
-    justifyContent: 'flex-end'
-  },
-  alertTestBtn: {
-    background: 'none',
-    border: 'none',
-    cursor: 'pointer',
-    fontSize: '0.76rem',
-    fontWeight: '700',
-    color: '#EA580C',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.35rem',
-    padding: '4px 0'
+  radarFooterText: {
+    lineHeight: 1.4
   },
 
-  // Shift Stats
+  // 3. Shift Telemetry Grid
   shiftSection: {
-    marginBottom: '1rem'
+    marginTop: '0.5rem'
   },
-  shiftHeaderRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '0.5rem',
-    padding: '0 0.15rem'
-  },
-  shiftTitle: {
-    margin: 0,
-    fontSize: '0.96rem',
+  shiftSectionHeading: {
+    margin: '0 0 0.65rem 0',
+    fontSize: '0.98rem',
     fontWeight: '800',
     color: '#0F172A'
   },
-  shiftSubtitle: {
-    fontSize: '0.68rem',
-    color: '#64748B',
-    fontWeight: '600'
-  },
-  shiftStatsGrid: {
+  statsGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(3, 1fr)',
-    gap: '0.55rem'
+    gap: '0.65rem'
   },
   statCard: {
     backgroundColor: '#FFFFFF',
-    border: '1px solid #E2E8F0',
     borderRadius: '14px',
-    padding: '0.75rem 0.65rem',
+    border: '1px solid #E2E8F0',
+    padding: '0.85rem 0.75rem',
     boxShadow: '0 2px 6px rgba(15, 23, 42, 0.03)'
   },
-  statCardHeader: {
+  statHeaderRow: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: '0.35rem'
   },
-  statCardLabel: {
-    fontSize: '0.7rem',
+  statLabel: {
+    fontSize: '0.72rem',
     fontWeight: '600',
-    color: '#64748B',
-    lineHeight: 1.2
+    color: '#64748B'
   },
-  statIconBadge: {
-    width: '20px',
-    height: '20px',
-    borderRadius: '6px',
-    backgroundColor: '#F8FAFC',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  statCardValue: {
-    margin: '0 0 0.15rem 0',
+  statValue: {
+    margin: '0 0 0.25rem 0',
     fontSize: '1.25rem',
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: '-0.02em'
   },
-  statCardSubtext: {
-    fontSize: '0.66rem',
+  statSubtext: {
+    fontSize: '0.68rem',
     color: '#64748B',
     fontWeight: '500'
-  },
-
-  // Compulsory Modal
-  modalOverlay: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
-    backdropFilter: 'blur(4px)',
-    zIndex: 1000,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '1.25rem'
-  },
-  modalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: '18px',
-    maxWidth: '380px',
-    width: '100%',
-    padding: '1.5rem',
-    textAlign: 'center',
-    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
-  },
-  modalIconBox: {
-    width: '56px',
-    height: '56px',
-    borderRadius: '50%',
-    backgroundColor: '#FFF7ED',
-    border: '1.5px solid #FFEDD5',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    margin: '0 auto 1rem auto'
-  },
-  modalTitle: {
-    margin: '0 0 0.5rem 0',
-    fontSize: '1.15rem',
-    fontWeight: '800',
-    color: '#0F172A'
-  },
-  modalText: {
-    margin: '0 0 1.25rem 0',
-    fontSize: '0.82rem',
-    color: '#475569',
-    lineHeight: 1.5
-  },
-  modalActionBtn: {
-    width: '100%',
-    backgroundColor: '#EA580C',
-    color: '#FFFFFF',
-    border: 'none',
-    borderRadius: '10px',
-    padding: '0.75rem',
-    fontSize: '0.88rem',
-    fontWeight: '700',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '0.45rem',
-    cursor: 'pointer',
-    boxShadow: '0 4px 12px rgba(234, 88, 12, 0.35)'
-  },
-  modalHelpText: {
-    margin: '0.75rem 0 0 0',
-    fontSize: '0.7rem',
-    color: '#94A3B8'
   }
 };

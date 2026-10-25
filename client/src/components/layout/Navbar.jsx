@@ -85,8 +85,8 @@ export default function Navbar() {
         
         {/* ─── 1. LEFT SECTION ──────────────────────────────────────────────── */}
         <div style={styles.leftSection}>
-          {role === 'mechanic' ? (
-            <Link to="/mechanic/dashboard" style={styles.brandLink} title="RapidFix Mechanic Dashboard">
+          {isLoginPage || role === 'mechanic' ? (
+            <Link to={getBrandHomeLink()} style={styles.brandLink} title="RapidFix Home">
               <div style={styles.logoBadge}>
                 <img 
                   src="/logo.svg" 
@@ -99,28 +99,13 @@ export default function Navbar() {
               </div>
               <div style={styles.brandTextContainer}>
                 <span style={styles.brandTitle} className="brand-title">RapidFix</span>
-                <span style={styles.brandSubtitle} className="brand-subtitle">Mechanic Dashboard</span>
-              </div>
-            </Link>
-          ) : isLoginPage ? (
-            <Link to="/" style={styles.brandLink} title="RapidFix Home">
-              <div style={styles.logoBadge}>
-                <img 
-                  src="/logo.svg" 
-                  alt="RapidFix" 
-                  style={styles.logoImg}
-                  onError={(e) => {
-                    e.target.style.display = 'none';
-                  }}
-                />
-              </div>
-              <div style={styles.brandTextContainer}>
-                <span style={styles.brandTitle} className="brand-title">RapidFix</span>
-                <span style={styles.brandSubtitle} className="brand-subtitle">Roadside Assistance</span>
+                <span style={styles.brandSubtitle} className="brand-subtitle">
+                  {role === 'mechanic' ? 'Partner Console' : 'Roadside Assistance'}
+                </span>
               </div>
             </Link>
           ) : (
-            /* On Internal App Pages: Location Indicator Pill */
+            /* On Internal Customer Pages: Location Indicator Pill */
             <button
               onClick={() => openLocationModal(2)}
               style={styles.locationSelectorBtn}
@@ -146,7 +131,8 @@ export default function Navbar() {
 
         {/* ─── 2. RIGHT-SIDE ACTIONS ────────────────────────────────────────── */}
         <div style={styles.rightActions}>
-          {/* Account Profile Avatar Circle (Option A: Balanced Right Anchor) */}
+          
+          {/* Account Profile Avatar Circle */}
           {!isAuthenticated ? (
             <Link to="/" style={styles.signInBtn} title="Sign In with Mobile OTP">
               <User size={15} color="#0F172A" />
