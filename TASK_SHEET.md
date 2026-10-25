@@ -455,6 +455,13 @@
     - [x] Invoicing & Bill: Synchronized `BillPage.jsx` and `TaxInvoicePage.jsx` to reflect 10% platform fee and accurate 18% GST.
   - [x] Roadside SLA & Workmanship Guarantee trust strip (`~30–45 mins on-spot` + `48-Hour RapidFix Guarantee`).
   - [x] Low-Network Highway Fallback Banner (IndexedDB offline queue integration).
+  - [x] UI Hygiene: Removed internal developer planning badge (`STITCH SCREEN 3 • DISPATCH BRIDGE`) from header for a clean, centered `Confirm Breakdown` title.
+  - [x] Session Draft Rehydration & Refresh Resilience (`sessionStorage`):
+    - [x] Auto-sync all breakdown selections (`selectedVehicle`, `selectedProblems`, `notes`, `vehicleNumber`, `vehiclePlatePhoto`, `address`, `landmark`) to `sessionStorage ('rapidfix_breakdown_draft')`.
+    - [x] Page Refresh (`F5`) Protection: Automatically rehydrates all user inputs on reload without resetting to defaults.
+    - [x] Permanent Photo Caching: Fixed photo disappearance on refresh by prioritizing backend `/uploads/...` paths and Base64 Data URLs over ephemeral in-memory `blob:` pointers.
+    - [x] Lossless Back / Edit Navigation: Enhanced `handleBack` in `ConfirmPage.jsx` to pass complete draft state back to `BookMechanicPage.jsx` so entered plate numbers and photos are never lost.
+    - [x] Draft Auto-Cleanup: Purges draft from `sessionStorage` once `createRequest` successfully dispatches.
   - [x] "Confirm & Find Nearby Mechanic" submit button calling `POST /api/requests` with platform fee and vehicle category.
 - [x] On successful submission: redirect to Nearby Mechanics Radar Screen (`/request/radar`).
 - [x] Commit and push

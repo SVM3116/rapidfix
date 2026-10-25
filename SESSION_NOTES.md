@@ -3067,10 +3067,24 @@ Strictly adhered to the master design system tokens:
 - **Active Booking Persistence**: Stores in-flight booking state in `localStorage ('rapidfix_active_booking')` enabling recovery across app reloads and bottom-nav banners.
 - **Radar Transition**: Navigates directly to `/request/radar` with full dispatch context for live nearby mechanic scanning.
 
+#### H. UI Hygiene & Production Cleanliness
+- **Removed Developer Planning Badges**: Stripped the internal planning label (`STITCH SCREEN 3 • DISPATCH BRIDGE`) from `ConfirmPage.jsx` top app bar. Centered the primary screen title (`Confirm Breakdown`) to present a clean, production-grade consumer interface adhering strictly to the Master Design Theme.
+
+#### I. Session Draft Rehydration & Refresh Resilience Architecture
+- **Root Cause Analysis (Vanishing Photo & State on Refresh)**:
+  - *Blob Expiry*: When users select/snap photos, browsers generate in-memory `blob:...` pointers. On page reload (`F5`), browser garbage collection purges the in-memory Blob, causing `<img>` 404 errors and triggering the camera fallback badge.
+  - *Router State Volatility*: In-memory `routerLocation.state` can drop or reset on hard reload, falling back to empty fields or default values.
+  - *Data Loss on Edit*: The previous `handleBack` handler only forwarded `{ step: 3, vehicle, problem }`, unintentionally discarding `vehicleNumber`, `vehiclePlatePhoto`, `notes`, and multi-issue arrays.
+- **Engineered Fix**:
+  - **Persistent Path Resolution**: In `ConfirmPage.jsx`, `resolvePhotoUrl()` prioritizes the permanent backend disk storage path (`http://localhost:5000/uploads/...`) or Base64 Data URLs over ephemeral `blob:` URLs.
+  - **Auto-Sync Draft (`sessionStorage`)**: `BookMechanicPage.jsx` and `ConfirmPage.jsx` auto-sync state changes into `sessionStorage ('rapidfix_breakdown_draft')`.
+  - **Lossless Edit Handshake**: Clicking "Edit" in `ConfirmPage.jsx` packages every field (`vehicleNumber`, `vehiclePlatePhoto`, `selectedProblems`, `notes`, `mediaList`) into navigation state and saves it to `sessionStorage`, allowing the user to seamlessly resume editing at Step 3 without retyping or re-photographing.
+  - **Post-Dispatch Cleanup**: Automatically clears `'rapidfix_breakdown_draft'` upon successful dispatch to prevent stale data on future requests.
+
 ---
 
 ### 4. Build & Verification
-- **Vite Build**: Compiled 1,994 modules in `627ms` with `0 errors`.
+- **Vite Build**: Compiled 1,994 modules in `476ms` with `0 errors`.
 - **Node Syntax Check**: `node -c server/controllers/requestController.js server/models/ServiceRequest.js` passed with code 0.
 - **Design System Fidelity**: 100% adherence to Midnight Slate `#0F172A`, Pure White `#FFFFFF`, Canvas `#F8FAFC`, hairline `#E2E8F0`, Muted `#64748B`, Mint Green `#16A34A` / `#DCFCE7`. Zero orange elements, zero rainbow styles, zero glowing neon.
 - **Git Hygiene**: Clean commit ready for Day 22 without unauthorized pulls.
