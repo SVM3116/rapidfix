@@ -39,7 +39,8 @@ import {
   ShieldCheck,
   HelpCircle,
   Activity,
-  MapPin
+  MapPin,
+  Bell
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -84,8 +85,37 @@ export default function Navbar() {
         
         {/* ─── 1. LEFT SECTION ──────────────────────────────────────────────── */}
         <div style={styles.leftSection}>
-          {/* Logo & Brand ONLY on Login Pages */}
-          {isLoginPage ? (
+          {role === 'mechanic' ? (
+            <Link to="/mechanic/dashboard" style={styles.brandLink} title="RapidFix Partner Dashboard">
+              <div style={styles.logoBadge}>
+                <img 
+                  src="/logo.svg" 
+                  alt="RapidFix" 
+                  style={styles.logoImg}
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                  }}
+                />
+              </div>
+              <div style={styles.brandTextContainer}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span style={styles.brandTitle} className="brand-title">RapidFix</span>
+                  <span style={{
+                    fontSize: '9px',
+                    fontWeight: '800',
+                    backgroundColor: '#DCFCE7',
+                    color: '#16A34A',
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    letterSpacing: '0.05em'
+                  }}>
+                    PARTNER
+                  </span>
+                </div>
+                <span style={styles.brandSubtitle}>Dashboard</span>
+              </div>
+            </Link>
+          ) : isLoginPage ? (
             <Link to="/" style={styles.brandLink} title="RapidFix Home">
               <div style={styles.logoBadge}>
                 <img 
@@ -130,6 +160,39 @@ export default function Navbar() {
         {/* ─── 2. RIGHT-SIDE ACTIONS ────────────────────────────────────────── */}
         <div style={styles.rightActions}>
           
+          {/* Partner Notification Bell */}
+          {role === 'mechanic' && (
+            <button
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                padding: '6px',
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#475569',
+                borderRadius: '8px'
+              }}
+              title="Partner Notifications"
+            >
+              <Bell size={19} />
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '5px',
+                  right: '6px',
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: '#EF4444',
+                  border: '2px solid #FFFFFF',
+                }}
+              />
+            </button>
+          )}
+
           {/* Account Profile Avatar Circle (Option A: Balanced Right Anchor) */}
           {!isAuthenticated ? (
             <Link to="/" style={styles.signInBtn} title="Sign In with Mobile OTP">

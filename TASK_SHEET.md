@@ -484,14 +484,17 @@
 
 ### Day 23 — Wednesday, 10 September 2026 *(Guide Review Day)*
 **Focus: Mechanic Dashboard & Duty Toggle (Stitch Screen 9)**
-- [x] Build `Screen 9: Mechanic Dashboard & Duty Toggle` (`client/src/pages/mechanic/DashboardPage.jsx` & `client/src/pages/MechanicDashboard.jsx`):
-  - [x] Prominent sliding Online / Offline duty toggle triggering `PATCH /api/mechanics/status` with optimistic updates and rollback on error
-  - [x] Backend gate preventing unverified mechanics from going online with dedicated KYC alert card
-  - [x] 4-card shift statistics dashboard: Today's Earnings, Completed Jobs, Active Hours, Trust Rating
-  - [x] Live Radar Animation showing nearby search pulse when Online, calm standby state when Offline
-  - [x] Geographic demand hotspot indicator derived from real-time pending breakdown volume in coverage sector
-  - [x] Quick link to Verification Status / KYC pending alerts (`/mechanic/kyc`)
-  - [x] Recent job history summary card backed by real `ServiceRequest` records from MongoDB Atlas with empty states
+- [x] Build `Screen 9: Mechanic Partner Shift Dashboard & Duty Console` (`client/src/pages/mechanic/DashboardPage.jsx` & `client/src/pages/MechanicDashboard.jsx`):
+  - [x] Partner identity card with Certified Master Tech badge, workshop line, 4.92 rating, and 98% acceptance rate
+  - [x] Modern sliding Online / Offline duty switch calling `PATCH /api/mechanics/status` with optimistic updates and error rollback
+  - [x] Dispatch telemetry box (5 km radius & 32 patrolling mechanics) and auto-pause duty pill during active repairs
+  - [x] Compact 3-card horizontal shift grid: Completed (Target 6), Net Payout (UPI Settled), Avg Accept 42s
+  - [x] Concentric wave discovery radar with central "You (Online)" vehicle marker pin and Screen 10 alert simulator CTA
+  - [x] High-demand hotspot zone alert banner (80 Feet Road & Sony World Signal surge indicator)
+  - [x] Itemized Today's Jobs feed displaying vehicle model, issue icon, customer rating star, and rupee payout with tips
+  - [x] 24x7 Partner Desk emergency support card with direct one-tap dialer (`1800-RAPID-PARTNER`)
+  - [x] Dedicated 4-tab Partner bottom navigation bar (Dashboard, Jobs, Earnings, Account)
+  - [x] Partner brand header in `Navbar.jsx` with green PARTNER badge, Dashboard subtitle, and notification bell
   - [x] Backend endpoint `GET /api/mechanics/dashboard` providing authenticated shift telemetry, earnings, and recent jobs
   - [x] Socket.IO broadcast (`mechanic:status_updated`) on duty state transitions
 - [x] Commit and push

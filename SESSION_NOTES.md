@@ -3355,6 +3355,7 @@ Automatically clears `'rapidfix_breakdown_draft'` upon successful dispatch to pr
 | `server/middleware/validationMiddleware.js` | **Modified** | Normalized `status` string and `isOnline` boolean in `validateMechanicStatus` |
 | `server/controllers/authController.js` | **Enhanced** | Added phone fallback in `getMe` ensuring reliable mechanic document resolution |
 | `client/src/services/api.js` | **Enhanced** | Added `mechanicAPI.getDashboard` and enhanced `toggleStatus` to support boolean/string payloads |
+| `client/src/components/layout/Navbar.jsx` | **Enhanced** | Partner brand header with PARTNER badge, Dashboard subtitle, and notification bell |
 | `client/src/pages/mechanic/DashboardPage.jsx` | **Overhauled** | Complete production-grade Mechanic Partner Shift Console (Stitch Screen 9) with radar, stats, and live toggle |
 | `client/src/pages/MechanicDashboard.jsx` | **Created** | Canonical export pointing to `DashboardPage.jsx` for universal import resolution |
 | `TASK_SHEET.md` | **Modified** | Marked Day 23 tasks complete, updated summary tracker (23/61 Complete, Sprint 3: 8/12) |
