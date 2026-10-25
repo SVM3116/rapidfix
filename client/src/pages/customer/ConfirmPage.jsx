@@ -75,11 +75,35 @@ export default function ConfirmPage() {
   const navigate = useNavigate();
   const locationCtx = useLocationContext();
 
-  // Extract navigation payload passed from BookMechanicPage Step 3
-  const state = routerLocation.state || {};
+  // Extract navigation payload passed from BookMechanicPage Step 3 OR fallback to cached draft in sessionStorage
+  const savedDraft = React.useMemo(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem('rapidfix_breakdown_draft') || '{}');
+    } catch {
+      return {};
+    }
+  }, []);
+
+  const routeState = routerLocation.state || {};
+  const state = Object.keys(routeState).length > 0 ? routeState : savedDraft;
+
+  // Auto-sync current state to sessionStorage draft so refresh retains all entered data
+  React.useEffect(() => {
+    if (Object.keys(routeState).length > 0) {
+      try {
+        sessionStorage.setItem('rapidfix_breakdown_draft', JSON.stringify({
+          ...savedDraft,
+          ...routeState,
+        }));
+      } catch (e) {
+        console.warn('Failed to sync draft in ConfirmPage:', e);
+      }
+    }
+  }, [routeState, savedDraft]);
+
   const serviceTitle = state.serviceTitle || state.problemTitle || 'Roadside Assistance';
   const issueType = state.issueType || 'other';
-  const vehicleCategory = state.vehicleId || 'car';
+  const vehicleCategory = state.vehicleId || state.vehicle || 'car';
   const vehicleType = state.vehicleType || 'Car';
   const vehicleNumber = (state.vehicleNumber || 'KA 04 MB 1234').toUpperCase();
   const vehicleModel = state.vehicleModel || vehicleType;
@@ -95,16 +119,37 @@ export default function ConfirmPage() {
     ]
   );
 
-  // Prefer active blob preview for zero-lag local display, or resolve backend uploads path
-  const rawPlatePhoto = state.vehiclePlatePreview || state.vehiclePlatePhoto || null;
+  // Photo resolution: Prioritize permanent server uploads path or base64 over ephemeral in-memory blob
   const resolvePhotoUrl = (url) => {
     if (!url) return null;
-    if (url.startsWith('blob:') || url.startsWith('data:') || url.startsWith('http')) return url;
+    if (url.startsWith('data:') || url.startsWith('http')) return url;
     if (url.startsWith('/uploads/')) return `http://localhost:5000${url}`;
+    if (url.startsWith('blob:')) return url;
     return url;
   };
-  const photoSrc = resolvePhotoUrl(rawPlatePhoto);
-  const vehiclePlatePhoto = state.vehiclePlatePhoto || photoSrc;
+
+  const serverPhoto = state.vehiclePlatePhoto;
+  const previewPhoto = state.vehiclePlatePreview;
+
+  // Prioritize server photo if it is a real file (survives refresh)
+  const primaryCandidate = (serverPhoto && !serverPhoto.startsWith('blob:'))
+    ? serverPhoto
+    : (previewPhoto || serverPhoto || null);
+
+  const [activePhotoSrc, setActivePhotoSrc] = useState(resolvePhotoUrl(primaryCandidate));
+  const [photoError, setPhotoError] = useState(false);
+
+  React.useEffect(() => {
+    const candidate = (serverPhoto && !serverPhoto.startsWith('blob:'))
+      ? serverPhoto
+      : (previewPhoto || serverPhoto || null);
+    if (candidate) {
+      setActivePhotoSrc(resolvePhotoUrl(candidate));
+      setPhotoError(false);
+    }
+  }, [serverPhoto, previewPhoto]);
+
+  const vehiclePlatePhoto = serverPhoto || activePhotoSrc;
 
   const address = state.address || locationCtx.formattedAddress || 'Highway Breakdown Spot';
   const landmark = state.landmark || locationCtx.landmark || '';
@@ -127,16 +172,44 @@ export default function ConfirmPage() {
   const [urgencyLevel, setUrgencyLevel] = useState('medium');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
-  const [photoError, setPhotoError] = useState(false);
 
-  // Back handler returning to Step 3 with intact state
+  // Back handler returning to Step 3 with 100% intact state
   const handleBack = () => {
+    const draftState = {
+      step: 3,
+      vehicleId: vehicleCategory,
+      vehicle: vehicleCategory,
+      vehicleType,
+      vehicleNumber,
+      vehicleModel,
+      vehiclePlatePhoto: state.vehiclePlatePhoto || activePhotoSrc,
+      vehiclePlatePreview: activePhotoSrc || state.vehiclePlatePreview,
+      selectedProblems: state.selectedProblems || state.problems || (state.problemTitle ? state.problemTitle.split(', ') : []),
+      selectedProblemItems,
+      problemTitle: state.problemTitle || serviceTitle,
+      serviceTitle,
+      problemDescription: notes,
+      notes,
+      issueMedia,
+      issueAudio,
+      basePrice,
+      platformFee,
+      platformFeeRate,
+      gst,
+      totalFare,
+      address,
+      landmark: customLandmark.trim() || landmark,
+      coordinates,
+    };
+
+    try {
+      sessionStorage.setItem('rapidfix_breakdown_draft', JSON.stringify(draftState));
+    } catch (e) {
+      console.warn('Failed to save draft on back navigation:', e);
+    }
+
     navigate('/book-mechanic', {
-      state: {
-        step: 3,
-        vehicle: vehicleCategory,
-        problem: state.problems?.[0] || issueType,
-      },
+      state: draftState,
     });
   };
 
@@ -196,6 +269,7 @@ export default function ConfirmPage() {
         createdAt: new Date().toISOString(),
       };
       localStorage.setItem('rapidfix_active_booking', JSON.stringify(activeBookingData));
+      sessionStorage.removeItem('rapidfix_breakdown_draft');
 
       // Navigate to live radar scanner
       navigate('/request/radar', {
@@ -327,13 +401,19 @@ export default function ConfirmPage() {
               </div>
 
               {/* Photo Thumbnail */}
-              {photoSrc && !photoError ? (
+              {activePhotoSrc && !photoError ? (
                 <div style={styles.platePhotoWrap}>
                   <img
-                    src={photoSrc}
+                    src={activePhotoSrc}
                     alt="Vehicle and plate"
                     style={styles.platePhotoImg}
-                    onError={() => setPhotoError(true)}
+                    onError={() => {
+                      if (activePhotoSrc?.startsWith('blob:') && serverPhoto && !serverPhoto.startsWith('blob:')) {
+                        setActivePhotoSrc(resolvePhotoUrl(serverPhoto));
+                      } else {
+                        setPhotoError(true);
+                      }
+                    }}
                   />
                   <div style={styles.photoVerifiedBadge}>
                     <CheckCircle2 size={10} color="#16A34A" />

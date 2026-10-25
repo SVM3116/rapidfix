@@ -14,7 +14,7 @@
  * ============================================================================
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation as useRouterLocation } from 'react-router-dom';
 import { 
   ArrowLeft, 
@@ -129,39 +129,65 @@ export default function BookMechanicPage() {
   const routerLocation = useRouterLocation();
   const { coordinates, formattedAddress, landmark } = useLocation();
 
-  // Route state pre-selection (e.g. from 1-tap home breakdown chips)
-  const initialVehicle = routerLocation.state?.vehicle || 'car';
-  const initialProblem = routerLocation.state?.problem;
-  const initialStep = routerLocation.state?.step || 1;
+  // Helper to read cached draft from sessionStorage
+  const savedDraft = useMemo(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem('rapidfix_breakdown_draft') || '{}');
+    } catch {
+      return {};
+    }
+  }, []);
 
-  // Step state: 1 (Vehicle) | 2 (Breakdown Issue)
+  const routeState = routerLocation.state || {};
+  const activeDraft = Object.keys(routeState).length > 0 ? routeState : savedDraft;
+
+  // Route state / draft pre-selection (e.g. from 1-tap home breakdown chips or back navigation)
+  const initialVehicle = activeDraft.vehicleId || activeDraft.vehicle || 'car';
+  const initialProblem = activeDraft.problem;
+  const initialStep = activeDraft.step || 1;
+
+  // Step state: 1 (Vehicle) | 2 (Breakdown Issue) | 3 (Vehicle & Plate)
   const [currentStep, setCurrentStep] = useState(initialStep);
 
   // Selections
   const [selectedVehicle, setSelectedVehicle] = useState(initialVehicle);
 
   // Resolve initial problem: match either by direct id or by backendIssueType
-  const resolvedInitialProblem = React.useMemo(() => {
+  const resolvedInitialProblem = useMemo(() => {
     if (!initialProblem) return 'car_puncture';
     const problemsList = VEHICLE_PROBLEMS[initialVehicle] || VEHICLE_PROBLEMS.car;
     const match = problemsList.find((p) => p.id === initialProblem || p.backendIssueType === initialProblem);
     return match ? match.id : initialProblem;
   }, [initialProblem, initialVehicle]);
 
-  const [selectedProblems, setSelectedProblems] = useState([resolvedInitialProblem]);
-  const [problemDescription, setProblemDescription] = useState('');
+  const [selectedProblems, setSelectedProblems] = useState(() => {
+    if (activeDraft.selectedProblems && Array.isArray(activeDraft.selectedProblems) && activeDraft.selectedProblems.length > 0) {
+      return activeDraft.selectedProblems;
+    }
+    if (activeDraft.problems && Array.isArray(activeDraft.problems) && activeDraft.problems.length > 0) {
+      return activeDraft.problems;
+    }
+    return [resolvedInitialProblem];
+  });
+  const [problemDescription, setProblemDescription] = useState(
+    activeDraft.problemDescription || activeDraft.notes || ''
+  );
 
   // 1. Separate Dedicated Audio Note State
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
-  const [recordedAudio, setRecordedAudio] = useState(null); // { localUrl, serverUrl, duration }
+  const [recordedAudio, setRecordedAudio] = useState(
+    activeDraft.issueAudio ? { localUrl: activeDraft.issueAudio, serverUrl: activeDraft.issueAudio, duration: 0 } : null
+  );
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const timerIntervalRef = useRef(null);
   const audioPlayerRef = useRef(null);
 
-  const [mediaList, setMediaList] = useState([]); // Array of { fileUrl, mediaType, fileName, fileSize, previewUrl }
+  const [mediaList, setMediaList] = useState(
+    Array.isArray(activeDraft.issueMedia) ? activeDraft.issueMedia : []
+  );
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const photoInputRef = useRef(null);
   const videoInputRef = useRef(null);
@@ -170,12 +196,22 @@ export default function BookMechanicPage() {
   // 3. Step 3: Vehicle Photo & Plate Identification State
   const { user } = useAuth();
   const [vehicleNumber, setVehicleNumber] = useState(
-    user?.vehicleNumber || user?.vehicles?.[0]?.registrationNo || ''
+    activeDraft.vehicleNumber || user?.vehicleNumber || user?.vehicles?.[0]?.registrationNo || ''
   );
   const [vehicleModelName, setVehicleModelName] = useState(
-    user?.vehicleModel || user?.vehicles?.[0]?.model || ''
+    activeDraft.vehicleModel || user?.vehicleModel || user?.vehicles?.[0]?.model || ''
   );
-  const [vehiclePlatePhoto, setVehiclePlatePhoto] = useState(null); // { fileUrl, previewUrl, fileName }
+  const [vehiclePlatePhoto, setVehiclePlatePhoto] = useState(() => {
+    if (activeDraft.vehiclePlatePhoto) {
+      if (typeof activeDraft.vehiclePlatePhoto === 'object') return activeDraft.vehiclePlatePhoto;
+      return {
+        fileUrl: activeDraft.vehiclePlatePhoto,
+        previewUrl: activeDraft.vehiclePlatePreview || activeDraft.vehiclePlatePhoto,
+        fileName: 'vehicle_plate_photo.jpg',
+      };
+    }
+    return null;
+  });
   const [isUploadingPlatePhoto, setIsUploadingPlatePhoto] = useState(false);
   const plateCameraInputRef = useRef(null);
   const plateGalleryInputRef = useRef(null);
@@ -183,7 +219,17 @@ export default function BookMechanicPage() {
   const handlePlatePhotoUpload = async (file) => {
     if (!file) return;
     setIsUploadingPlatePhoto(true);
-    const previewUrl = URL.createObjectURL(file);
+
+    // Read base64 data URL for offline/session-safe persistence
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target.result;
+      setVehiclePlatePhoto((prev) => ({
+        ...(prev || {}),
+        previewUrl: prev?.fileUrl?.startsWith('/uploads') ? prev.fileUrl : dataUrl,
+      }));
+    };
+    reader.readAsDataURL(file);
 
     try {
       const formData = new FormData();
@@ -192,21 +238,23 @@ export default function BookMechanicPage() {
       if (res && res.success && res.data) {
         setVehiclePlatePhoto({
           fileUrl: res.data.fileUrl,
-          previewUrl,
+          previewUrl: res.data.fileUrl,
           fileName: file.name,
         });
       } else {
+        const localPreview = URL.createObjectURL(file);
         setVehiclePlatePhoto({
-          fileUrl: previewUrl,
-          previewUrl,
+          fileUrl: localPreview,
+          previewUrl: localPreview,
           fileName: file.name,
         });
       }
     } catch (err) {
       console.warn('Plate photo upload fallback:', err);
+      const localPreview = URL.createObjectURL(file);
       setVehiclePlatePhoto({
-        fileUrl: previewUrl,
-        previewUrl,
+        fileUrl: localPreview,
+        previewUrl: localPreview,
         fileName: file.name,
       });
     } finally {
@@ -217,6 +265,31 @@ export default function BookMechanicPage() {
   // Active Vehicle Data & Problems List
   const vehicleObj = VEHICLES.find((v) => v.id === selectedVehicle) || VEHICLES[2];
   const currentProblems = VEHICLE_PROBLEMS[selectedVehicle] || VEHICLE_PROBLEMS.car;
+
+  // Auto-sync current selections to sessionStorage draft so refresh never drops state
+  useEffect(() => {
+    const draft = {
+      step: currentStep,
+      vehicleId: selectedVehicle,
+      vehicle: selectedVehicle,
+      vehicleType: vehicleObj.label,
+      selectedProblems,
+      problems: selectedProblems,
+      problemDescription,
+      notes: problemDescription,
+      vehicleNumber,
+      vehicleModel: vehicleModelName,
+      vehiclePlatePhoto: vehiclePlatePhoto?.fileUrl || null,
+      vehiclePlatePreview: vehiclePlatePhoto?.previewUrl || vehiclePlatePhoto?.fileUrl || null,
+      issueMedia: mediaList,
+      issueAudio: recordedAudio?.serverUrl || recordedAudio?.localUrl || null,
+    };
+    try {
+      sessionStorage.setItem('rapidfix_breakdown_draft', JSON.stringify(draft));
+    } catch (e) {
+      console.warn('Failed to sync breakdown draft to sessionStorage:', e);
+    }
+  }, [currentStep, selectedVehicle, selectedProblems, problemDescription, vehicleNumber, vehicleModelName, vehiclePlatePhoto, mediaList, recordedAudio, vehicleObj.label]);
 
   // Handle vehicle change and reset default problem
   const handleSelectVehicle = (vId) => {
@@ -466,36 +539,46 @@ export default function BookMechanicPage() {
         });
       }
 
+      const draftPayload = {
+        vehicleId: vehicleObj.id,
+        vehicleType: vehicleObj.label,
+        vehicleSub: vehicleObj.sub,
+        vehicleNumber: cleanPlate,
+        vehicleModel: vehicleModelName.trim() || vehicleObj.label,
+        vehiclePlatePhoto: vehiclePlatePhoto.fileUrl,
+        vehiclePlatePreview: vehiclePlatePhoto.previewUrl || vehiclePlatePhoto.fileUrl,
+        issueType: primaryIssueType,
+        problems: selectedProblems,
+        selectedProblems,
+        selectedProblemItems,
+        problemTitle,
+        serviceTitle: problemTitle,
+        notes: problemDescription,
+        problemDescription,
+        issueMedia: finalMedia,
+        issueAudio: audioUrl || null,
+        issuePhotos: [
+          vehiclePlatePhoto.fileUrl,
+          ...finalMedia.filter((m) => m.mediaType === 'image').map((m) => m.fileUrl),
+        ],
+        basePrice: subtotal,
+        platformFee,
+        platformFeeRate,
+        gst,
+        totalFare: total,
+        coordinates,
+        address: formattedAddress,
+        landmark,
+      };
+
+      try {
+        sessionStorage.setItem('rapidfix_breakdown_draft', JSON.stringify(draftPayload));
+      } catch (e) {
+        console.warn('Failed to save breakdown draft to sessionStorage:', e);
+      }
+
       navigate('/request/confirm', {
-        state: {
-          vehicleId: vehicleObj.id,
-          vehicleType: vehicleObj.label,
-          vehicleSub: vehicleObj.sub,
-          vehicleNumber: cleanPlate,
-          vehicleModel: vehicleModelName.trim() || vehicleObj.label,
-          vehiclePlatePhoto: vehiclePlatePhoto.fileUrl,
-          vehiclePlatePreview: vehiclePlatePhoto.previewUrl,
-          issueType: primaryIssueType,
-          problems: selectedProblems,
-          selectedProblemItems,
-          problemTitle,
-          serviceTitle: problemTitle,
-          notes: problemDescription,
-          issueMedia: finalMedia,
-          issueAudio: audioUrl || null,
-          issuePhotos: [
-            vehiclePlatePhoto.fileUrl,
-            ...finalMedia.filter((m) => m.mediaType === 'image').map((m) => m.fileUrl),
-          ],
-          basePrice: subtotal,
-          platformFee,
-          platformFeeRate,
-          gst,
-          totalFare: total,
-          coordinates,
-          address: formattedAddress,
-          landmark,
-        },
+        state: draftPayload,
       });
     }
   };
