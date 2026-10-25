@@ -113,10 +113,10 @@ export default function TaxInvoicePage() {
               </tr>
               <tr style={styles.tr}>
                 <td style={styles.td}>3</td>
-                <td style={styles.td}>Platform Facilitation & Telemetry Fee</td>
+                <td style={styles.td}>RapidFix Tech & Safety Fee (10% Vehicle Tier)</td>
                 <td style={styles.td}>998313</td>
-                <td style={styles.td}>₹20.00</td>
-                <td style={styles.td}>₹20.00</td>
+                <td style={styles.td}>10%</td>
+                <td style={styles.td}>₹25.00</td>
               </tr>
             </tbody>
           </table>
@@ -126,19 +126,19 @@ export default function TaxInvoicePage() {
         <div style={styles.totalBox}>
           <div style={styles.totalRow}>
             <span>Subtotal:</span>
-            <span>₹370.00</span>
+            <span>₹375.00</span>
           </div>
           <div style={styles.totalRow}>
-            <span>CGST (9%):</span>
-            <span>₹33.30</span>
+            <span>CGST (9% on Labor & Fee):</span>
+            <span><span>₹24.75</span></span>
           </div>
           <div style={styles.totalRow}>
-            <span>SGST (9%):</span>
-            <span>₹33.30</span>
+            <span>SGST (9% on Labor & Fee):</span>
+            <span><span>₹24.75</span></span>
           </div>
           <div style={styles.grandTotalRow}>
             <span>Grand Total (Paid via UPI):</span>
-            <span style={styles.grandPrice}>₹436.60</span>
+            <span style={styles.grandPrice}>₹424.50</span>
           </div>
         </div>
 

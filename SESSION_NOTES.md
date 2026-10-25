@@ -3033,31 +3033,47 @@ Strictly adhered to the master design system tokens:
 - **Photo / Video Counter**: Count of diagnostic multimedia attachments.
 - **Driver's Symptom Notes**: Motorist's entered description formatted as a quoted driver note.
 
-#### E. Anti-Extortion Transparent Upfront Fare Ledger
-- **Itemized Service-Wise Ledger**:
-  - Individual problem line items rendered with their exact rates (e.g. *Flat tyre: ₹199.00*, *Self-start failure: ₹239.00*, *Under-seat key unlock: ₹279.00*, *CVT belt: ₹319.00*).
-  - Subtotal (Labor & Service): Explicitly computed sum (e.g. ₹1036.00).
-  - Statutory GST (18%): Auto-calculated (e.g. ₹186.00).
-  - **Total Estimated Payable**: Clear upfront sum (e.g. ₹1222.00).
+#### E. Anti-Extortion Transparent Upfront Fare Ledger & Monetization Architecture
+- **Monetization Model (Idea 1: Vehicle-Tier Percentage Platform Fee)**:
+  RapidFix monetizes platform dispatches transparently using vehicle-tier percentages applied to the labor subtotal:
+  - **Bike (Motorcycle)**: **7%**
+  - **Scooter**: **8%**
+  - **Car (Sedan / Hatchback)**: **10%**
+  - **SUV / Commercial / EV**: **12%**
+- **Taxable Supply & GST Realignment**:
+  Statutory 18% GST applies to the total taxable service supply: `(laborSubtotal + platformFee) * 0.18`.
+- **Database Schema (`server/models/ServiceRequest.js`)**:
+  - `FareSchema.fareBreakdown`: Added `platformFee`, `platformFeeRate`, and `gst`.
+  - Maintained `convenienceFee` in sync with `platformFee` for backward compatibility with `adminController.js` GMV analytics.
+- **Backend Controller (`server/controllers/requestController.js`)**:
+  - Initial creation calculates `platformFeeRate` and `platformFee = Math.round(laborCharge * platformFeeRate)`.
+  - Job completion transition (`status: 'completed'`) recalculates dynamic fee and GST if mechanic updates labor or parts charges.
+- **Frontend Stepper & Confirmation Sheet (`BookMechanicPage.jsx` & `ConfirmPage.jsx`)**:
+  - Stepper calculates live total and passes `platformFee` and `platformFeeRate` in navigation payload.
+  - Confirmation Sheet renders dedicated itemized row:
+    `RapidFix Tech & Safety Fee ({platformFeePercent}% • {vehicleType})` with `Transparent` mint-green chip (`#DCFCE7`), explanatory subtext (`Platform dispatch, GPS telemetry & 24/7 safety hotline`), and price.
+  - Subtotal and GST rows explicitly labeled with subtext explaining statutory compliance.
 - **Roadside SLA & Workmanship Guarantee Strip**:
   - Estimated Service Time: `~30–45 mins on-spot service`.
   - Workmanship Assurance: `48-Hour RapidFix Guarantee`.
-- **Anti-Extortion Guarantee**: Built-in consumer shield informing motorists that labor fare is fixed and mechanics cannot demand unauthorized spot surcharges.
+- **Anti-Extortion Guarantee**: Built-in consumer shield informing motorists that upfront labor is locked and mechanics cannot demand unauthorized spot surcharges.
 
 #### F. Low-Network Highway Fallback Banner
 - **Offline / Highway Dead-Zone Resilience**: Prominent top banner informing the motorist that IndexedDB queueing is active, safeguarding request dispatch even if cellular signal drops in unlit rural or highway cuts.
 
 #### G. Live Dispatch Bridge Trigger
 - **Backend API Integration**: Connects *"Confirm & Find Mechanic"* button directly to `requestAPI.createRequest` (`POST /api/requests`).
-- **Complete Payload Dispatch**: Packages coordinates, address, custom landmark, issue type, urgency level, vehicle snapshot (make, model, registrationNo, category, vehiclePlatePhoto), multimedia, and estimated fare.
+- **Complete Payload Dispatch**: Packages coordinates, address, custom landmark, issue type, urgency level, vehicle snapshot (make, model, registrationNo, category, vehiclePlatePhoto), multimedia, `basePrice`, `platformFee`, `platformFeeRate`, `gst`, and `estimatedFare: totalFare`.
 - **Active Booking Persistence**: Stores in-flight booking state in `localStorage ('rapidfix_active_booking')` enabling recovery across app reloads and bottom-nav banners.
 - **Radar Transition**: Navigates directly to `/request/radar` with full dispatch context for live nearby mechanic scanning.
 
 ---
 
 ### 4. Build & Verification
-- **Vite Build**: Compiled 1,994 modules in `343ms` with `0 errors`.
-- **Git State**: Clean commit ready for Day 22 without unauthorized pulls.
+- **Vite Build**: Compiled 1,994 modules in `627ms` with `0 errors`.
+- **Node Syntax Check**: `node -c server/controllers/requestController.js server/models/ServiceRequest.js` passed with code 0.
+- **Design System Fidelity**: 100% adherence to Midnight Slate `#0F172A`, Pure White `#FFFFFF`, Canvas `#F8FAFC`, hairline `#E2E8F0`, Muted `#64748B`, Mint Green `#16A34A` / `#DCFCE7`. Zero orange elements, zero rainbow styles, zero glowing neon.
+- **Git Hygiene**: Clean commit ready for Day 22 without unauthorized pulls.
 
 
 

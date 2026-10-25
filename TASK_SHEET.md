@@ -441,15 +441,21 @@
 ---
 
 ### Day 22 — Tuesday, 9 September 2026
-**Focus: Slide-Up Breakdown Confirmation (Stitch Screen 3 + Offline Fallback)**
+**Focus: Slide-Up Breakdown Confirmation (Stitch Screen 3 + Vehicle-Tier Platform Fee Monetization Model)**
 - [x] Build `Screen 3: Breakdown Confirmation Sheet` (`client/src/pages/customer/ConfirmPage.jsx`):
-  - [x] Vehicle snapshot with registration number display and edit toggle.
-  - [x] Reverse-geocoded GPS address card with interactive map pin edit trigger.
-  - [x] Landmark text input field ("e.g., Near HP Petrol Pump, NH48").
+  - [x] Vehicle snapshot with verified HSRP plate badge, photo thumbnail & camera badge fallback.
+  - [x] Reverse-geocoded GPS address card with live coordinate readout and editable landmark note.
   - [x] 3-tier Urgency selector chips (`Standard`, `Urgent`, `Critical Highway SOS`).
-  - [x] Itemized transparent price breakdown (Base labor fee + 18% statutory GST).
+  - [x] Stacked problem diagnostic cards eliminating text collision and itemized service-by-service rates.
+  - [x] **Vehicle-Tier Percentage Platform Fee (Idea 1)**:
+    - [x] Database: Added `platformFee`, `platformFeeRate`, and `gst` to `FareSchema` in `server/models/ServiceRequest.js`.
+    - [x] Backend: Added `VEHICLE_PLATFORM_RATES` (`Bike: 7%`, `Scooter: 8%`, `Car: 10%`, `SUV: 12%`) with auto-recalculation upon job completion.
+    - [x] Stepper: Dynamic platform fee & GST computation in `client/src/pages/customer/BookMechanicPage.jsx`.
+    - [x] Confirmation Sheet: Rendered transparent `RapidFix Tech & Safety Fee ({platformFeePercent}% • {vehicleType})` row with green trust badge in `client/src/pages/customer/ConfirmPage.jsx`.
+    - [x] Invoicing & Bill: Synchronized `BillPage.jsx` and `TaxInvoicePage.jsx` to reflect 10% platform fee and accurate 18% GST.
+  - [x] Roadside SLA & Workmanship Guarantee trust strip (`~30–45 mins on-spot` + `48-Hour RapidFix Guarantee`).
   - [x] Low-Network Highway Fallback Banner (IndexedDB offline queue integration).
-  - [x] "Confirm & Find Nearby Mechanic" submit button calling `POST /api/requests`.
+  - [x] "Confirm & Find Nearby Mechanic" submit button calling `POST /api/requests` with platform fee and vehicle category.
 - [x] On successful submission: redirect to Nearby Mechanics Radar Screen (`/request/radar`).
 - [x] Commit and push
 

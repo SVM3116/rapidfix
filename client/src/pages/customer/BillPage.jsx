@@ -32,13 +32,17 @@ export default function BillPage() {
               <span style={styles.billPrice}>₹100.00</span>
             </div>
             <div style={styles.billRow}>
-              <span>Platform Facilitation & Telemetry Fee</span>
-              <span style={styles.billPrice}>₹20.00</span>
+              <span>RapidFix Tech & Safety Fee (10% Platform Tier)</span>
+              <span style={styles.billPrice}>₹25.00</span>
+            </div>
+            <div style={styles.billRow}>
+              <span>Statutory GST (18%)</span>
+              <span style={styles.billPrice}>₹49.50</span>
             </div>
             <div style={styles.billDivider} />
             <div style={styles.billTotalRow}>
               <span>Total Paid via UPI</span>
-              <span style={styles.billTotalPrice}>₹370.00</span>
+              <span style={styles.billTotalPrice}>₹424.50</span>
             </div>
           </div>
 

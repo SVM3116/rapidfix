@@ -171,7 +171,16 @@ const FareSchema = new mongoose.Schema({
     // Cost of any parts used (tube, battery, oil, etc.)
 
     convenienceFee: { type: Number, default: 0 },
-    // RapidFix platform fee (e.g., 8% of labor charge)
+    // RapidFix platform fee (e.g., convenienceFee / platformFee)
+
+    platformFee: { type: Number, default: 0 },
+    // RapidFix vehicle-tier dynamic platform fee (e.g. 7% Bike, 8% Scooter, 10% Car, 12% SUV)
+
+    platformFeeRate: { type: Number, default: 0.10 },
+    // Vehicle-tier fee multiplier (0.07 for Bike, 0.08 for Scooter, 0.10 for Car, 0.12 for SUV)
+
+    gst: { type: Number, default: 0 },
+    // Statutory GST 18%
 
     discount: { type: Number, default: 0 },
     // Promotional discount applied (coupon, first-time user, etc.)

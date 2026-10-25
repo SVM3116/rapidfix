@@ -236,7 +236,7 @@ export default function BookMechanicPage() {
     }
   };
 
-  // Calculate live total based on vehicle multiplier
+  // Calculate live total based on vehicle multiplier and vehicle-tier platform fee
   const calculateTotal = () => {
     let subtotal = 0;
     selectedProblems.forEach((pId) => {
@@ -245,11 +245,17 @@ export default function BookMechanicPage() {
         subtotal += Math.round(prob.basePrice * vehicleObj.multiplier);
       }
     });
-    const gst = Math.round(subtotal * 0.18);
-    return { subtotal, gst, total: subtotal + gst };
+
+    // Vehicle-tier dynamic platform fee: Bike 7%, Scooter 8%, Car 10%, SUV 12%
+    const rateMap = { bike: 0.07, scooter: 0.08, car: 0.10, suv: 0.12 };
+    const platformFeeRate = rateMap[selectedVehicle] || 0.10;
+    const platformFee = Math.round(subtotal * platformFeeRate);
+    const gst = Math.round((subtotal + platformFee) * 0.18);
+    const total = subtotal + platformFee + gst;
+    return { subtotal, platformFee, platformFeeRate, gst, total };
   };
 
-  const { subtotal, gst, total } = calculateTotal();
+  const { subtotal, platformFee, platformFeeRate, gst, total } = calculateTotal();
 
   // ─── AUDIO RECORDING HANDLERS ──────────────────────────────────────────────
   const startRecordingAudio = async () => {
@@ -482,6 +488,8 @@ export default function BookMechanicPage() {
             ...finalMedia.filter((m) => m.mediaType === 'image').map((m) => m.fileUrl),
           ],
           basePrice: subtotal,
+          platformFee,
+          platformFeeRate,
           gst,
           totalFare: total,
           coordinates,

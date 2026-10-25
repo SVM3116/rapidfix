@@ -181,9 +181,19 @@ const createRequest = async (req, res, next) => {
       }
     }
 
-    // ── Step 4: Calculate initial estimated fare ───────────────────────────
-    let estimatedFare = BASE_ESTIMATED_FARES[issueType] || 350;
-    let laborCharge = estimatedFare;
+    // ── Step 4: Calculate initial estimated fare & Vehicle-Tier Platform Fee ──
+    const VEHICLE_PLATFORM_RATES = {
+      bike: 0.07,     // 7% Platform Fee
+      scooter: 0.08,  // 8% Platform Fee
+      car: 0.10,      // 10% Platform Fee
+      suv: 0.12,      // 12% Platform Fee
+      other: 0.10,    // 10% Platform Fee
+    };
+
+    const categoryKey = (vehicleSnapshot.vehicleCategory || req.body.vehicleCategory || req.body.vehicleId || 'car').toLowerCase();
+    const platformFeeRate = Number(req.body.platformFeeRate) || VEHICLE_PLATFORM_RATES[categoryKey] || 0.10;
+
+    let laborCharge = Number(req.body.basePrice) || BASE_ESTIMATED_FARES[issueType] || 350;
     let partsCharge = 0;
 
     if (issueType === 'fuel_delivery' && fuelDeliveryDetails) {
@@ -191,8 +201,11 @@ const createRequest = async (req, res, next) => {
       const deliveryFee = Number(fuelDeliveryDetails.deliveryFee) || 250;
       partsCharge = fuelCost;
       laborCharge = deliveryFee;
-      estimatedFare = fuelCost + deliveryFee;
     }
+
+    const platformFee = Number(req.body.platformFee) || Math.round(laborCharge * platformFeeRate);
+    const gst = Number(req.body.gst) || Math.round((laborCharge + platformFee) * 0.18);
+    let estimatedFare = Number(req.body.estimatedFare) || (laborCharge + platformFee + gst);
 
     // ── Step 5: Find top nearby eligible mechanics to broadcast to ─────────
     // Search within 15 km radius for mechanics who are:
@@ -265,7 +278,10 @@ const createRequest = async (req, res, next) => {
         fareBreakdown: {
           laborCharge,
           partsCharge,
-          convenienceFee: Math.round(laborCharge * 0.08), // 8% platform fee
+          convenienceFee: platformFee,
+          platformFee,
+          platformFeeRate,
+          gst,
           discount: 0,
         },
         paymentMethod: 'cash',
@@ -586,15 +602,33 @@ const updateRequestStatus = async (req, res, next) => {
         serviceRequest.status = 'completed';
         serviceRequest.completedAt = new Date();
 
-        // Update final fare if provided by mechanic
-        if (finalFare !== undefined) {
-          serviceRequest.fare.finalFare = Number(finalFare);
-        }
+        // Update final fare and vehicle-tier platform fee breakdown if provided
         if (laborCharge !== undefined) {
-          serviceRequest.fare.fareBreakdown.laborCharge = Number(laborCharge);
+          const laborNum = Number(laborCharge);
+          serviceRequest.fare.fareBreakdown.laborCharge = laborNum;
+          const rate = serviceRequest.fare.fareBreakdown.platformFeeRate || 0.10;
+          const dynamicFee = Math.round(laborNum * rate);
+          serviceRequest.fare.fareBreakdown.platformFee = dynamicFee;
+          serviceRequest.fare.fareBreakdown.convenienceFee = dynamicFee;
+          const partsNum = partsCharge !== undefined ? Number(partsCharge) : (serviceRequest.fare.fareBreakdown.partsCharge || 0);
+          const taxable = laborNum + dynamicFee;
+          const gstNum = Math.round(taxable * 0.18);
+          serviceRequest.fare.fareBreakdown.gst = gstNum;
+          if (finalFare === undefined) {
+            serviceRequest.fare.finalFare = taxable + partsNum + gstNum;
+          }
         }
         if (partsCharge !== undefined) {
           serviceRequest.fare.fareBreakdown.partsCharge = Number(partsCharge);
+          if (finalFare === undefined && laborCharge === undefined) {
+            const laborNum = serviceRequest.fare.fareBreakdown.laborCharge || 0;
+            const fee = serviceRequest.fare.fareBreakdown.platformFee || 0;
+            const gstNum = serviceRequest.fare.fareBreakdown.gst || 0;
+            serviceRequest.fare.finalFare = laborNum + fee + gstNum + Number(partsCharge);
+          }
+        }
+        if (finalFare !== undefined) {
+          serviceRequest.fare.finalFare = Number(finalFare);
         }
 
         // Release mechanic back to available status

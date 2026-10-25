@@ -114,9 +114,13 @@ export default function ConfirmPage() {
   const issuePhotos = state.issuePhotos || [];
   const notes = state.notes || '';
 
-  // Fare calculations (Base Labor + Statutory 18% GST)
-  const gst = Math.round(basePrice * 0.18);
-  const totalFare = basePrice + gst;
+  // Dynamic Vehicle-Tier Platform Fee: Bike 7%, Scooter 8%, Car 10%, SUV 12%
+  const rateMap = { bike: 0.07, scooter: 0.08, car: 0.10, suv: 0.12 };
+  const platformFeeRate = state.platformFeeRate || rateMap[vehicleCategory?.toLowerCase()] || 0.10;
+  const platformFeePercent = Math.round(platformFeeRate * 100);
+  const platformFee = state.platformFee !== undefined ? state.platformFee : Math.round(basePrice * platformFeeRate);
+  const gst = state.gst !== undefined ? state.gst : Math.round((basePrice + platformFee) * 0.18);
+  const totalFare = state.totalFare !== undefined ? state.totalFare : (basePrice + platformFee + gst);
 
   // Local Interactive States
   const [customLandmark, setCustomLandmark] = useState(landmark);
@@ -159,6 +163,7 @@ export default function ConfirmPage() {
         vehicleCategory,
         vehiclePlatePhoto,
       },
+      vehicleCategory,
       vehicleNumber,
       vehicleModel,
       vehiclePlatePhoto,
@@ -168,6 +173,10 @@ export default function ConfirmPage() {
         ...(vehiclePlatePhoto ? [vehiclePlatePhoto] : []),
         ...issuePhotos,
       ],
+      basePrice,
+      platformFee,
+      platformFeeRate,
+      gst,
       estimatedFare: totalFare,
     };
 
@@ -202,6 +211,8 @@ export default function ConfirmPage() {
           landmark: customLandmark.trim() || landmark,
           urgencyLevel,
           basePrice,
+          platformFee,
+          platformFeeRate,
           gst,
           totalFare,
           coordinates: { latitude: lat, longitude: lng },
@@ -235,6 +246,8 @@ export default function ConfirmPage() {
           landmark: customLandmark.trim() || landmark,
           urgencyLevel,
           basePrice,
+          platformFee,
+          platformFeeRate,
           gst,
           totalFare,
           coordinates: { latitude: lat, longitude: lng },
@@ -517,9 +530,30 @@ export default function ConfirmPage() {
                 <span style={styles.pricingSubtotalPrice}>₹{basePrice}.00</span>
               </div>
 
+              {/* Vehicle-Tier Tech & Platform Fee row */}
+              <div style={styles.pricingRow}>
+                <div style={styles.pricingPlatformLabelCol}>
+                  <div style={styles.platformFeeHeadingRow}>
+                    <span style={styles.pricingItemName}>
+                      RapidFix Tech & Safety Fee ({platformFeePercent}% • {vehicleType})
+                    </span>
+                    <span style={styles.platformFeeTag}>Transparent</span>
+                  </div>
+                  <span style={styles.pricingPlatformSub}>
+                    Platform dispatch, GPS telemetry & 24/7 safety hotline
+                  </span>
+                </div>
+                <span style={styles.pricingPlatformPrice}>₹{platformFee}.00</span>
+              </div>
+
               {/* Statutory GST row */}
               <div style={styles.pricingRow}>
-                <span style={styles.pricingItemName}>Statutory GST (18%)</span>
+                <div style={styles.pricingPlatformLabelCol}>
+                  <span style={styles.pricingItemName}>Statutory GST (18%)</span>
+                  <span style={styles.pricingPlatformSub}>
+                    Applied on taxable supply (Labor + Tech Fee)
+                  </span>
+                </div>
                 <span style={styles.pricingItemPrice}>₹{gst}.00</span>
               </div>
 
@@ -1138,6 +1172,41 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'space-between',
     fontSize: '12px',
+    gap: '8px',
+  },
+  pricingPlatformLabelCol: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '2px',
+    flex: 1,
+    minWidth: 0,
+  },
+  platformFeeHeadingRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    flexWrap: 'wrap',
+  },
+  platformFeeTag: {
+    fontSize: '9px',
+    fontWeight: 700,
+    color: '#16A34A',
+    backgroundColor: '#DCFCE7',
+    padding: '1px 6px',
+    borderRadius: '4px',
+    letterSpacing: '0.02em',
+    textTransform: 'uppercase',
+  },
+  pricingPlatformSub: {
+    fontSize: '10px',
+    color: '#64748B',
+    lineHeight: 1.25,
+  },
+  pricingPlatformPrice: {
+    fontWeight: 700,
+    color: '#0F172A',
+    fontSize: '12px',
+    flexShrink: 0,
   },
   pricingItemName: {
     color: '#64748B',
