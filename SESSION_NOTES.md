@@ -3253,6 +3253,132 @@ Automatically clears `'rapidfix_breakdown_draft'` upon successful dispatch to pr
 | `c7dcc0c` | `docs` | document UI hygiene, session draft persistence, and photo refresh resilience in TASK_SHEET.md and SESSION_NOTES.md |
 | `9878b24` | `fix` | remove hardcoded phone fallbacks and auth bypasses in active client and backend components |
 
+---
+
+## 25 October 2026 — Sprint 3 (Day 23) Implementation: Mechanic Partner Shift Console & Duty Toggle (Stitch Screen 9)
+
+### 1. Requirements & Operational Problem Statements
+
+1. **Mechanic Partner Operational Shift Console Architecture**:
+   - **Requirement**: Build a comprehensive, mobile-first shift console (`DashboardPage.jsx` at `/mechanic/dashboard`) empowering verified mechanics to manage their on-duty availability, inspect live shift earnings, observe nearby radar readiness, review localized roadside demand, and manage their KYC standing.
+   - **Root Cause**: The mechanic partner operational home previously existed only as an unintegrated static wireframe with hardcoded dummy metrics (`₹1,450`, `4 jobs`, `4.8 ★`) detached from real database telemetry.
+   - **Resolution**: Rebuilt `DashboardPage.jsx` (and canonical alias `MechanicDashboard.jsx`) into a production-grade operational console integrated with real-time backend telemetry, dynamic status switching, and the RapidFix Master Design System.
+
+2. **Bidirectional Duty Availability Toggle & Safety Enforcement**:
+   - **Requirement**: Allow mechanics to control their dispatch readiness via an accessible sliding toggle with optimistic UI updates, reliable failure rollback, and strict backend verification enforcement.
+   - **Root Cause**: Unverified or suspended mechanics must not be permitted to go online and receive roadside assistance dispatches.
+   - **Resolution**: Integrated `PATCH /api/mechanics/status` with an administrative KYC gate (`verificationStatus === 'approved'`). If unverified, the toggle is safely blocked and guides the mechanic to the verification flow. Emitted `mechanic:status_updated` over Socket.IO on duty transitions.
+
+3. **Authentic Shift Performance Telemetry (4 Metric Cards)**:
+   - **Requirement**: Display four scannable shift performance indicators (Today's Earnings, Completed Jobs, Active Shift, and Trust Rating) powered strictly by real database records.
+   - **Root Cause**: Fabricating earnings or job counts undermines partner trust and breaks operational accounting.
+   - **Resolution**: Implemented backend aggregation in `GET /api/mechanics/dashboard` calculating today's completed jobs and net labor earnings from `ServiceRequest` records within the current day boundary. Derived trust score from the mechanic's embedded `trustScore` document (`overall`, `trustLevel`, `totalRatings`), and provided an honest status for active shift tracking.
+
+4. **Live Nearby-Search Radar & Telemetry Scanner**:
+   - **Requirement**: Provide visual feedback representing the mechanic's live discovery status and GPS broadcast state.
+   - **Root Cause**: Mechanics need clear awareness of whether their device is actively broadcasting location to stranded motorists.
+   - **Resolution**: Designed lightweight CSS radar animation with concentric pulsing waves and status pills (`RADAR DISCOVERY ACTIVE • 10 KM RADIUS`), displaying an inactive standby state when offline.
+
+5. **Geographic Demand Hotspot Sector**:
+   - **Requirement**: Provide localized demand insights based on real breakdown frequency.
+   - **Root Cause**: Faking high-demand areas misleads mechanics into travelling to non-existent breakdown clusters.
+   - **Resolution**: Derived demand dynamically by querying pending service requests created in the last 3 hours within the mechanic's operational coverage zone, gracefully falling back to a truthful notice when no pending requests exist.
+
+6. **Recent Job Dispatches Summary**:
+   - **Requirement**: Display a chronological list of recent breakdown jobs assigned to the mechanic with customer vehicle, service title, address, fare, and status.
+   - **Root Cause**: Mechanics need quick reference to their most recent jobs without opening full accounting ledgers.
+   - **Resolution**: Populated recent dispatches from MongoDB `ServiceRequest` records with comprehensive empty and loading states.
+
+---
+
+### 2. Forensic Discrepancy & Resolution Matrix
+
+| Feature / Control | Previous Flawed / Missing State | Flaw Identified | Architectural Resolution Implemented | Single Source of Truth / Standard Established |
+| :--- | :--- | :--- | :--- | :--- |
+| **Duty Toggle Integration** | State held only in local React state (`useState(true)`) | Availability did not persist in MongoDB; mechanics could not go offline | Integrated `mechanicAPI.toggleStatus()` calling `PATCH /api/mechanics/status` with optimistic updates and rollback | `Mechanic.isOnline` in MongoDB Atlas |
+| **KYC Availability Gate** | Mechanics could toggle online regardless of verification standing | Unvetted mechanics could receive jobs before document approval | Enforced strict check (`verificationStatus === 'approved'`); blocked toggle with direct KYC action card | Administrative KYC Compliance Standard |
+| **Shift Metrics Integrity** | Rendered hardcoded strings (`₹1,450`, `4 Jobs`, `5.5 hrs`) | Shift data was completely static and disconnected from actual database dispatches | Implemented `GET /api/mechanics/dashboard` aggregating real `ServiceRequest` records and trust metrics | Backend Dynamic Telemetry (`GET /api/mechanics/dashboard`) |
+| **Radar Discovery Indicator** | Static radio icon without discovery context | Lacked clear visual indication of active GPS broadcast readiness | Implemented CSS pulse animation with active scanning state when Online and standby state when Offline | Live Telemetry Readiness Indicator |
+| **Demand Hotspot Authenticity** | Hardcoded static text (*"5 requests near Peenya..."*) | Misrepresented actual demand without data backing | Derived from real pending requests in the past 3 hours; truthful fallback when 0 requests | Real-Time Demand Density Standard |
+| **Recent Job History** | Completely absent from dashboard view | Mechanics had no immediate visibility into completed or active jobs | Rendered recent 5 dispatches from MongoDB with vehicle, address, fare, and status badges | Authenticated Dispatch History Ledger |
+| **API Payload Alignment** | `api.js` passed `{ status }` while validator checked `isOnline` | Potential payload mismatch on status updates | Normalized both `{ status: 'online' | 'offline' }` and `{ isOnline: Boolean }` in middleware and controller | Universal Duty Payload Compatibility |
+
+---
+
+### 3. Detailed Technical Implementation
+
+#### A. Backend Dashboard & Telemetry Aggregation (`server/controllers/mechanicController.js`)
+- **Controller Implementation (`getMechanicDashboard`)**:
+  - Scoped strictly to authenticated mechanic (`req.user.id` or phone lookup).
+  - Queries `ServiceRequest` for assigned jobs, filtering completed jobs since midnight of the current day.
+  - Aggregates `todayEarnings` and `lifetimeEarnings`.
+  - Extracts 5 most recent dispatches with vehicle details, address, status, and fare.
+  - Analyzes pending requests within the last 3 hours to determine real-time coverage hotspot density.
+- **Route Registration (`server/routes/mechanicRoutes.js`)**:
+  - Registered `router.get('/dashboard', protect, getMechanicDashboard)` safely placed before `router.get('/:id')`.
+- **Payload Normalization & Socket.IO (`validationMiddleware.js` & `mechanicController.js`)**:
+  - Added pre-sanitizer in `validateMechanicStatus` normalizing string `status` into boolean `isOnline`.
+  - Added `req.io.emit('mechanic:status_updated')` broadcasting status changes to active client listeners.
+
+#### B. Mechanic Partner Shift Console (`client/src/pages/mechanic/DashboardPage.jsx`)
+- **Mechanic Identity & KYC Status**:
+  - Avatar initial circle with dynamic status dot (green when online, slate when offline).
+  - Workshop name, phone, and verification badge (`VERIFIED` or `PENDING`).
+  - Warning card when KYC is pending or rejected with direct shortcut to `/mechanic/kyc`.
+- **Prominent Sliding Duty Switcher**:
+  - Full-width status bar with pulsing indicator dot and prominent toggle action.
+  - Optimistic update with reliable error rollback.
+- **Four Shift Performance Cards**:
+  - Today's Earnings with lifetime comparison.
+  - Completed Jobs today with total serviced footnote.
+  - Active Shift state (On Duty vs Standby).
+  - Trust Rating with tier badge (`Gold Tier`) and review count.
+- **Live Radar Scanner**:
+  - Concentric animated waves (`@keyframes rfRadarPulse`) active when online.
+  - Calm standby state when offline.
+  - Shortcut link to simulate incoming emergency dispatch alert (`Screen 10`).
+- **Demand Sector & Recent Jobs**:
+  - Hotspot card backed by real pending request density.
+  - Recent jobs list showing vehicle model, registration spotting, address, fare, and status badge.
+  - Meaningful empty state when no jobs have been completed today.
+- **Canonical Route Alias (`client/src/pages/MechanicDashboard.jsx`)**:
+  - Created canonical export pointing to `DashboardPage.jsx` for universal import compatibility.
+
+---
+
+### 4. File Inventory (Created, Modified, or Refactored)
+
+| File Path | Action | Description |
+| :--- | :--- | :--- |
+| `server/controllers/mechanicController.js` | **Enhanced** | Added `getMechanicDashboard` controller, enhanced `updateStatus` with Socket.IO and status payload support |
+| `server/routes/mechanicRoutes.js` | **Modified** | Registered `GET /api/mechanics/dashboard` protected route before `/:id` |
+| `server/middleware/validationMiddleware.js` | **Modified** | Normalized `status` string and `isOnline` boolean in `validateMechanicStatus` |
+| `server/controllers/authController.js` | **Enhanced** | Added phone fallback in `getMe` ensuring reliable mechanic document resolution |
+| `client/src/services/api.js` | **Enhanced** | Added `mechanicAPI.getDashboard` and enhanced `toggleStatus` to support boolean/string payloads |
+| `client/src/pages/mechanic/DashboardPage.jsx` | **Overhauled** | Complete production-grade Mechanic Partner Shift Console (Stitch Screen 9) with radar, stats, and live toggle |
+| `client/src/pages/MechanicDashboard.jsx` | **Created** | Canonical export pointing to `DashboardPage.jsx` for universal import resolution |
+| `TASK_SHEET.md` | **Modified** | Marked Day 23 tasks complete, updated summary tracker (23/61 Complete, Sprint 3: 8/12) |
+| `SESSION_NOTES.md` | **Modified** | Forensic architectural documentation for Day 23 implementation |
+
+---
+
+### 5. Build, Verification & Quality Assurance
+
+- **Backend Syntax Validation**: `node -c server/controllers/mechanicController.js server/routes/mechanicRoutes.js server/middleware/validationMiddleware.js` passed with code **0**.
+- **Frontend Production Build**: `npm run build` compiled 1,994 modules in **357ms** with **0 errors**.
+- **Integration Test Execution**:
+  - Unauthenticated access to `GET /api/mechanics/dashboard` rejected with HTTP `401`.
+  - Authenticated mechanic retrieved live telemetry with code `200`.
+  - Duty toggle `PATCH /api/mechanics/status` toggled offline (`isOnline: false`) and online (`isOnline: true`) cleanly.
+- **Git Commits**:
+
+| Commit Hash | Type | Message / Scope |
+| :--- | :--- | :--- |
+| `d8cf4ff` | `feat` | implement slide-up breakdown confirmation sheet, vehicle spotting card, and live dispatch bridge (day 22) |
+| `9878b24` | `fix` | remove hardcoded phone fallbacks and auth bypasses in active client and backend components |
+| `758cf3b` | `docs` | document active flow hardcoded fallback and auth bypass sanitization in SESSION_NOTES.md and TASK_SHEET.md |
+| `8ebe85d` | `feat` | implement mechanic partner shift dashboard, duty toggle, and telemetry APIs (day 23) |
+
 
 
 
