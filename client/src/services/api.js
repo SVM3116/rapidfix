@@ -353,11 +353,34 @@ export const mechanicAPI = {
    * Toggles the mechanic partner's shift duty status between 'online' and 'offline'.
    * Backend enforces admin KYC approval before allowing 'online' status.
    *
-   * @param {'online'|'offline'} status
+   * @param {boolean|'online'|'offline'|Object} statusOrOnline
+   * @returns {Promise<{success: boolean, isOnline: boolean, message: string}>}
+   */
+  toggleStatus: async (statusOrOnline) => {
+    let isOnline;
+    if (typeof statusOrOnline === 'boolean') {
+      isOnline = statusOrOnline;
+    } else if (typeof statusOrOnline === 'string') {
+      isOnline = statusOrOnline.toLowerCase() === 'online';
+    } else if (typeof statusOrOnline === 'object' && statusOrOnline !== null) {
+      isOnline = statusOrOnline.isOnline !== undefined
+        ? Boolean(statusOrOnline.isOnline)
+        : (statusOrOnline.status ? statusOrOnline.status.toLowerCase() === 'online' : undefined);
+    }
+    const res = await api.patch('/mechanics/status', {
+      isOnline,
+      status: isOnline ? 'online' : 'offline',
+    });
+    return res.data;
+  },
+
+  /**
+   * Retrieves the authenticated mechanic partner's live dashboard data, shift stats, and recent jobs.
+   *
    * @returns {Promise<{success: boolean, data: Object}>}
    */
-  toggleStatus: async (status) => {
-    const res = await api.patch('/mechanics/status', { status });
+  getDashboard: async () => {
+    const res = await api.get('/mechanics/dashboard');
     return res.data;
   },
 

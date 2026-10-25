@@ -323,6 +323,12 @@ const getMe = async (req, res, next) => {
       account = await Mechanic
         .findById(id)
         .select('-fcmToken -arrivalOtp');
+
+      if (!account && req.user.phone) {
+        account = await Mechanic
+          .findOne({ phone: req.user.phone })
+          .select('-fcmToken -arrivalOtp');
+      }
     } else {
       account = await User
         .findById(id)

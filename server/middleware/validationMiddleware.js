@@ -297,6 +297,16 @@ const validateMechanicLocation = [
 ];
 
 const validateMechanicStatus = [
+  (req, res, next) => {
+    if (req.body.isOnline === undefined && req.body.status !== undefined) {
+      if (typeof req.body.status === 'boolean') {
+        req.body.isOnline = req.body.status;
+      } else if (typeof req.body.status === 'string') {
+        req.body.isOnline = req.body.status.toLowerCase() === 'online';
+      }
+    }
+    next();
+  },
   body('isOnline')
     .optional()
     .custom((val) => {

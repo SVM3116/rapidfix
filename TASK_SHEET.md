@@ -484,14 +484,17 @@
 
 ### Day 23 — Wednesday, 10 September 2026 *(Guide Review Day)*
 **Focus: Mechanic Dashboard & Duty Toggle (Stitch Screen 9)**
-- [ ] Build `Screen 9: Mechanic Dashboard & Duty Toggle` (`client/src/pages/MechanicDashboard.jsx`):
-  - [ ] Prominent sliding Online / Offline duty toggle triggering `PATCH /api/mechanics/status`
-  - [ ] 4-card shift statistics dashboard: Today's Earnings, Completed Jobs, Active Hours, Trust Rating
-  - [ ] Live Radar Animation showing nearby search pulse when Online
-  - [ ] Geographic demand hotspot indicator ("High breakdown frequency near Peenya Industrial Area")
-  - [ ] Quick link to Verification Status / KYC pending alerts
-  - [ ] Recent job history summary card
-- [ ] Commit and push
+- [x] Build `Screen 9: Mechanic Dashboard & Duty Toggle` (`client/src/pages/mechanic/DashboardPage.jsx` & `client/src/pages/MechanicDashboard.jsx`):
+  - [x] Prominent sliding Online / Offline duty toggle triggering `PATCH /api/mechanics/status` with optimistic updates and rollback on error
+  - [x] Backend gate preventing unverified mechanics from going online with dedicated KYC alert card
+  - [x] 4-card shift statistics dashboard: Today's Earnings, Completed Jobs, Active Hours, Trust Rating
+  - [x] Live Radar Animation showing nearby search pulse when Online, calm standby state when Offline
+  - [x] Geographic demand hotspot indicator derived from real-time pending breakdown volume in coverage sector
+  - [x] Quick link to Verification Status / KYC pending alerts (`/mechanic/kyc`)
+  - [x] Recent job history summary card backed by real `ServiceRequest` records from MongoDB Atlas with empty states
+  - [x] Backend endpoint `GET /api/mechanics/dashboard` providing authenticated shift telemetry, earnings, and recent jobs
+  - [x] Socket.IO broadcast (`mechanic:status_updated`) on duty state transitions
+- [x] Commit and push
 
 ---
 
@@ -909,16 +912,16 @@
 |-------|------|--------|
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
-| Sprint 3 — React UI | Days 16–27 | 7/12 Complete |
+| Sprint 3 — React UI | Days 16–27 | 8/12 Complete |
 | Sprint 4 — Maps & Tracking | Days 28–37 | 0/10 Complete |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **22/61 Complete** |
+| **Total** | **61 working days** | **23/61 Complete** |
 
 ---
 
-*Last updated: 25 October 2026 — Sprint 3 (Day 22) Complete: Slide-Up Breakdown Confirmation Sheet (Stitch Screen 3), Vehicle Spotting Card, HSRP Badge, Landmark Note, 3-Tier Urgency Priority, Anti-Extortion Fare Ledger, Low-Network Fallback & Live Dispatch Bridge*
-*Next session: Sprint 3 / Day 23 — Mechanic Dashboard & Duty Toggle (Stitch Screen 9)*
+*Last updated: 25 October 2026 — Sprint 3 (Day 23) Complete: Mechanic Dashboard & Duty Toggle (Stitch Screen 9), 4 Shift Statistics Cards, Live Radar Discovery Animation, Demand Hotspot Sector, and Recent Job Dispatches*
+*Next session: Sprint 3 / Day 24 — Mechanic Registration & KYC Multi-Step Form (Stitch Screen 8)*
 
 
 

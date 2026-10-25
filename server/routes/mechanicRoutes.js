@@ -55,6 +55,7 @@ const {
   getMechanicById,
   updateLocation,
   updateStatus,
+  getMechanicDashboard,
 } = require('../controllers/mechanicController');
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -132,6 +133,15 @@ router.patch('/location', protect, validateMechanicLocation, updateLocation);
  * Enforces admin verification check before allowing a mechanic to go online.
  */
 router.patch('/status', protect, validateMechanicStatus, updateStatus);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ROUTE: GET /api/mechanics/dashboard (Day 23)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Get Authenticated Mechanic Dashboard Summary & Real-Time Stats
+ * Fetches today's earnings, completed jobs, trust score, demand hotspot, and recent jobs.
+ */
+router.get('/dashboard', protect, getMechanicDashboard);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ROUTE: GET /api/mechanics/:id (Day 14)
