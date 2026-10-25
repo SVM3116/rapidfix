@@ -3381,6 +3381,7 @@ Automatically clears `'rapidfix_breakdown_draft'` upon successful dispatch to pr
 | `8ebe85d` | `feat` | implement mechanic partner shift dashboard, duty toggle, and telemetry APIs (day 23) |
 | `02d3947` | `feat` | refine Stitch Screen 9 shift dashboard with compact grid, sliding switch, and partner nav |
 | `91f9c03` | `fix` | anchor live radar marker to GPS coordinates, evaluate truthful trust score, eliminate radar green tint |
+| `09c7fd9` | `fix` | use loading=async and AdvancedMarkerElement, default mechanic duty to offline on login |
 
 ---
 
