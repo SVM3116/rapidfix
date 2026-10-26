@@ -59,6 +59,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authAPI } from '../services/api';
+import { connectSocket, disconnectSocket } from '../services/socket';
 
 // Create the React Context container
 const AuthContext = createContext(null);
@@ -93,6 +94,9 @@ export const AuthProvider = ({ children }) => {
           setUser(parsedUser);
           setRole(parsedUser.role || 'customer');
 
+          // Initialize shared socket with valid restored token
+          connectSocket(savedToken);
+
           /**
            * Silent Background Verification:
            * Even though localStorage had data, check with the backend
@@ -115,6 +119,7 @@ export const AuthProvider = ({ children }) => {
         console.error('Failed to restore authentication session from storage:', err);
         localStorage.removeItem('rapidfix_token');
         localStorage.removeItem('rapidfix_user');
+        disconnectSocket();
       } finally {
         // Mark initialization complete so Route Guards can proceed
         setLoading(false);
@@ -146,6 +151,9 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('rapidfix_token', jwtToken);
     localStorage.setItem('rapidfix_user', JSON.stringify(userData));
 
+    // Connect authenticated Socket.IO singleton with new credentials
+    connectSocket(jwtToken);
+
     // Reset session dismissal flags on new login so onboarding triggers properly
     sessionStorage.removeItem('rapidfix_profile_gate_dismissed');
     sessionStorage.removeItem('rapidfix_location_prompted_once');
@@ -159,6 +167,9 @@ export const AuthProvider = ({ children }) => {
     setToken(null);
     setRole('customer');
     setError(null);
+
+    // Disconnect and purge socket session
+    disconnectSocket();
 
     // Purge tokens and stale active booking & dismissal flags from local and session storage
     localStorage.removeItem('rapidfix_token');

@@ -63,21 +63,19 @@ app.use(helmet({
 app.use(morgan('dev'));
 app.use(morgan('combined', { stream: logger.stream }));
 
-// ─── Socket.IO Setup ─────────────────────────────────────────────────────────
+// ─── Socket.IO Setup (Day 30 & 31) ───────────────────────────────────────────
+const { setupSocketHandlers } = require('./socket/socketHandlers');
+
 const io = new Server(server, {
   cors: {
     origin: allowedOrigins,
     methods: ['GET', 'POST'],
+    credentials: true,
   },
 });
 
-io.on('connection', (socket) => {
-  logger.info(`Socket connected: ${socket.id}`);
-
-  socket.on('disconnect', () => {
-    logger.info(`Socket disconnected: ${socket.id}`);
-  });
-});
+// Mount authenticated real-time handlers, room access controls, and GPS streaming
+setupSocketHandlers(io);
 
 // Make io available in routes via req.io
 app.use((req, res, next) => {

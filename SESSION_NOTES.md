@@ -4093,6 +4093,80 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
 - **Validation Check**: Tested invalid latitude (`originLat=999`): returned `400 Bad Request` with structured validation errors.
 - **Identical Point Check**: Tested identical coordinates: returned `200 OK` with `1 min` and `0.1 km`.
 - **Git Commit & Push**: Committed as `3dbc07d` (`feat(day28-29): implement nearby mechanic radar, real road-route ETA, targeted dispatch, and zero-scroll mobile ergonomics`) and pushed to `origin/main` (`https://github.com/SVM3116/rapidfix.git`).
+- Commit `a062acb`: `docs: record Day 28-29 git commit hash and remote push in documentation`
+
+---
+
+## Combined Session: Day 30 + Day 31 — Socket.IO Client Setup + Real-Time Mechanic GPS Location Backend
+
+**Execution Date:** Monday, 26 October 2026  
+**Primary Focus:** Implemented the complete bidirectional real-time infrastructure for RapidFix.
+- **Day 30**: Built shared Socket.IO client singleton (`client/src/services/socket.js`) with dynamic JWT authentication handshake, connection resilience, exponential backoff, room subscription recovery, and lifecycle hooks into `AuthContext.jsx`.
+- **Day 31**: Built modular backend Socket.IO architecture (`server/socket/socketHandlers.js`) with strict JWT handshake authentication, server-authorized request rooms (`request_${requestId}`), incoming GPS coordinate validation and rate limiting (~3s throttle), latest location persistence to `Mechanic` model, and room-scoped broadcasting (`customer_location_stream`).
+- Integrated `TrackingPage.jsx` and `NavigationPage.jsx` with genuine real-time GPS telemetry without altering the RapidFix Master Design System.
+
+### 1. Architectural Implementations:
+1. **Shared Socket.IO Client Singleton (`client/src/services/socket.js`)**:
+   - Resolves socket server URL dynamically from `import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000'`.
+   - Dynamic JWT handshake: extracts active token from `localStorage.getItem('rapidfix_token')` and sends via Socket.IO `auth: { token }`.
+   - Resilience: auto-reconnects with exponential backoff (`reconnectionAttempts: 15`, `reconnectionDelay: 1000`, `reconnectionDelayMax: 5000`).
+   - Active Room Recovery: tracks active subscriptions in a `Set` and automatically re-joins active request rooms on reconnection after network signal drops.
+   - Reusable methods: `getSocket()`, `connectSocket(token)`, `disconnectSocket()`, `joinRequestRoom(requestId)`, `leaveRequestRoom(requestId)`, `emitMechanicLocation(payload)`, `subscribeToLocationUpdates(callback)`, `subscribeToStatusUpdates(callback)`.
+2. **Global Auth Lifecycle Integration (`client/src/context/AuthContext.jsx`)**:
+   - On initial session hydration (`initializeAuth`), initializes socket connection if valid stored token exists.
+   - On user login (`login(userData, jwtToken)`), calls `connectSocket(jwtToken)` with new credentials.
+   - On user logout (`logout()`), calls `disconnectSocket()` and clears active room subscriptions.
+3. **Backend Socket.IO Authentication & Event Handlers (`server/socket/socketHandlers.js`)**:
+   - **Handshake Authentication Middleware (`socketAuthMiddleware`)**:
+     - Extracts JWT from `socket.handshake.auth.token` or Authorization Bearer header.
+     - Verifies signature using `process.env.JWT_SECRET`.
+     - Validates account in MongoDB (`Mechanic.findById` or `User.findById`).
+     - Binds immutable identity `{ id, role, phone, name }` to `socket.user`.
+   - **Room Access Control (`join_request_room` / `leave_request_room`)**:
+     - Validates MongoDB ObjectId format.
+     - Verifies that `socket.user.id` is the assigned customer (`request.userId`), assigned mechanic (`request.mechanicId`), or platform admin.
+     - Rejects unauthorized joins and non-active job states (`completed`, `cancelled`, `expired`).
+     - Joins authorized room `request_${requestId}`.
+   - **Mechanic GPS Updates & Secure Broadcast (`mechanic_location_update`)**:
+     - Enforces role verification: only authenticated mechanics can broadcast location.
+     - Validates coordinate bounds: latitude `[-90, 90]`, longitude `[-180, 180]`, finite numbers.
+     - Rate-limits updates to ~3-second minimum intervals per socket to preserve mobile battery and bandwidth.
+     - Verifies the mechanic is assigned to the active service request.
+     - Updates `currentLocation` (GeoJSON Point `[lng, lat]`) and `lastLocationAt` in `Mechanic` model.
+     - Emits `customer_location_stream` and `mechanic_location_update` exclusively to `request_${requestId}` room.
+4. **Server Mount (`server/server.js`)**:
+   - Replaced raw inline logging with `setupSocketHandlers(io)`.
+   - Configured CORS credentials and allowed origins.
+5. **Customer Live Tracking Integration (`client/src/pages/customer/TrackingPage.jsx`)**:
+   - Automatically joins `request_${requestId}` on mount.
+   - Subscribes to `customer_location_stream` and updates mechanic coordinates in state.
+   - Live mechanic coordinates automatically trigger genuine road-route driving ETA recalculation via Directions API.
+   - Displays subtle live GPS status badge (`Live GPS Stream Active` with animated emerald pulse dot).
+   - Cleanly leaves room and unsubscribes on unmount.
+6. **Mechanic Turn-by-Turn Navigation HUD (`client/src/pages/mechanic/NavigationPage.jsx`)**:
+   - Joins request room on mount.
+   - Implemented 5-second GPS interval acquiring real coordinates via `getDeviceCoordinates()`.
+   - Emits `emitMechanicLocation` to backend.
+   - Displays live telemetry pulse count and coordinates in the HUD.
+   - Cleanly leaves room and clears interval on unmount.
+
+### 2. Verification & Quality Assurance:
+- **Frontend Production Build**: `npm run build` compiled 2,026 modules in **403ms** with **0 errors**.
+- **Frontend Linter**: `npm run lint` completed with **0 errors** across all 49 client files.
+- **Backend Syntax Validation**: `node -c server.js` and `node -c socket/socketHandlers.js` passed with exit code **0**.
+- **Automated Security & Socket Test Suite (`server/test-socket-auth.js`)**:
+  - Ran 9 automated assertions against ephemeral Socket.IO server:
+    1. ✓ PASS: Missing token rejected (Authentication failed: Missing JWT token in handshake)
+    2. ✓ PASS: Invalid token signature rejected (Authentication failed: Invalid signature)
+    3. ✓ PASS: Expired token rejected (Authentication failed: Token expired)
+    4. ✓ PASS: Customer connected successfully with valid JWT
+    5. ✓ PASS: Customer impersonation blocked (Only mechanics can broadcast location)
+    6. ✓ PASS: Invalid request ID rejected on room join (Invalid or missing request ID)
+    7. ✓ PASS: Mechanic connected successfully with valid JWT
+    8. ✓ PASS: Malformed latitude (>90) rejected (Invalid latitude coordinate)
+    9. ✓ PASS: Malformed NaN longitude rejected (Invalid longitude coordinate)
+  - Result: **9 passed, 0 failed**.
+
 
 
 

@@ -742,22 +742,30 @@
 
 ### Day 30 — Friday, 19 September 2026
 **Focus: Socket.IO Client Setup**
-- [ ] Create `client/src/services/socket.js` (Socket.IO client singleton)
-- [ ] Automatic authentication token handshake on connection
-- [ ] Handle connection, disconnect, and reconnect events
-- [ ] Manage Socket.IO room subscriptions (`join_request_room`)
-- [ ] Commit and push
+- [x] Create `client/src/services/socket.js` (Socket.IO client singleton):
+  - [x] Shared singleton client instance (`getSocket`, `connectSocket`, `disconnectSocket`) resolving backend URL from `VITE_SOCKET_URL`.
+  - [x] Automatic JWT handshake on connection via `socket.io-client` auth payload (`auth: { token }`).
+  - [x] Handled connection, disconnection, error handling, and reconnection lifecycle with exponential backoff.
+  - [x] Managed Socket.IO room subscriptions (`joinRequestRoom`, `leaveRequestRoom`) with automated room recovery upon network reconnects.
+  - [x] Integrated with `AuthContext.jsx` for clean lifecycle binding on login, logout, and token hydration.
 
 ---
 
 ### Day 31 — Monday, 22 September 2026
 **Focus: Real-Time Mechanic Location (Backend)**
-- [ ] Implement Socket.IO room lifecycle in `server/socket/socketHandlers.js`
-- [ ] Handle mechanic joining job room upon dispatch acceptance
-- [ ] Handle mechanic emitting GPS location every 5 seconds (`mechanic_location_update`)
-- [ ] Broadcast location to user's socket room (`request_${requestId}`)
-- [ ] Dead-reckoning and ping interval throttling to optimize network bandwidth
-- [ ] Commit and push
+- [x] Implement Socket.IO room lifecycle in `server/socket/socketHandlers.js`:
+  - [x] Strict JWT authentication handshake middleware verifying token signature and MongoDB user identity.
+  - [x] Server-side room join authorization on `join_request_room`: validates MongoDB request, confirms user is assigned customer, assigned mechanic, or admin, and enforces active job status.
+  - [x] Handle mechanic emitting real GPS location updates every ~5 seconds (`mechanic_location_update`):
+    - [x] Strict role verification (only role: `mechanic` can broadcast location).
+    - [x] Coordinate range validation: latitude `[-90, 90]`, longitude `[-180, 180]`, finite numbers.
+    - [x] Rate limiting: ~3s throttle window per socket to optimize network bandwidth.
+    - [x] Verification that active job is currently assigned to this mechanic in MongoDB.
+  - [x] Persist latest GeoJSON coordinates to `Mechanic` model (`currentLocation` and `lastLocationAt`).
+  - [x] Secure room-scoped broadcast: emits `customer_location_stream` and `mechanic_location_update` exclusively to `request_${requestId}` room.
+  - [x] Connected customer live tracking (`TrackingPage.jsx`) to live location stream and dynamic route ETA updates with zero visual redesign.
+  - [x] Connected mechanic turn-by-turn HUD (`NavigationPage.jsx`) to genuine GPS acquisition and 5-second broadcast pulse.
+  - [x] Automated test suite in `server/test-socket-auth.js` verifying 9/9 security and negative authorization assertions.
 
 ---
 

@@ -23,34 +23,108 @@
  * ============================================================================
  */
 
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Route, Navigation, MapPin, ArrowRight, ShieldCheck, Clock, Radio, Compass } from 'lucide-react';
+import { Route, Navigation, MapPin, ArrowRight, ShieldCheck, Clock, Radio, Compass, AlertCircle } from 'lucide-react';
+import { getDeviceCoordinates } from '../../services/locationService';
+import { joinRequestRoom, leaveRequestRoom, emitMechanicLocation } from '../../services/socket';
 
 export default function NavigationPage() {
   const { id } = useParams();
+  const [coords, setCoords] = useState(null);
+  const [broadcastCount, setBroadcastCount] = useState(0);
+  const [streamStatus, setStreamStatus] = useState('acquiring'); // 'acquiring' | 'broadcasting' | 'error'
+  const [streamMessage, setStreamMessage] = useState('Acquiring live device GPS…');
+  const isBroadcastingRef = useRef(false);
+
+  // ── Step 1: Join Room and Pulse Genuine GPS Telemetry Every 5 Seconds ───────
+  useEffect(() => {
+    let isMounted = true;
+    const targetRequestId = id && id !== 'test-req-1' ? id : null;
+
+    if (targetRequestId) {
+      joinRequestRoom(targetRequestId).then((res) => {
+        if (isMounted && res?.success) {
+          if (import.meta.env.DEV) {
+            console.log(`[NavigationPage] Mechanic joined room request_${targetRequestId}`);
+          }
+        }
+      });
+    }
+
+    const broadcastGpsLocation = async () => {
+      if (isBroadcastingRef.current) return;
+      isBroadcastingRef.current = true;
+
+      try {
+        const position = await getDeviceCoordinates({ timeout: 8000 });
+        if (!isMounted) return;
+
+        setCoords(position);
+        setStreamStatus('broadcasting');
+        setStreamMessage(`Transmitting GPS: ${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}`);
+
+        if (targetRequestId) {
+          const res = await emitMechanicLocation({
+            requestId: targetRequestId,
+            latitude: position.latitude,
+            longitude: position.longitude,
+            accuracy: position.accuracy,
+          });
+
+          if (isMounted && res?.success) {
+            setBroadcastCount((prev) => prev + 1);
+          }
+        }
+      } catch (err) {
+        if (!isMounted) return;
+        setStreamStatus('error');
+        setStreamMessage(err.message || 'GPS signal unavailable');
+      } finally {
+        isBroadcastingRef.current = false;
+      }
+    };
+
+    // Run first broadcast immediately
+    broadcastGpsLocation();
+
+    // Run every 5 seconds while active on this navigation screen
+    const intervalTimer = setInterval(broadcastGpsLocation, 5000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(intervalTimer);
+      if (targetRequestId) {
+        leaveRequestRoom(targetRequestId);
+      }
+    };
+  }, [id]);
 
   const hudTelemetry = [
     {
       icon: Compass,
       label: 'Live Route Polyline',
-      desc: 'Google Maps Directions with live traffic re-routing'
+      desc: 'Google Maps Directions with live traffic re-routing',
     },
     {
       icon: Radio,
-      label: 'GPS Stream (5s Pulse)',
-      desc: 'Broadcasting coordinates to customer room every 5 seconds'
+      label: streamStatus === 'broadcasting'
+        ? `GPS Pulse Active (${broadcastCount} sent)`
+        : 'GPS Stream (5s Pulse)',
+      desc: coords
+        ? `${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)} • ±${Math.round(coords.accuracy || 0)}m accuracy`
+        : streamMessage,
     },
     {
       icon: Clock,
       label: 'Dynamic ETA Window',
-      desc: 'Traffic-aware calculation: 8 minutes remaining (2.4 km)'
+      desc: 'Traffic-aware road calculation active',
     },
     {
       icon: ShieldCheck,
       label: 'Geofenced Arrival',
-      desc: 'Automatic 100m proximity trigger ready for handshake PIN'
-    }
+      desc: 'Automatic proximity trigger ready for customer handshake PIN',
+    },
   ];
 
   return (
@@ -62,7 +136,15 @@ export default function NavigationPage() {
             <div style={styles.iconCircle}>
               <Route size={28} color="var(--primary)" />
             </div>
-            <span style={styles.screenBadge}>Stitch Screen 11 • Day 34</span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+              <span style={styles.screenBadge}>Stitch Screen 11 • Day 30–31</span>
+              {streamStatus === 'broadcasting' && (
+                <span style={styles.broadcastingBadge}>
+                  <span style={styles.pulseDot} />
+                  Live GPS Pulse Active
+                </span>
+              )}
+            </div>
             <h1 style={styles.title}>Turn-by-Turn Navigation HUD</h1>
             <p style={styles.subtitle}>
               Live driving HUD with real-time polyline tracking, turn guidance, and physical arrival trigger.
@@ -153,7 +235,27 @@ const styles = {
     backgroundColor: 'var(--primary-soft)',
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
-    marginBottom: '0.75rem'
+    marginBottom: '0.5rem'
+  },
+  broadcastingBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    fontSize: '0.75rem',
+    fontWeight: '700',
+    color: '#16A34A',
+    backgroundColor: '#DCFCE7',
+    padding: '0.25rem 0.75rem',
+    borderRadius: '9999px',
+    marginBottom: '0.5rem',
+    border: '1px solid #BBF7D0'
+  },
+  pulseDot: {
+    width: '6px',
+    height: '6px',
+    borderRadius: '50%',
+    backgroundColor: '#16A34A',
+    boxShadow: '0 0 6px rgba(22, 163, 74, 0.6)'
   },
   title: {
     fontFamily: "'Plus Jakarta Sans', sans-serif",

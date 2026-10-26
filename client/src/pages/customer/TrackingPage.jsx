@@ -29,9 +29,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Navigation, ShieldCheck, KeyRound, Phone, MessageSquare, ArrowRight, Loader2 } from 'lucide-react';
+import { Navigation, ShieldCheck, KeyRound, Phone, MessageSquare, ArrowRight, Loader2, Radio } from 'lucide-react';
 import { requestAPI } from '../../services/api';
 import { getDrivingRouteEta } from '../../services/locationService';
+import {
+  joinRequestRoom,
+  leaveRequestRoom,
+  subscribeToLocationUpdates,
+  subscribeToStatusUpdates,
+} from '../../services/socket';
 
 export default function TrackingPage() {
   const { id } = useParams();
@@ -39,6 +45,8 @@ export default function TrackingPage() {
   const [routeEta, setRouteEta] = useState(null);
   const [isCalculatingEta, setIsCalculatingEta] = useState(false);
   const [etaError, setEtaError] = useState(null);
+  const [isLiveStreamConnected, setIsLiveStreamConnected] = useState(false);
+  const [lastLiveLocationTime, setLastLiveLocationTime] = useState(null);
 
   // ── Step 1: Load Active Booking / Service Request Data ──────────────────────
   useEffect(() => {
@@ -68,6 +76,68 @@ export default function TrackingPage() {
       isMounted = false;
     };
   }, [id]);
+
+  // ── Step 1b: Join Request Room & Subscribe to Real-Time Mechanic GPS Stream ─
+  useEffect(() => {
+    const requestId = activeRequest?._id || (id && id !== 'test-req-1' ? id : null);
+    if (!requestId) return;
+
+    let isSubscribed = true;
+
+    // Join authorized service-request room
+    joinRequestRoom(requestId).then((res) => {
+      if (isSubscribed && res?.success) {
+        setIsLiveStreamConnected(true);
+      }
+    });
+
+    // Handle real-time mechanic GPS telemetry
+    const unsubscribeLocation = subscribeToLocationUpdates((data) => {
+      if (!isSubscribed) return;
+      if (data.requestId && String(data.requestId) !== String(requestId)) return;
+
+      setLastLiveLocationTime(Date.now());
+      setIsLiveStreamConnected(true);
+
+      // Dynamically update mechanic coordinates for real road-route ETA recalculation
+      setActiveRequest((prev) => {
+        if (!prev) return prev;
+        const prevMech = prev.mechanicId || {};
+        return {
+          ...prev,
+          mechanicId: {
+            ...prevMech,
+            currentLocation: {
+              type: 'Point',
+              coordinates: [data.longitude, data.latitude],
+            },
+          },
+          mechanicCoordinates: { lat: data.latitude, lng: data.longitude },
+        };
+      });
+    });
+
+    // Handle real-time request status transitions
+    const unsubscribeStatus = subscribeToStatusUpdates((data) => {
+      if (!isSubscribed) return;
+      if (data.requestId && String(data.requestId) !== String(requestId)) return;
+
+      setActiveRequest((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          status: data.newStatus || prev.status,
+        };
+      });
+    });
+
+    return () => {
+      isSubscribed = false;
+      unsubscribeLocation();
+      unsubscribeStatus();
+      leaveRequestRoom(requestId);
+    };
+  }, [activeRequest?._id, id]);
 
   // ── Step 2: Calculate Genuine Road-Route Driving ETA ────────────────────────
   useEffect(() => {
@@ -148,7 +218,15 @@ export default function TrackingPage() {
           <div style={styles.iconCircle}>
             <Navigation size={32} color="var(--primary)" />
           </div>
-          <span style={styles.screenBadge}>Stitch Screen 5 • Day 32</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+            <span style={styles.screenBadge}>Stitch Screen 5 • Day 30–31</span>
+            {isLiveStreamConnected && (
+              <span style={styles.liveStreamBadge}>
+                <span style={styles.livePulseDot} />
+                Live GPS Stream Active
+              </span>
+            )}
+          </div>
           <h1 style={styles.title}>Customer Live Tracking & Zero-Trust PIN</h1>
           <p style={styles.subtitle}>
             Live GPS polyline, 60fps moving mechanic telemetry, and dynamic arrival handshake verification PIN.
@@ -230,6 +308,26 @@ const styles = {
     padding: '0.25rem 0.75rem',
     borderRadius: '9999px',
     marginBottom: '0.5rem'
+  },
+  liveStreamBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    fontSize: '0.75rem',
+    fontWeight: '700',
+    color: '#16A34A',
+    backgroundColor: '#DCFCE7',
+    padding: '0.25rem 0.75rem',
+    borderRadius: '9999px',
+    marginBottom: '0.5rem',
+    border: '1px solid #BBF7D0'
+  },
+  livePulseDot: {
+    width: '6px',
+    height: '6px',
+    borderRadius: '50%',
+    backgroundColor: '#16A34A',
+    boxShadow: '0 0 6px rgba(22, 163, 74, 0.6)'
   },
   title: {
     fontFamily: "'Plus Jakarta Sans', sans-serif",
