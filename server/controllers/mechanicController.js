@@ -37,6 +37,7 @@
 
 const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
+const logger = require('../config/logger');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // REGISTER MECHANIC
@@ -367,8 +368,8 @@ const getNearbyMechanics = async (req, res, next) => {
     const mechanics = await Mechanic.find(query)
       .select(
         'name phone skills experienceYears languagesSpoken ' +
-        'shopName currentLocation ownVehicleType ownVehicleTypes ' +
-        'trustScore profilePhoto'
+        'shopName workshopName currentLocation ownVehicleType ownVehicleTypes ' +
+        'trustScore profilePhoto verificationStatus isVerified'
       )
       .limit(20);
 
@@ -399,6 +400,11 @@ const getNearbyMechanics = async (req, res, next) => {
         mechObj.distance = null;
         mechObj.coordinates = null;
       }
+
+      mechObj.shopName = mech.shopName || mech.workshopName || '';
+      mechObj.workshopName = mech.workshopName || mech.shopName || '';
+      mechObj.verificationStatus = mech.verificationStatus || 'approved';
+      mechObj.isVerified = Boolean(mech.isVerified);
 
       // Retain currentLocation (GeoJSON) and coordinates ({lat, lng}) for map rendering
       return mechObj;
@@ -978,6 +984,114 @@ const getMechanicEarningsLedger = async (req, res, next) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// GET ROUTE ETA (Road-Route Driving ETA via Google Directions API)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * GET /api/mechanics/route-eta?originLat=12.9352&originLng=77.6245&destLat=12.9716&destLng=77.5946
+ *
+ * CALCULATES:
+ * Real driving time and road distance between mechanic coordinates (origin)
+ * and customer breakdown coordinates (destination) via Google Directions API.
+ * 
+ * Enforces secure server-side execution so client never exposes the API key.
+ */
+const getRouteEta = async (req, res, next) => {
+  try {
+    const { originLat, originLng, destLat, destLng } = req.query;
+
+    const oLat = parseFloat(originLat);
+    const oLng = parseFloat(originLng);
+    const dLat = parseFloat(destLat);
+    const dLng = parseFloat(destLng);
+
+    if (isNaN(oLat) || isNaN(oLng) || isNaN(dLat) || isNaN(dLng)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid originLat, originLng, destLat, and destLng query parameters are required.',
+      });
+    }
+
+    // Identical point check (< 10 meters)
+    if (Math.abs(oLat - dLat) < 0.0001 && Math.abs(oLng - dLng) < 0.0001) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          durationMinutes: 1,
+          durationText: '1 min',
+          distanceKm: 0.1,
+          distanceText: '0.1 km',
+          routeSummary: 'Arrived at destination',
+          provider: 'google_directions',
+        },
+      });
+    }
+
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
+
+    if (!apiKey) {
+      logger.warn('[getRouteEta] No Google Maps API key found in server environment');
+      return res.status(503).json({
+        success: false,
+        message: 'Google Maps routing service is not configured on the server.',
+      });
+    }
+
+    const directionsUrl = `https://maps.googleapis.com/maps/api/directions/json?origin=${oLat},${oLng}&destination=${dLat},${dLng}&mode=driving&departure_time=now&key=${apiKey}`;
+
+    const googleRes = await fetch(directionsUrl);
+    if (!googleRes.ok) {
+      logger.error(`[getRouteEta] Google Directions API HTTP error: ${googleRes.status}`);
+      return res.status(502).json({
+        success: false,
+        message: `Google Directions API HTTP error: ${googleRes.status}`,
+      });
+    }
+
+    const googleData = await googleRes.json();
+
+    if (googleData.status !== 'OK' || !googleData.routes || googleData.routes.length === 0) {
+      logger.warn(`[getRouteEta] Google Directions returned status: ${googleData.status}`);
+      return res.status(200).json({
+        success: false,
+        status: googleData.status,
+        message: googleData.error_message || `No drivable road route found (${googleData.status}).`,
+      });
+    }
+
+    const primaryRoute = googleData.routes[0];
+    const leg = primaryRoute.legs && primaryRoute.legs[0];
+
+    if (!leg) {
+      return res.status(200).json({
+        success: false,
+        message: 'Route leg details missing from Google Directions response.',
+      });
+    }
+
+    const durationObj = leg.duration_in_traffic || leg.duration;
+    const durationSeconds = durationObj.value;
+    const durationMinutes = Math.max(1, Math.round(durationSeconds / 60));
+    const distanceMeters = leg.distance.value;
+    const distanceKm = Math.round((distanceMeters / 1000) * 10) / 10;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        durationMinutes,
+        durationText: durationObj.text || `${durationMinutes} mins`,
+        distanceKm,
+        distanceText: leg.distance.text || `${distanceKm} km`,
+        routeSummary: primaryRoute.summary || 'Fastest driving route',
+        provider: 'google_directions',
+      },
+    });
+  } catch (error) {
+    logger.error('[getRouteEta] Error calculating road-route ETA:', error);
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // EXPORT
 // ─────────────────────────────────────────────────────────────────────────────
 module.exports = {
@@ -988,4 +1102,5 @@ module.exports = {
   updateStatus,
   getMechanicDashboard,
   getMechanicEarningsLedger,
+  getRouteEta,
 };

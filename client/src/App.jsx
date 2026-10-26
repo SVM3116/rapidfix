@@ -332,6 +332,8 @@ const styles = {
   mainContent: {
     flex: 1,
     display: 'flex',
-    flexDirection: 'column'
+    flexDirection: 'column',
+    minHeight: 0,
+    width: '100%',
   }
 };

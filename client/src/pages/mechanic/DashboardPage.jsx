@@ -560,7 +560,7 @@ export default function DashboardPage() {
             <Radio size={14} color="#64748B" />
             <span style={styles.radarFooterText}>
               {isOnline 
-                ? 'Radar Active • Listening for roadside breakdown requests within 5 km' 
+                ? 'Radar Active • Listening for nearby roadside breakdown requests' 
                 : 'Standby • Switch duty online to receive emergency dispatches'}
             </span>
           </div>
@@ -612,44 +612,6 @@ export default function DashboardPage() {
         </section>
 
       </div>
-
-      {/* ─── 4. DEDICATED PARTNER BOTTOM NAVIGATION BAR ───────────────────── */}
-      <nav style={styles.bottomNavWrapper} aria-label="Partner Bottom Navigation">
-        <div style={styles.bottomNavContainer}>
-          
-          {/* Tab 1: Dashboard (Active) */}
-          <Link to="/mechanic/dashboard" style={{ ...styles.navTabBtn, color: '#0F172A' }}>
-            <div style={{ ...styles.navIconBox, backgroundColor: '#F1F5F9' }}>
-              <LayoutDashboard size={19} color="#0F172A" strokeWidth={2.4} />
-            </div>
-            <span style={{ ...styles.navLabel, fontWeight: '700', color: '#0F172A' }}>Dashboard</span>
-          </Link>
-
-          {/* Tab 2: Jobs / Dispatch Alerts */}
-          <Link to="/mechanic/alert" style={styles.navTabBtn}>
-            <div style={styles.navIconBox}>
-              <Truck size={19} color="#64748B" />
-            </div>
-            <span style={styles.navLabel}>Jobs</span>
-          </Link>
-
-          {/* Tab 3: Earnings */}
-          <Link to="/mechanic/earnings" style={styles.navTabBtn}>
-            <div style={styles.navIconBox}>
-              <Wallet size={19} color="#64748B" />
-            </div>
-            <span style={styles.navLabel}>Earnings</span>
-          </Link>
-
-          {/* Tab 4: Account / KYC */}
-          <Link to="/mechanic/kyc" style={styles.navTabBtn}>
-            <div style={styles.navIconBox}>
-              <UserCheck size={19} color="#64748B" />
-            </div>
-            <span style={styles.navLabel}>Account</span>
-          </Link>
-        </div>
-      </nav>
 
       {/* Animations */}
       <style>{`

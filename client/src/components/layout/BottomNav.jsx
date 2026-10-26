@@ -71,26 +71,31 @@ export default function BottomNav() {
     return null;
   }
 
-  // Customer Active States
-  const isHome = 
-    location.pathname === '/services' || 
-    location.pathname === '/book-mechanic' || 
-    location.pathname.startsWith('/request/confirm');
+  // Dedicated transactional / booking / dispatch flows where bottom tabs MUST be hidden
+  // Prevents bottom navigation from blocking primary CTAs (Next, Confirm, Book, Accept, Handshake PIN)
+  const fullScreenFlowRoutes = [
+    '/book-mechanic',
+    '/request/confirm',
+    '/mechanic/alert',
+  ];
 
-  const isActivity = 
-    location.pathname === '/history' || 
-    location.pathname === '/garage' || 
-    location.pathname.startsWith('/tracking') || 
-    location.pathname === '/request/radar' ||
-    location.pathname.includes('/bill');
+  if (
+    fullScreenFlowRoutes.includes(location.pathname) ||
+    location.pathname.startsWith('/tracking') ||
+    location.pathname.startsWith('/mechanic/nav') ||
+    location.pathname.startsWith('/mechanic/job') ||
+    location.pathname.startsWith('/invoice') ||
+    location.pathname.includes('/bill')
+  ) {
+    return null;
+  }
+
+  // Customer Active States
+  const isHome = location.pathname === '/services';
+  const isActivity = location.pathname === '/history' || location.pathname === '/garage' || location.pathname === '/request/radar';
 
   // Mechanic Active States
-  const isShift = 
-    location.pathname === '/mechanic/dashboard' || 
-    location.pathname.startsWith('/mechanic/nav') || 
-    location.pathname.startsWith('/mechanic/job') ||
-    location.pathname === '/mechanic/alert';
-
+  const isShift = location.pathname === '/mechanic/dashboard';
   const isEarnings = location.pathname === '/mechanic/earnings';
 
   const userInitial = user?.name 

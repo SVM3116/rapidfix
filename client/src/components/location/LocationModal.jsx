@@ -265,7 +265,7 @@ export default function LocationModal() {
                 Where is your breakdown located?
               </h3>
               <p style={styles.screen1Desc}>
-                RapidFix scans certified mechanics within a 5km radius and guides emergency flatbeds to your exact highway position.
+                RapidFix locates verified mechanics near your breakdown spot and guides emergency flatbeds to your exact highway position.
               </p>
             </div>
 

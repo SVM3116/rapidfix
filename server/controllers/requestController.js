@@ -209,44 +209,76 @@ const createRequest = async (req, res, next) => {
     const gst = Number(req.body.gst) || Math.round((laborCharge + platformFee) * 0.18);
     let estimatedFare = Number(req.body.estimatedFare) || (laborCharge + platformFee + gst);
 
-    // ── Step 5: Find top nearby eligible mechanics to broadcast to ─────────
-    // Search within 15 km radius for mechanics who are:
-    // - Approved by admin (verificationStatus: 'approved')
-    // - Verified (isVerified: true)
-    // - Currently online (isOnline: true)
-    // - Not currently engaged on another job (isOnDuty: false)
-    // - Possess the required skill for this issueType
-    const searchRadiusMeters = 15 * 1000; // 15 km in meters
-    const queryFilter = {
-      currentLocation: {
-        $near: {
-          $geometry: { type: 'Point', coordinates: [lng, lat] },
-          $maxDistance: searchRadiusMeters,
-        },
-      },
-      verificationStatus: 'approved',
-      isVerified: true,
-      isOnline: true,
-      isOnDuty: false,
-    };
-
-    // If specific skill matches, filter by skills array
-    if (issueType && issueType !== 'other') {
-      queryFilter.skills = issueType;
-    }
-
+    // ── Step 5: Check if targeted direct booking OR broadcast ────────────
+    let targetedMechanic = null;
     let nearbyMechanics = [];
-    try {
-      nearbyMechanics = await Mechanic.find(queryFilter)
-        .select('_id name phone fcmToken currentLocation skills')
-        .limit(3);
-    } catch (geoError) {
-      // Graceful fallback if index is initializing or no mechanics match
-      console.warn('Geospatial broadcast query note:', geoError.message);
-      nearbyMechanics = [];
-    }
+    let broadcastedTo = [];
 
-    const broadcastedTo = nearbyMechanics.map((m) => m._id);
+    if (req.body.mechanicId) {
+      const targetId = req.body.mechanicId;
+      targetedMechanic = await Mechanic.findById(targetId);
+      if (!targetedMechanic) {
+        return res.status(404).json({
+          success: false,
+          message: 'Selected mechanic could not be found.',
+        });
+      }
+
+      // Enforce backend verification & dispatch eligibility
+      if (targetedMechanic.verificationStatus !== 'approved' || !targetedMechanic.isVerified) {
+        return res.status(400).json({
+          success: false,
+          message: 'Selected mechanic is pending verification or not certified for roadside dispatch.',
+        });
+      }
+
+      if (!targetedMechanic.isOnline) {
+        return res.status(400).json({
+          success: false,
+          message: `${targetedMechanic.name || 'Selected mechanic'} is currently offline. Please choose another mechanic from the radar.`,
+        });
+      }
+
+      if (targetedMechanic.isOnDuty) {
+        return res.status(400).json({
+          success: false,
+          message: `${targetedMechanic.name || 'Selected mechanic'} is currently engaged on another breakdown job. Please choose another mechanic.`,
+        });
+      }
+
+      broadcastedTo = [targetedMechanic._id];
+      nearbyMechanics = [targetedMechanic];
+    } else {
+      // General broadcast within 15 km radius for mechanics who are approved, verified, online, and available
+      const searchRadiusMeters = 15 * 1000;
+      const queryFilter = {
+        currentLocation: {
+          $near: {
+            $geometry: { type: 'Point', coordinates: [lng, lat] },
+            $maxDistance: searchRadiusMeters,
+          },
+        },
+        verificationStatus: 'approved',
+        isVerified: true,
+        isOnline: true,
+        isOnDuty: false,
+      };
+
+      if (issueType && issueType !== 'other') {
+        queryFilter.skills = issueType;
+      }
+
+      try {
+        nearbyMechanics = await Mechanic.find(queryFilter)
+          .select('_id name phone fcmToken currentLocation skills')
+          .limit(3);
+      } catch (geoError) {
+        console.warn('Geospatial broadcast query note:', geoError.message);
+        nearbyMechanics = [];
+      }
+
+      broadcastedTo = nearbyMechanics.map((m) => m._id);
+    }
 
     // Normalize urgencyLevel against schema enum ['low', 'medium', 'high', 'critical']
     const validUrgencyLevels = ['low', 'medium', 'high', 'critical'];
@@ -289,6 +321,7 @@ const createRequest = async (req, res, next) => {
         paymentMethod: 'cash',
         paymentStatus: 'pending',
       },
+      mechanicId: targetedMechanic ? targetedMechanic._id : null,
       broadcastedTo,
       requestedAt: new Date(),
       status: 'pending',
@@ -332,8 +365,16 @@ const createRequest = async (req, res, next) => {
     // ── Step 8: Return created request response ───────────────────────────
     res.status(201).json({
       success: true,
-      message: 'Service request created successfully. Searching for nearby mechanics...',
+      message: targetedMechanic
+        ? `Service request dispatched directly to ${targetedMechanic.name || 'selected mechanic'}.`
+        : 'Service request created successfully. Searching for nearby mechanics...',
       request: savedRequest,
+      targetedMechanic: targetedMechanic ? {
+        _id: targetedMechanic._id,
+        name: targetedMechanic.name,
+        shopName: targetedMechanic.shopName || targetedMechanic.workshopName,
+        phone: targetedMechanic.phone,
+      } : null,
       broadcastCount: broadcastedTo.length,
       note: broadcastedTo.length === 0 ? 'No immediate mechanics found online nearby. Search remains active.' : undefined,
     });

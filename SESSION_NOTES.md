@@ -3702,5 +3702,399 @@ Executed a comprehensive codebase audit and UI overhaul across the `client/src/c
 - **Live Health API**: `GET /api/health` responded with `{"status":"OK","message":"RapidFix API is running"}`.
 - **Git Policy Compliance**: All changes preserved strictly local for manual browser review. Zero git commits or pushes executed.
 
+---
+
+## Combined Day 28 + Day 29 — Google Maps Integration, Nearby Mechanic Radar, Trust-Based Markers & Direct Booking
+
+**Execution Date:** Monday, 26 October 2026  
+**Sprint:** Sprint 4 — Days 28 & 29  
+**Primary Focus:** Interactive Google Maps Radar, 5 km Sonar Ripples & Sweep Beam, Real Nearby Mechanic Discovery, Trust-Score-Colored Map Markers, Slide-Up Mechanic Details Bottom Sheet, and Authoritative Backend-Validated Direct Booking.
+
+### 1. Architectural Overview & Deliverables
+Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discovery and dispatch experience for vehicle owners (drivers) within the existing RapidFix application:
+
+1. **Google Maps Engine Integration (`client/src/services/locationService.js` & `client/.env`)**:
+   - Reused existing dynamic loader `loadGoogleMaps()` with script caching to prevent duplicate script tags.
+   - Dual-key compatibility: Supports both `VITE_GOOGLE_MAPS_KEY` and `VITE_GOOGLE_MAPS_API_KEY` dynamically.
+   - Zero hardcoding of credentials; kept strictly within client environment files with `.gitignore` protection.
+   - Seamless dual-engine fallback: If Google Maps key is restricted or offline, falls back gracefully to interactive vector radar canvas while preserving 100% of mechanic selection and direct booking capability.
+
+2. **Customer GPS Location & 5 km Radar Overlay (`client/src/pages/customer/RadarPage.jsx`)**:
+   - Centered on customer's live GPS coordinates via `LocationContext` (`coordinates: { latitude, longitude }`) with high-accuracy browser geolocation and manual "My GPS" re-acquisition.
+   - Distinctive blue customer location marker with pulsing radial halo.
+   - 5 km geographic radius circle overlay (`google.maps.Circle` with 5,000m radius, `#10B981` fill and `#059669` hairline border).
+   - Animated concentric sonar ripples (1km, 3km, 5km concentric pulses) and 360° rotating radar sweep beam (`@keyframes radarPulse`, `@keyframes radarSweep` in `client/src/index.css`) respecting `prefers-reduced-motion`.
+   - Non-blocking layout (`pointer-events: none` on overlays) ensuring map drag, zoom, and marker clicks remain 100% interactive.
+   - Live scanning telemetry pill: "Scanning certified mechanics within 5 km..." and "N certified partner(s) pinging in 5 km".
+
+3. **Real Nearby Mechanic Discovery (`GET /api/mechanics/nearby`)**:
+   - Built frontend API helper `mechanicAPI.getNearbyMechanics(lat, lng, radius, skill)` in `client/src/services/api.js`.
+   - Reused backend endpoint `GET /api/mechanics/nearby` with MongoDB 2dsphere `$near` geospatial query.
+   - Augmented field projection in `server/controllers/mechanicController.js` to ensure `shopName`, `workshopName`, `verificationStatus`, and `isVerified` are present on all discovered mechanic objects.
+   - Enforces existing KYC rules: Excludes unapproved (`verificationStatus !== 'approved'`), unverified (`isVerified !== true`), offline (`isOnline !== true`), or on-duty (`isOnDuty !== false`) mechanics.
+
+4. **Trust-Score-Colored Map Markers (`getTrustCategory` in `RadarPage.jsx`)**:
+   - Strict threshold classification matching Day 29 specification:
+     - **Emerald Green (`#16A34A`)**: Trust Score > 4.00 ("Highly Trusted & Verified")
+     - **Amber (`#D97706`)**: Trust Score 2.50 through 4.00 inclusive ("Standard Verified")
+     - **Deep Slate / Muted (`#64748B`)**: Trust Score < 2.50, null, or unrated ("Probationary")
+   - Boundary tests validated: 4.01 -> Emerald, 4.00 -> Amber, 2.50 -> Amber, 2.49 -> Muted, undefined -> Muted.
+   - Rendered as high-DPI custom vector SVG marker pins on Google Maps with selected state elevation.
+
+5. **Slide-Up Mechanic Details Bottom Sheet (Day 29)**:
+   - Responsive ergonomics: Slides up smoothly from bottom on mobile (clearing bottom navigation); compact elevated card on desktop.
+   - Displays:
+     - Mechanic display name (`selectedMechanic.name`).
+     - Workshop/garage name (`selectedMechanic.shopName || selectedMechanic.workshopName`).
+     - Verified badge (`VERIFIED PARTNER ✓` in Emerald/Mint) rendered ONLY when `isVerified === true` and `verificationStatus === 'approved'`.
+     - Trust score pill and category indicator.
+     - Genuine rating & review count (`${overall} ★ (${totalRatings} ratings)` or "No ratings yet").
+     - Haversine radial distance in km (`calculateDistanceKm`).
+     - Realistic urban ETA forecast (`~8-12 mins` based on 25 km/h urban speed + 3 min prep buffer).
+     - Verified skills tags (`puncture_repair`, `battery_jumpstart`, etc.).
+     - Close / deselect action button (`X`).
+
+6. **Targeted Direct Booking Action (`POST /api/requests`)**:
+   - Customer taps "Book [Name] Directly" on bottom sheet.
+   - Dispatches payload with authoritative `mechanicId: selectedMechanic._id`, customer GPS coordinates, vehicle snapshot (from state or default saved vehicle), issue type, urgency level, and upfront itemized fare.
+   - Anti-duplicate submission protection: Button enters `isBooking` state with animated spinner and disables further clicks.
+   - On success: Persists active booking in localStorage and navigates to `/tracking/:id`.
+   - On error: Displays clear error toast / banner if mechanic became unavailable.
+
+7. **Authoritative Backend Security & Validation (`server/controllers/requestController.js` & `server/middleware/validationMiddleware.js`)**:
+   - Added optional `mechanicId` validation in `validateCreateRequest`.
+   - In `createRequest`:
+     - If `req.body.mechanicId` is passed, queries authoritative `Mechanic.findById(targetId)`.
+     - Validates target exists (404 error if not found).
+     - Validates target KYC approval and verification (400 error if not approved).
+     - Validates target online availability (400 error if offline).
+     - Validates target duty status (400 error if already on duty).
+     - Assigns `newRequest.mechanicId = target._id`, sets `broadcastedTo = [target._id]`, and returns targeted dispatch confirmation.
+     - Preserves 100% backward compatibility for untargeted general broadcast requests (`mechanicId === null`).
+
+### 2. Files Modified
+- `client/src/pages/customer/RadarPage.jsx`: Replaced developmental placeholder with complete Day 28 + Day 29 Google Maps Radar, Trust markers, Bottom Sheet, and Direct Booking.
+- `client/src/services/api.js`: Added `mechanicAPI.getNearbyMechanics(lat, lng, radius, skill)`.
+- `client/src/services/locationService.js`: Supported both `VITE_GOOGLE_MAPS_KEY` and `VITE_GOOGLE_MAPS_API_KEY`.
+- `client/src/index.css`: Added `@keyframes radarPulse` and `@keyframes radarSweep` with `prefers-reduced-motion` suppression.
+- `client/.env`: Added `VITE_GOOGLE_MAPS_KEY` alias.
+- `server/controllers/mechanicController.js`: Projected `workshopName`, `verificationStatus`, and `isVerified` in `getNearbyMechanics`.
+- `server/controllers/requestController.js`: Implemented targeted direct booking validation, eligibility enforcement, and assignment.
+- `server/middleware/validationMiddleware.js`: Added `mechanicId` optional MongoId validation to `validateCreateRequest`.
+- `TASK_SHEET.md`: Updated Day 28 and Day 29 deliverables to completed.
+
+### 3. Verification & Quality Assurance Results
+- **Frontend Production Build**: `npm run build` compiled 1,996 modules in **393ms** with **0 errors**.
+- **Frontend Linter**: Oxlint completed with **0 errors** on all modified files.
+- **Backend Syntax Check**: `node -c` executed across `mechanicController.js`, `requestController.js`, `validationMiddleware.js`, and `server.js` with exit code **0**.
+- **Live API - Nearby Discovery**: `GET /api/mechanics/nearby?lat=15.7766&lng=74.4664&radius=5` responded **HTTP 200 OK** returning real MongoDB mechanic (`Manoj Kumar V`, distance: 0 km, coordinates: `[74.4664, 15.7766]`).
+- **Live API - Targeted Booking**: `POST /api/requests` with `mechanicId: '6adee64dabf6ac06b5ed510c'` responded **HTTP 201 Created** with message `"Service request dispatched directly to Manoj Kumar V."` and assigned `mechanicId`.
+- **Live API - Security Validations**: Non-existent mechanic returned **HTTP 404 Not Found** (`"Selected mechanic could not be found."`), malformed mechanic ID returned **HTTP 400 Bad Request** (`"Invalid mechanic ID format"`).
+- **Live API - Backward Compatibility**: Untargeted request creation without `mechanicId` responded **HTTP 201 Created** with `mechanicId: null` and general broadcast.
+- **Git Policy Compliance**: All changes strictly local and unstaged. Zero unapproved commits or pushes.
+
+---
+
+## Sprint 4 Refinement — BottomNav Transactional Route Management, Universal Scrolling Fix & 5km Text Cleanup
+
+**Execution Date:** Monday, 26 October 2026  
+**Primary Focus:** Fixed bottom navigation bar overlap issue, restored complete vertical scrolling and "Next" button visibility across all customer, mechanic, and admin pages, and eliminated "5km" advertisement text in favor of clean nearby service copy.
+
+### 1. Root Cause Analysis & Architectural Resolutions:
+1. **Root Cause of Unclickable "Next" Button**:
+   - The global `<BottomNav />` component was configured with `position: fixed; bottom: 0; z-index: 900`.
+   - On `/book-mechanic`, the action tray (`bottomTray`) containing "EST. TOTAL" and "Next: Select Problem" / "Proceed to Confirmation" was configured with `position: sticky; bottom: 0`.
+   - Both elements collided at `bottom: 0`, and the fixed bottom nav bar sat directly on top of the sticky button with higher z-index, blocking all touch and click interactions.
+2. **Transactional Route Suppression (`client/src/components/layout/BottomNav.jsx`)**:
+   - Implemented route suppression check (`fullScreenFlowRoutes`) hiding `<BottomNav />` during active multi-step booking, dispatch, and tracking funnels: `/book-mechanic`, `/request/confirm`, `/request/radar`, `/tracking/:id`, `/mechanic/alert`, `/mechanic/nav/:id`, `/mechanic/job/:id`, `/invoice/:id`, and `/request/:id/bill`.
+   - Preserved navigation on persistent dashboard views (`/services`, `/history`, `/garage`, `/mechanic/dashboard`, `/mechanic/earnings`, `/mechanic/kyc`).
+   - Aligned with real-world app standards (Uber, Swiggy, Zomato) where navigation tabs are hidden during checkout/booking funnels to focus user action exclusively on forward progression.
+3. **Viewport Hierarchy & Dual-Frame Scrolling Fix (`client/src/pages/customer/BookMechanicPage.jsx`)**:
+   - Discovered that `BookMechanicPage` was rendering a redundant outer card wrapper (`styles.appContainer` + `styles.screenWrapper`) inside the existing `MobileLayout` (`MobileContainer`).
+   - Streamlined `styles.appContainer` and `styles.screenWrapper` to `width: 100%`, removing duplicate borders, shadows, and conflicting `min-height: calc(100vh - 62px)` wrappers.
+   - Pinned `styles.bottomTray` with `position: sticky; bottom: 0; zIndex: 50`, ensuring the "Next" button and estimated total remain cleanly accessible at all scroll positions.
+4. **App Viewport Container Flexibility (`client/src/App.jsx`)**:
+   - Updated `styles.mainContent` with `minHeight: 0; width: 100%` preventing flex parent height locking and allowing nested scroll containers to shrink and scroll naturally.
+5. **Duplicate Bottom Nav Removal on Partner Dashboard (`client/src/pages/mechanic/DashboardPage.jsx`)**:
+   - Removed redundant inline `<nav style={styles.bottomNavWrapper}>` that was creating stacked bottom navigation bars.
+6. **Frontend 5km Copy Cleanup**:
+   - Backend architecture supports geospatial broadcast up to **15 km** (`requestController.js: line 253`) and mechanic travel radii up to **50 km** (`Mechanic.js: line 519`). Advertising a rigid "5km" constraint caused user confusion and false perceptions of limited coverage.
+   - `RadarPage.jsx`: Replaced `"5 km Mechanic Radar"` with `"Nearby Mechanic Radar"`, `"Scanning certified mechanics within 5 km..."` with `"Searching nearby verified mechanics..."`, `"N certified partner(s) pinging in 5 km"` with `"N verified partner(s) found nearby"`, `"No Verified Mechanics within 5 km Right Now"` with `"No Verified Mechanics Available Nearby Right Now"`, and metric labels with `"Local Service Area"` and `"Nearby"`.
+   - `DashboardPage.jsx`: Replaced `"within 5 km"` with `"nearby roadside breakdown requests"`.
+   - `LocationModal.jsx`: Replaced `"within a 5km radius"` with `"near your breakdown spot"`.
+
+### 2. Files Modified:
+- `client/src/components/layout/BottomNav.jsx`: Added transactional flow suppression check.
+- `client/src/pages/customer/BookMechanicPage.jsx`: Streamlined container styles and pinned sticky bottom tray with z-index.
+- `client/src/pages/customer/RadarPage.jsx`: Sanitized 5km advertisement text to clean nearby service copy.
+- `client/src/pages/mechanic/DashboardPage.jsx`: Removed duplicate inline bottom nav and sanitized 5km text.
+- `client/src/components/location/LocationModal.jsx`: Updated location description text.
+- `client/src/App.jsx`: Updated flex child scroll elasticity with `minHeight: 0`.
+- `TASK_SHEET.md`: Added and marked complete the Sprint 4 Post-Day 29 refinement checklist.
+- `SESSION_NOTES.md`: Documented root causes, architectural resolutions, and QA logs.
+
+### 3. Verification & Quality Assurance:
+- **Frontend Production Build**: `npm run build` compiled 1,996 modules in **391ms** with **0 errors**.
+- **Frontend Linter**: Oxlint passed with **0 errors** across all modified files.
+- **Backend Syntax Check**: `node -c server.js` executed with exit code **0**.
+- **Browser State**: Live development servers actively serving on `http://localhost:5173` and `http://localhost:5000`.
+
+---
+
+## SPRINT 4 POST-DAY 29 REFINEMENT 2: Clean Google Map, Ripple Searching Animation & 100% Database-Driven Data Resolution
+**Execution Date:** Monday, 26 October 2026  
+**Primary Focus:** Completely removed the green circle overlay and rotating green conic sweep beam from `RadarPage.jsx`, implemented a reference-inspired modern concentric ripple searching animation, enforced strict database-only data resolution for all displayed fields (services, vehicle, fares, mechanics), and added an interactive "Cancel search" workflow.
+
+### 1. Architectural Implementations:
+1. **Purged All Green Map Overlays**:
+   - Removed `new googleMaps.Circle` (5000m radius green circle with `#10B981` fill and `#059669` stroke) from Google Maps initialization.
+   - Removed `.radarOverlay` with `.concentricPulse1..3` and `.radarSweepBeam` (conic green rotating gradient).
+   - The Google Map now renders with a crisp, natural street map aesthetic showing customer GPS position and trust-score colored pins without green tinting.
+2. **Modern Concentric Ripple Searching Hero (`RadarPage.jsx` & `index.css`)**:
+   - Added `@keyframes modernPulseRipple` in `client/src/index.css` for smooth, soft blue/slate concentric pulse waves.
+   - Rendered central circular badge holding dynamic vector icon (`Car`, `Bike`, or `Wrench`) depending on the vehicle category in the database.
+   - Dynamic telemetry heading: `"Connecting with nearby mechanics..."` and subtitle showing current reverse-geocoded address / landmark.
+3. **100% Database-Driven Data Resolution (Zero Hardcoded Mock Strings)**:
+   - **Service Details**: Resolved directly from active MongoDB `ServiceRequest` document (`activeDatabaseRequest?.serviceTitle` / `issueDescription` / `issueType`).
+   - **Vehicle Snapshot**: Resolved from MongoDB service request vehicle snapshot or customer's saved vehicles collection in MongoDB (`authAPI.getSavedVehicles()`), providing make, model, registration number plate badge, and category.
+   - **Fare Breakdown**: Resolved strictly from MongoDB fare calculation (`activeDatabaseRequest?.fare?.estimatedFare`).
+   - **Mechanic Details**: Loaded directly from MongoDB via `GET /api/mechanics/nearby` with genuine partner names, workshop names, trust score ratings, verified badges, skills tags, and live calculated distance.
+4. **Live Interactive "Cancel Search" Action**:
+   - Added a red-accented `"Cancel search"` button.
+   - On tap, calls backend `requestAPI.updateStatus(activeId, 'cancelled')` to transition the MongoDB request to cancelled.
+   - Clears `localStorage` active booking and `sessionStorage` draft, and navigates smoothly back to `/services`.
+5. **Quality Assurance**:
+   - Production bundle verified with `npm run build` (built in **391ms**, 0 errors).
+   - Linter verified with `npm run lint` (0 errors).
+   - Server verified with `node -c server.js` (exit code 0).
+
+---
+
+## SPRINT 4 POST-DAY 29 REFINEMENT 3: Unified Single-Map Architecture (Zero Redundancy & Zero Scroll)
+**Execution Date:** Monday, 26 October 2026  
+**Primary Focus:** Eliminated the visual redundancy of having both a separate abstract ripple card and a Google Map box. Unified the entire radar screen into a single Google Map centerpiece with an inline live dispatch job tray, matching industry standards (Uber/Rapido).
+
+### 1. Architectural Implementations:
+1. **Purged Dual-Map Box Redundancy**:
+   - Removed the separate upper white card that previously rendered concentric CSS ripples and duplicate text.
+   - Designated the real Google Map as the **sole spatial anchor** of the screen (`320px` height).
+2. **GPS Ripple Pin & Animated Pulse Rings ON THE MAP ONLY**:
+   - Enhanced the customer marker SVG to a 48px concentric ripple beacon (`customerSvg`) with radial opacity layers.
+   - Integrated the soft blue expanding concentric pulse rings with the central vehicle badge (`[🛵]` / `[🚗]` based on MongoDB vehicle category) directly inside the Google Map canvas.
+   - Rendered a glassmorphic live telemetry card floating over the map: `"Connecting with nearby mechanics..."` and `"Searching around ${address}"`.
+   - The user sees the search animation pulsing directly over their real road/location (Sharavathi Hostel, VTU Belagavi) without any second box!
+3. **Consolidated Live Telemetry & Database Job Snapshot Tray (`styles.jobTrayCard`)**:
+   - Placed directly beneath the Google Map.
+   - Displays real-time database fields:
+     - Requested Service: `Flat tyre / Tube puncture, Drive chain snap / Jam`
+     - Estimated Fare: `₹755` (in `#16A34A` emerald green)
+     - Vehicle on Record: with inline vehicle category vector icon (`Bike`/`Car`) + registration plate badge (`SDFDSF`)
+     - Target Radius: `5 km Radius`
+     - Status Badge: `Broadcasting` with real pulsing dot
+   - Dedicated `[Cancel search]` button with backend MongoDB status transition.
+4. **Zero-Scroll Viewport Ergonomics**:
+   - The entire screen (Header, Address Bar, Single Google Map with on-map searching animation, and Job Tray with Cancel button) fits inside a standard mobile viewport without requiring vertical scrolling.
+   - If 0 mechanics are found, the empty retry card (`Scan Again` and `Explore Services`) renders compactly inline.
+5. **Quality Assurance**:
+   - `npm run build`: Compiled 1,996 modules in **413ms** with **0 errors**.
+   - `npm run lint`: Completed across 48 files with **0 errors**.
+   - `node -c server.js`: Exit code **0**.
+
+---
+
+## SPRINT 4 POST-DAY 29 REFINEMENT 4: Radar Pulse Rings Persistence & Visual Continuity Fix
+**Execution Date:** Monday, 26 October 2026  
+**Primary Focus:** Resolved the missing searching animation issue on the Google Map radar view. Root-caused why the pulse rings disappeared immediately upon page load and implemented continuous, smooth radar ripple waves and telemetry over the map during broadcasting.
+
+### 1. Root Cause Analysis:
+- In `RadarPage.jsx`, the searching overlay containing the animated concentric pulse rings, vehicle badge, and searching telemetry was conditionally rendered with `{isScanning && ...}`.
+- When `fetchNearbyMechanics` was invoked upon component mount, `mechanicAPI.getNearbyMechanics` queried the local Express backend on `localhost:5000`.
+- Because localhost network roundtrip is virtually instant (~10–15 ms), `finally { setIsScanning(false); }` executed in less than 0.02 seconds.
+- Consequently, `isScanning` became `false` almost immediately upon page load. The entire searching ripple animation unmounted in a fraction of a second before the user could see it, leaving only a static map and a dark pill saying `0 verified partners found nearby`.
+
+### 2. Implementation & Key Fixes:
+1. **Persistent Searching Overlay During Radar Mode (`RadarPage.jsx`)**:
+   - Changed overlay guard condition from `{isScanning && ...}` to `{(!selectedMechanic || isScanning) && ...}`.
+   - While the request is in active broadcast/searching state (`Broadcasting`), the concentric pulse rings `((( [🚗] )))` / `((( [🛵] )))` and searching telemetry card remain continuously visible and actively pulsing over the Google Map.
+2. **Realistic Scan Sweep Timing (`fetchNearbyMechanics`)**:
+   - Added minimum sweep duration (2.2 seconds) using `Math.max(0, 2200 - elapsed)`.
+   - When the user taps `[Re-scan]`, the spinner actively rotates and the radar performs a visible scan sweep before resolving.
+3. **Dynamic On-Map Telemetry Card**:
+   - When searching / scanning / 0 partners:
+     - Dot: Pulsing emerald beacon (`mapLivePulseDot`).
+     - Title: `"Connecting with nearby mechanics..."`.
+     - Subtitle: `"Searching around ${address}"` (e.g. Sharavathi Hostel, VTU Belagavi).
+   - When verified partners are discovered:
+     - Title: `"${mechanics.length} Verified Partners Discovered Nearby"`.
+     - Subtitle: `"Tap any marker on the map to inspect & book directly"`.
+4. **Active Top Status Pill**:
+   - Replaced pessimistic `"0 verified partners found nearby"` with positive live telemetry: `"Live Radar Active • Broadcasting Signal (5 km)"`.
+5. **Enhanced CSS Wave Keyframes (`client/src/index.css`)**:
+   - Upgraded `@keyframes modernPulseRipple` to expand smoothly from scale `0.9` to `3.2` with soft blue translucent waves (`rgba(37, 99, 235, 0.70)`, `0.50`, `0.35`) and staggered delays (`0s`, `0.8s`, `1.6s`).
+
+### 3. Quality Assurance:
+- `npm run build`: Compiled 1,996 modules in **384ms** with **0 errors**.
+- `npm run lint`: 0 errors across 48 files (cleaned duplicate `livePulseDot` key).
+- `node -c server.js`: Exit code **0**.
+
+---
+
+## SPRINT 4 POST-DAY 29 REFINEMENT 5: Theme Design Color Restoration & Coordinate-Locked Google Maps OverlayView
+**Execution Date:** Monday, 26 October 2026  
+**Primary Focus:** Fixed the coordinate detachment on map zoom/pan by binding the radar animation directly into Google Maps coordinates via `OverlayView`. Restored strict compliance with the RapidFix Master Design System by eliminating all instances of non-theme royal blue (`#2563EB`).
+
+### 1. Root Cause & Architectural Fixes:
+1. **Coordinate-Locked Map Overlay (`GpsRadarOverlay` via `google.maps.OverlayView`)**:
+   - Previously, the searching ripple waves and vehicle badge were styled as a viewport-centered HTML `div` (`position: absolute; inset: 0; align-items: center; justify-content: center`). When zooming or panning, the Google Map moved while the HTML div stayed frozen in the center of the screen, causing the animation to detach from the GPS breakdown coordinates.
+   - Built a custom `googleMaps.OverlayView` subclass (`GpsRadarOverlay`) in `RadarPage.jsx`. In its `draw()` method, `projection.fromLatLngToDivPixel(this.position)` dynamically positions the container at the exact pixel position of the breakdown coordinates.
+   - Used React 19's `createPortal` to portal the animated ripple rings and vehicle badge (`<Car />` / `<Bike />`) directly into the coordinate-locked map container.
+   - **Result**: Whether zooming in, zooming out, or panning the map across regions, the vehicle badge and expanding pulse waves **stay 100% anchored to the customer's GPS breakdown point on the road**.
+2. **Strict RapidFix Theme Color Restoration**:
+   - Completely purged `#2563EB` and `rgba(37, 99, 235, ...)` across `RadarPage.jsx`.
+   - **Center Vehicle Circle**: Clean white background (`#FFFFFF`), Midnight Slate Navy border (`#0F172A`), and Midnight Slate Navy vehicle icon (`#0F172A`).
+   - **Expanding Wave Rings**: Midnight Slate Navy waves (`rgba(15, 23, 42, 0.40)`, `rgba(15, 23, 42, 0.25)`) and Emerald Green status accents (`rgba(16, 185, 129, 0.45)`).
+   - **Customer GPS Marker SVG**: Updated to Midnight Slate Navy (`#0F172A`) with Emerald Green center dot (`#10B981`).
+   - **Job Tray & Badges**: Target Radius and Broadcasting status badge updated to `#0F172A` and `#10B981`.
+3. **Viewport HUD Telemetry Placement**:
+   - Positioned `styles.mapTelemetryCard` as a bottom-centered viewport HUD overlay (`position: absolute; bottom: 44px; left: 50%; transform: translateX(-50%)`).
+   - Floats cleanly above the bottom legend and map controls without overlapping or blocking map interaction (`pointerEvents: none`).
+
+### 2. Quality Assurance:
+- `npm run build`: Compiled 1,996 modules in **382ms** with **0 errors**.
+- `npm run lint`: Completed across 48 files with **0 errors**.
+- `node -c server.js`: Exit code **0**.
+
+---
+
+## SPRINT 4 POST-DAY 29 REFINEMENT 6: Single Unified Top Status Pill & Complete Map De-cluttering (Option 1)
+**Execution Date:** Monday, 26 October 2026  
+**Primary Focus:** Cleaned the map interface by removing dual-badge redundancy. Purged the bottom `"Connecting with nearby mechanics..."` box, and implemented a single, dynamic status pill centered at the top of the map.
+
+### 1. Implementation Details:
+1. **Purged Dual-Badge Clutter**:
+   - Completely deleted `styles.mapTelemetryCard` from `RadarPage.jsx`.
+   - Removed the bottom floating dark card that previously showed `"Connecting with nearby mechanics..."` and the reverse-geocoded address.
+   - The entire lower half of the map is now open, unobstructed, and airy, allowing roads, markers, and the bottom trust legend to breathe.
+2. **Single Dynamic Top Status Pill (Option 1)**:
+   - Configured `styles.floatingScanPill` as the sole status indicator:
+     - **While Searching / Broadcasting (0 mechanics found yet)**:
+       `🟢 Searching certified mechanics nearby...` (with pulsing emerald dot).
+     - **While Re-scanning**:
+       `🔄 Scanning 5 km radius for certified mechanics...`.
+     - **When verified mechanics are found**:
+       `📍 ${mechanics.length} Verified Mechanic(s) Found • Tap pin to book`.
+   - Centered and balanced: `display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px)`.
+3. **Preserved GPS-Locked Pulse Rings**:
+   - The vehicle badge (`[🚗]` / `[🛵]`) and concentric ripple waves remain locked 100% to the customer's GPS breakdown coordinates via Google Maps `OverlayView`.
+
+### 2. Quality Assurance:
+- `npm run build`: Compiled 1,996 modules in **379ms** with **0 errors**.
+- `npm run lint`: Completed across 48 files with **0 errors**.
+- `node -c server.js`: Exit code **0**.
+
+---
+
+## SPRINT 4 POST-DAY 29 REFINEMENT 7: Purged Redundant Empty Card for True Zero-Scroll Ergonomics
+**Execution Date:** Monday, 26 October 2026  
+**Primary Focus:** Removed the obsolete, contradictory dashed empty state box (`styles.emptyCard`) from the bottom of `RadarPage.jsx`, achieving a clean, zero-scroll layout.
+
+### 1. Implementation Details:
+1. **Removed Contradictory Empty State**:
+   - Completely deleted the JSX block `{!isScanning && mechanics.length === 0 && (<div style={styles.emptyCard}>...</div>)}`.
+   - Removed the obsolete text: *"No Verified Mechanics Available Nearby Right Now... You can submit an emergency broadcast request..."* which was confusing because the user had already submitted the request and is in active `Broadcasting` mode.
+2. **Eliminated Duplicate CTAs**:
+   - Removed the duplicate "Scan Again" button (already present in the top header as "Re-scan") and "Explore Services" button (already handled by "Cancel search").
+3. **Clean Zero-Scroll Layout**:
+   - The entire Radar Page (Header, Address bar, Google Map with pinned pulse rings, single dynamic top search pill, and live dispatch job tray) now fits completely within a single standard mobile viewport with **zero vertical scrolling required**.
+
+### 2. Quality Assurance:
+- `npm run build`: Compiled 1,996 modules in **400ms** with **0 errors**.
+- `npm run lint`: Completed across 48 files with **0 errors**.
+- `node -c server.js`: Exit code **0**.
+
+---
+
+## SPRINT 4 POST-DAY 29 REFINEMENT 8: Sticky Bottom Navigation Bar Re-enabled on Radar Screen
+**Execution Date:** Monday, 26 October 2026  
+**Primary Focus:** Restored the sticky Bottom Navigation Bar on the Nearby Mechanic Radar page (`/request/radar`), matching the persistent navigation design of the Top Navigation Bar.
+
+### 1. Implementation Details:
+1. **Re-enabled `<BottomNav />` on `/request/radar`**:
+   - In `client/src/components/layout/BottomNav.jsx`, removed `'/request/radar'` from `fullScreenFlowRoutes`.
+   - The sticky navigation bar (`position: fixed; bottom: 0; left: 0; right: 0; z-index: 900`) now remains docked at the bottom of the Radar screen.
+2. **Active Tab Synchronization**:
+   - Updated `isActivity` check to include `location.pathname === '/request/radar'`.
+   - When on the radar page, the "Activity" tab highlights in primary Midnight Slate Navy with the active pulsing green booking beacon dot (`hasActiveBooking`).
+3. **Ergonomic Clearance**:
+   - Verified that `RadarPage.jsx` container maintains `paddingBottom: '5rem'` (~80px).
+   - The 58px navigation bar sits comfortably beneath the `[Cancel search]` button with zero overlap.
+
+### 2. Quality Assurance:
+- `npm run build`: Compiled 1,996 modules in **370ms** with **0 errors**.
+- `npm run lint`: Completed across 48 files with **0 errors**.
+- `node -c server.js`: Exit code **0**.
+
+---
+
+## SPRINT 4 POST-DAY 29 REFINEMENT 9: Real Road-Route Driving ETA Implementation & Verification
+**Execution Date:** Monday, 26 October 2026  
+**Primary Focus:** Completely replaced the synthetic heuristic ETA formula in `RadarPage.jsx` with genuine, traffic-aware road-route driving ETA. Built a secure backend route endpoint (`GET /api/mechanics/route-eta`), integrated client-side routing utilities with async race-condition guards, and updated both Radar and Live Tracking pages with truthful routing telemetry.
+
+### 1. Root Cause Analysis & Provider Audit:
+- **Old Heuristic Formula**: `RadarPage.jsx` calculated ETA as `Math.max(5, Math.round((selectedDistance / 25) * 60) + 3)` using straight-line Haversine distance, an assumed 25 km/h urban speed, and a fixed 3-minute dispatch buffer.
+- **Provider Audit**:
+  - Google Routes API (`routes.googleapis.com`): Blocked on this key (`PERMISSION_DENIED: API_KEY_SERVICE_BLOCKED`).
+  - Google Distance Matrix API (legacy): Denied (`REQUEST_DENIED: You’re calling a legacy API`).
+  - Google Maps Directions API (`maps.googleapis.com/maps/api/directions/json`): **Active, authorized, and 100% operational** on the configured key (`Status: OK`).
+
+### 2. Architectural Implementations:
+1. **Secure Backend Route Endpoint (`GET /api/mechanics/route-eta`)**:
+   - **Validation Middleware (`server/middleware/validationMiddleware.js`)**:
+     - Added `validateRouteEtaQuery` validating `originLat`, `originLng`, `destLat`, and `destLng` within valid geographic ranges ([-90, 90] and [-180, 180]).
+   - **Controller (`server/controllers/mechanicController.js`)**:
+     - Implemented `getRouteEta` controller function.
+     - Resolves API key from `process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY` entirely on the backend, protecting secret credentials from client-side exposure.
+     - Calls Google Directions API with driving mode and departure time.
+     - Extracts traffic-aware duration (`leg.duration_in_traffic || leg.duration`), road distance (`leg.distance`), and route summary.
+     - Checks for identical coordinates (< 10m) returning `1 min / 0.1 km` immediately without consuming Google API quota.
+   - **Route Mounting (`server/routes/mechanicRoutes.js`)**:
+     - Mounted `router.get('/route-eta', protect, validateRouteEtaQuery, getRouteEta)` with existing JWT authentication.
+2. **Client Routing Service Layer (`client/src/services/`)**:
+   - **API Client (`api.js`)**:
+     - Added `mechanicAPI.getRouteEta({ originLat, originLng, destLat, destLng })`.
+   - **Location Utilities (`locationService.js`)**:
+     - Added `normalizeCoordinates(coord)` supporting `{ lat, lng }`, `{ latitude, longitude }`, and GeoJSON `[lng, lat]` without coordinate inversion.
+     - Added `getDrivingRouteEta(origin, destination)` with a multi-tier fallback architecture:
+       1. Primary: Calls backend `/api/mechanics/route-eta` (clean, logged, rate-limited).
+       2. Fallback: Calls client-side `google.maps.DirectionsService` if backend is unreachable.
+3. **Radar Screen Integration (`client/src/pages/customer/RadarPage.jsx`)**:
+   - Purged the `Math.max(5, Math.round((selectedDistance / 25) * 60) + 3)` formula completely.
+   - Added `routeEta`, `isCalculatingEta`, and `etaError` state variables.
+   - Implemented route memoization cache (`routeEtaCacheRef`) to avoid duplicate network calls when re-clicking the same mechanic.
+   - Implemented asynchronous race-condition prevention (`activeEtaRequestIdRef`), ensuring that rapidly tapping Mechanic A then Mechanic B never causes Mechanic A's response to overwrite Mechanic B.
+   - **Metric 2**: Clearly displays `{dist} km` with sublabel `Straight-line radius`.
+   - **Metric 3**: Displays genuine road driving ETA:
+     - While calculating: `<Loader2 /> Calculating route…` with sublabel `Querying road network…`.
+     - When calculated: `~X min by road` with sublabel `${routeEta.distanceText} driving route`.
+     - When unavailable: `ETA unavailable` with sublabel `Route cannot be calculated`.
+4. **Live Tracking Screen Integration (`client/src/pages/customer/TrackingPage.jsx`)**:
+   - Replaced static placeholder `ETA 8 Mins`.
+   - Loads active service request details from `requestAPI.getRequestById` / `requestAPI.getActiveRequest`.
+   - Computes live road-route driving ETA between mechanic GPS coordinates and breakdown spot.
+   - Displays truthful lifecycle statuses: `Calculating route…`, `ETA ~X Mins by road`, `Waiting for mechanic location`, `Repair Completed`, or `Job Cancelled`.
+5. **Bug Fix (`locationService.js`)**:
+   - Restored missing `*/` JSDoc comment closure before `import { mechanicAPI } from './api';` resolving `Uncaught ReferenceError: googleMapsPromise is not defined`.
+
+### 3. Verification & Quality Assurance:
+- **Frontend Production Build**: `npm run build` compiled 1,996 modules in **391ms** with **0 errors**.
+- **Frontend Linter**: `npm run lint` completed with **0 errors** across all 48 client files.
+- **Backend Syntax Check**: `node -c server.js`, `controllers/mechanicController.js`, `routes/mechanicRoutes.js`, and `middleware/validationMiddleware.js` all passed with exit code **0**.
+- **Live Endpoint Verification**: Tested `GET /api/mechanics/route-eta` from Koramangala to Bengaluru City Center: returned `200 OK` with `31 mins` and `8.3 km` road route via Ejipura Main Rd.
+- **Validation Check**: Tested invalid latitude (`originLat=999`): returned `400 Bad Request` with structured validation errors.
+- **Identical Point Check**: Tested identical coordinates: returned `200 OK` with `1 min` and `0.1 km`.
+
+
+
+
 
 

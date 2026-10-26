@@ -1183,20 +1183,18 @@ export default function BookMechanicPage() {
 // ─────────────────────────────────────────────────────────────────────────────
 const styles = {
   appContainer: {
-    minHeight: 'calc(100vh - 62px)',
-    backgroundColor: '#F1F5F9',
+    width: '100%',
     display: 'flex',
-    justifyContent: 'center',
+    flexDirection: 'column',
     fontFamily: 'var(--font-body)',
   },
   screenWrapper: {
     width: '100%',
-    maxWidth: '480px',
     backgroundColor: '#FFFFFF',
     minHeight: 'calc(100vh - 62px)',
     display: 'flex',
     flexDirection: 'column',
-    boxShadow: '0 0 25px rgba(15, 23, 42, 0.05)',
+    position: 'relative',
   },
   // Top App Bar
   topAppBar: {
@@ -1815,7 +1813,8 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '12px',
-    boxShadow: '0 -4px 12px rgba(15, 23, 42, 0.05)',
+    boxShadow: '0 -4px 12px rgba(15, 23, 42, 0.08)',
+    zIndex: 50,
   },
   totalPreviewBlock: {
     display: 'flex',

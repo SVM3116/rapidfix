@@ -452,6 +452,20 @@ export const mechanicAPI = {
   },
 
   /**
+   * Calculates genuine road-route driving ETA and distance between mechanic coordinates
+   * and customer breakdown coordinates via backend Google Directions API.
+   *
+   * @param {Object} params - { originLat, originLng, destLat, destLng }
+   * @returns {Promise<{success: boolean, data: { durationMinutes: number, durationText: string, distanceKm: number, distanceText: string, routeSummary: string, provider: string }}>}
+   */
+  getRouteEta: async ({ originLat, originLng, destLat, destLng }) => {
+    const res = await api.get('/mechanics/route-eta', {
+      params: { originLat, originLng, destLat, destLng },
+    });
+    return res.data;
+  },
+
+  /**
    * Submits mechanic onboarding profile and multipart KYC documents.
    *
    * @param {FormData} formData - Multipart form data
@@ -484,6 +498,23 @@ export const mechanicAPI = {
    */
   getEarningsLedger: async () => {
     const res = await api.get('/mechanics/earnings');
+    return res.data;
+  },
+
+  /**
+   * Retrieves certified nearby mechanics within radial distance (e.g. 5 km).
+   * Calls GET /api/mechanics/nearby?lat=...&lng=...&radius=...
+   *
+   * @param {number} lat - Latitude
+   * @param {number} lng - Longitude
+   * @param {number} [radius=5] - Search radius in km (default 5km)
+   * @param {string|null} [skill=null] - Optional skill filter
+   * @returns {Promise<{success: boolean, count: number, searchRadius: number, mechanics: Array}>}
+   */
+  getNearbyMechanics: async (lat, lng, radius = 5, skill = null) => {
+    let url = `/mechanics/nearby?lat=${lat}&lng=${lng}&radius=${radius}`;
+    if (skill) url += `&skill=${encodeURIComponent(skill)}`;
+    const res = await api.get(url);
     return res.data;
   }
 };

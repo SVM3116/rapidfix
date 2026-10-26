@@ -43,6 +43,7 @@ const { protect } = require('../middleware/authMiddleware');
 const { uploadMechanicDocs } = require('../middleware/uploadMiddleware');
 const {
   validateNearbyQuery,
+  validateRouteEtaQuery,
   validateMechanicRegister,
   validateMechanicLocation,
   validateMechanicStatus,
@@ -57,6 +58,7 @@ const {
   updateStatus,
   getMechanicDashboard,
   getMechanicEarningsLedger,
+  getRouteEta,
 } = require('../controllers/mechanicController');
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -114,6 +116,21 @@ router.post('/register', protect, uploadMechanicDocs, validateMechanicRegister, 
  * Example: GET /api/mechanics/nearby?lat=12.9352&lng=77.6245&radius=5
  */
 router.get('/nearby', protect, validateNearbyQuery, getNearbyMechanics);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ROUTE: GET /api/mechanics/route-eta
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Real Road-Route Driving ETA & Distance Calculation
+ * Calculates travel time along actual roads using Google Directions API.
+ * Query Parameters:
+ *   originLat  - Mechanic latitude (required)
+ *   originLng  - Mechanic longitude (required)
+ *   destLat    - Customer latitude (required)
+ *   destLng    - Customer longitude (required)
+ * Example: GET /api/mechanics/route-eta?originLat=12.9352&originLng=77.6245&destLat=12.9716&destLng=77.5946
+ */
+router.get('/route-eta', protect, validateRouteEtaQuery, getRouteEta);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ROUTE: PATCH /api/mechanics/location (Day 14)

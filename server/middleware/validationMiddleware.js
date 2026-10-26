@@ -99,6 +99,30 @@ const validateNearbyQuery = [
   validate,
 ];
 
+const validateRouteEtaQuery = [
+  query('originLat')
+    .notEmpty()
+    .withMessage('Origin latitude (originLat) is required')
+    .isFloat({ min: -90, max: 90 })
+    .withMessage('originLat must be a valid float between -90 and 90 degrees'),
+  query('originLng')
+    .notEmpty()
+    .withMessage('Origin longitude (originLng) is required')
+    .isFloat({ min: -180, max: 180 })
+    .withMessage('originLng must be a valid float between -180 and 180 degrees'),
+  query('destLat')
+    .notEmpty()
+    .withMessage('Destination latitude (destLat) is required')
+    .isFloat({ min: -90, max: 90 })
+    .withMessage('destLat must be a valid float between -90 and 90 degrees'),
+  query('destLng')
+    .notEmpty()
+    .withMessage('Destination longitude (destLng) is required')
+    .isFloat({ min: -180, max: 180 })
+    .withMessage('destLng must be a valid float between -180 and 180 degrees'),
+  validate,
+];
+
 const validateMechanicRegister = [
   body('name')
     .trim()
@@ -187,6 +211,10 @@ const validateCreateRequest = [
     .optional()
     .isString()
     .trim(),
+  body('mechanicId')
+    .optional({ nullable: true, checkFalsy: true })
+    .isMongoId()
+    .withMessage('Invalid mechanic ID format'),
   validate,
 ];
 
@@ -327,6 +355,7 @@ module.exports = {
   validate,
   validateVerifyOtp,
   validateNearbyQuery,
+  validateRouteEtaQuery,
   validateMechanicRegister,
   validateCreateRequest,
   validateUpdateStatus,

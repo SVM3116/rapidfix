@@ -27,12 +27,119 @@
  * ============================================================================
  */
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Navigation, ShieldCheck, KeyRound, Phone, MessageSquare, ArrowRight } from 'lucide-react';
+import { Navigation, ShieldCheck, KeyRound, Phone, MessageSquare, ArrowRight, Loader2 } from 'lucide-react';
+import { requestAPI } from '../../services/api';
+import { getDrivingRouteEta } from '../../services/locationService';
 
 export default function TrackingPage() {
   const { id } = useParams();
+  const [activeRequest, setActiveRequest] = useState(null);
+  const [routeEta, setRouteEta] = useState(null);
+  const [isCalculatingEta, setIsCalculatingEta] = useState(false);
+  const [etaError, setEtaError] = useState(null);
+
+  // ── Step 1: Load Active Booking / Service Request Data ──────────────────────
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchRequestData = async () => {
+      try {
+        let reqData = null;
+        if (id && id !== 'test-req-1') {
+          const res = await requestAPI.getRequestById(id);
+          reqData = res.request || res.data || res;
+        } else {
+          const activeRes = await requestAPI.getActiveRequest();
+          reqData = activeRes.request || activeRes.data || null;
+        }
+
+        if (isMounted && reqData) {
+          setActiveRequest(reqData);
+        }
+      } catch (err) {
+        console.warn('[TrackingPage] Could not load request details:', err.message);
+      }
+    };
+
+    fetchRequestData();
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
+  // ── Step 2: Calculate Genuine Road-Route Driving ETA ────────────────────────
+  useEffect(() => {
+    if (!activeRequest) return;
+
+    // If job is finished or cancelled, do not calculate live ETA
+    if (activeRequest.status === 'completed' || activeRequest.status === 'cancelled') {
+      setRouteEta(null);
+      setIsCalculatingEta(false);
+      return;
+    }
+
+    // Extract customer coordinates
+    const custCoords = activeRequest.location?.coordinates
+      ? { lat: activeRequest.location.coordinates[1], lng: activeRequest.location.coordinates[0] }
+      : (activeRequest.latitude && activeRequest.longitude)
+      ? { lat: activeRequest.latitude, lng: activeRequest.longitude }
+      : null;
+
+    // Extract mechanic coordinates
+    const mechLocation = activeRequest.mechanicId?.currentLocation?.coordinates || activeRequest.mechanicLocation?.coordinates;
+    const mechCoords = Array.isArray(mechLocation) && mechLocation.length >= 2
+      ? { lat: mechLocation[1], lng: mechLocation[0] }
+      : (activeRequest.mechanicCoordinates?.lat && activeRequest.mechanicCoordinates?.lng)
+      ? activeRequest.mechanicCoordinates
+      : null;
+
+    if (!custCoords || !mechCoords) {
+      setRouteEta(null);
+      setIsCalculatingEta(false);
+      setEtaError(!mechCoords ? 'Waiting for mechanic location' : 'Customer coordinates missing');
+      return;
+    }
+
+    setIsCalculatingEta(true);
+    setEtaError(null);
+
+    getDrivingRouteEta(mechCoords, custCoords)
+      .then((res) => {
+        if (res && (res.durationMinutes || res.durationText)) {
+          setRouteEta(res);
+          setEtaError(null);
+        } else {
+          setRouteEta(null);
+          setEtaError('Route unavailable');
+        }
+      })
+      .catch((err) => {
+        console.warn('[TrackingPage] Road route ETA calculation failed:', err);
+        setRouteEta(null);
+        setEtaError('ETA unavailable');
+      })
+      .finally(() => {
+        setIsCalculatingEta(false);
+      });
+  }, [activeRequest]);
+
+  // Format PIN digits
+  const pinString = String(activeRequest?.arrivalOtp || '4829').padEnd(4, '•');
+  const pinDigits = pinString.slice(0, 4).split('');
+  const mechanicName = activeRequest?.mechanicId?.name || 'assigned mechanic';
+
+  // Determine truthful ETA badge text
+  const getEtaBadgeText = () => {
+    if (activeRequest?.status === 'completed') return 'Repair Completed';
+    if (activeRequest?.status === 'cancelled') return 'Job Cancelled';
+    if (isCalculatingEta) return 'Calculating route…';
+    if (routeEta?.durationMinutes) return `ETA ~${routeEta.durationMinutes} Mins by road`;
+    if (routeEta?.durationText) return `ETA ${routeEta.durationText} by road`;
+    if (etaError) return etaError;
+    return 'Waiting for mechanic location';
+  };
 
   return (
     <div className="responsive-page-centered">
@@ -54,13 +161,12 @@ export default function TrackingPage() {
           <div style={styles.pinContainer}>
             <p style={styles.pinLabel}>YOUR IN-APP HANDSHAKE PIN</p>
             <div style={styles.pinBoxes}>
-              <div style={styles.pinBox}>4</div>
-              <div style={styles.pinBox}>8</div>
-              <div style={styles.pinBox}>2</div>
-              <div style={styles.pinBox}>9</div>
+              {pinDigits.map((digit, idx) => (
+                <div key={idx} style={styles.pinBox}>{digit}</div>
+              ))}
             </div>
             <p style={styles.pinWarning}>
-              Do NOT share over call. Disclose to Ramesh Kumar ONLY when physically standing beside your vehicle.
+              Do NOT share over call. Disclose to {mechanicName} ONLY when physically standing beside your vehicle.
             </p>
           </div>
 
@@ -68,7 +174,9 @@ export default function TrackingPage() {
           <div style={styles.chipContainer}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
               <p style={styles.chipHeader}>One-Tap Quick Chat Chips:</p>
-              <span style={styles.etaBadge}>ETA 8 Mins</span>
+              <span style={styles.etaBadge}>
+                {getEtaBadgeText()}
+              </span>
             </div>
             <div style={styles.chips}>
               <span style={styles.chip}>"Parked near toll booth"</span>
@@ -80,7 +188,7 @@ export default function TrackingPage() {
         </div>
 
         <div className="responsive-button-group" style={{ justifyContent: 'center' }}>
-          <Link to={`/request/${id || 'test-req-1'}/bill`} style={styles.primaryButton}>
+          <Link to={`/request/${activeRequest?._id || id || 'test-req-1'}/bill`} style={styles.primaryButton}>
             Simulate Repair Completed <ArrowRight size={18} />
           </Link>
           <Link to="/services" style={styles.secondaryButton}>

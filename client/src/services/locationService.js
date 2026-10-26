@@ -19,6 +19,8 @@
  * ============================================================================
  */
 
+import { mechanicAPI } from './api';
+
 let googleMapsPromise = null;
 
 /**
@@ -34,10 +36,10 @@ export const loadGoogleMaps = () => {
 
   if (googleMapsPromise) return googleMapsPromise;
 
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_KEY || import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
   if (!apiKey) {
-    console.warn('[LocationService] VITE_GOOGLE_MAPS_API_KEY not configured. Falling back to OpenStreetMap.');
+    console.warn('[LocationService] VITE_GOOGLE_MAPS_KEY / VITE_GOOGLE_MAPS_API_KEY not configured. Falling back to OpenStreetMap.');
     return Promise.reject(new Error('Google Maps API key not found'));
   }
 
@@ -340,4 +342,144 @@ export const calculateDistanceKm = (lat1, lon1, lat2, lon2) => {
   const distance = R * c;
 
   return Math.round(distance * 10) / 10; // 1 decimal place e.g. 2.4 km
+};
+
+/**
+ * Normalizes any incoming coordinate format to a standard { lat: number, lng: number } object.
+ * Safely handles:
+ * - { lat, lng } or { latitude, longitude }
+ * - GeoJSON Array: [longitude, latitude] (NOTE: Longitude first!)
+ * - Object with GeoJSON coordinates: { coordinates: [lng, lat] }
+ *
+ * @param {Object|Array} coord
+ * @returns {{lat: number, lng: number}|null}
+ */
+export const normalizeCoordinates = (coord) => {
+  if (!coord) return null;
+
+  // GeoJSON coordinate array [longitude, latitude]
+  if (Array.isArray(coord) && coord.length >= 2) {
+    const lng = Number(coord[0]);
+    const lat = Number(coord[1]);
+    if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      return { lat, lng };
+    }
+    return null;
+  }
+
+  // Object forms
+  if (typeof coord === 'object') {
+    if (Array.isArray(coord.coordinates) && coord.coordinates.length >= 2) {
+      const lng = Number(coord.coordinates[0]);
+      const lat = Number(coord.coordinates[1]);
+      if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+        return { lat, lng };
+      }
+    }
+
+    const lat = Number(coord.lat ?? coord.latitude);
+    const lng = Number(coord.lng ?? coord.longitude);
+    if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      return { lat, lng };
+    }
+  }
+
+  return null;
+};
+
+/**
+ * Calculates genuine road-route driving ETA and distance between origin (mechanic)
+ * and destination (customer breakdown spot).
+ *
+ * Multi-Tier Strategy:
+ * 1. Primary: Calls backend /api/mechanics/route-eta (backed by server-side Google Directions API).
+ * 2. Secondary fallback: If backend is unreachable or offline, calls client-side window.google.maps.DirectionsService.
+ *
+ * @param {Object|Array} origin - Mechanic location
+ * @param {Object|Array} destination - Customer breakdown location
+ * @returns {Promise<{durationMinutes: number, durationText: string, distanceKm: number, distanceText: string, routeSummary: string, provider: string}|null>}
+ */
+export const getDrivingRouteEta = async (origin, destination) => {
+  const normOrigin = normalizeCoordinates(origin);
+  const normDest = normalizeCoordinates(destination);
+
+  if (!normOrigin || !normDest) {
+    return null;
+  }
+
+  // Identical point check (< 10 meters)
+  if (
+    Math.abs(normOrigin.lat - normDest.lat) < 0.0001 &&
+    Math.abs(normOrigin.lng - normDest.lng) < 0.0001
+  ) {
+    return {
+      durationMinutes: 1,
+      durationText: '1 min',
+      distanceKm: 0.1,
+      distanceText: '0.1 km',
+      routeSummary: 'Arrived at spot',
+      provider: 'direct',
+    };
+  }
+
+  // 1. Primary: Secure Backend Route Endpoint
+  try {
+    const res = await mechanicAPI.getRouteEta({
+      originLat: normOrigin.lat,
+      originLng: normOrigin.lng,
+      destLat: normDest.lat,
+      destLng: normDest.lng,
+    });
+
+    if (res && res.success && res.data) {
+      return res.data;
+    }
+  } catch (backendError) {
+    console.warn('[LocationService] Backend route-eta call failed, attempting client DirectionsService fallback:', backendError.message);
+  }
+
+  // 2. Client-side fallback via Google Maps DirectionsService
+  try {
+    const maps = await loadGoogleMaps();
+    if (maps && maps.DirectionsService) {
+      const directionsService = new maps.DirectionsService();
+      const clientResult = await new Promise((resolve, reject) => {
+        directionsService.route(
+          {
+            origin: { lat: normOrigin.lat, lng: normOrigin.lng },
+            destination: { lat: normDest.lat, lng: normDest.lng },
+            travelMode: maps.TravelMode.DRIVING,
+          },
+          (result, status) => {
+            if (status === maps.DirectionsStatus.OK && result && result.routes?.length > 0) {
+              resolve(result);
+            } else {
+              reject(new Error(`DirectionsService status: ${status}`));
+            }
+          }
+        );
+      });
+
+      const leg = clientResult.routes[0]?.legs?.[0];
+      if (leg) {
+        const durationSec = leg.duration?.value || 60;
+        const durationMinutes = Math.max(1, Math.round(durationSec / 60));
+        const distanceMeters = leg.distance?.value || 100;
+        const distanceKm = Math.round((distanceMeters / 1000) * 10) / 10;
+
+        return {
+          durationMinutes,
+          durationText: leg.duration?.text || `${durationMinutes} mins`,
+          distanceKm,
+          distanceText: leg.distance?.text || `${distanceKm} km`,
+          routeSummary: clientResult.routes[0]?.summary || 'Fastest road route',
+          provider: 'google_directions_client',
+        };
+      }
+    }
+  } catch (clientMapsError) {
+    console.warn('[LocationService] Client DirectionsService failed or unavailable:', clientMapsError.message);
+  }
+
+  return null;
 };
