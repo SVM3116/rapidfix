@@ -23,42 +23,162 @@
  * ============================================================================
  */
 
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { AlertCircle, Timer, MapPin, IndianRupee, Check, X, ShieldAlert, Navigation, Camera, ShieldCheck } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { 
+  AlertCircle, 
+  Timer, 
+  MapPin, 
+  IndianRupee, 
+  Check, 
+  X, 
+  ShieldAlert, 
+  Navigation, 
+  Camera, 
+  ShieldCheck,
+  Loader2
+} from 'lucide-react';
+import { requestAPI } from '../../services/api';
+import { joinRequestRoom } from '../../services/socket';
 
 export default function AlertPage() {
   const [secondsLeft, setSecondsLeft] = useState(30);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(null);
+  const [isClaimedByOther, setIsClaimedByOther] = useState(false);
+
   const navigate = useNavigate();
   const routerLocation = useLocation();
   const state = routerLocation.state || {};
 
-  const vehicleModel = state.vehicleModel || 'Vehicle in distress';
-  const vehicleNumber = state.vehicleNumber || state.registrationNo || 'Plate Not Provided';
-  const vehiclePlatePhoto = state.vehiclePlatePhoto || null;
-  const issueTitle = state.serviceTitle || state.issueType || 'Flat Tyre Assistance';
-  const address = state.address || '2.4 km away (~8 mins)';
+  const requestId = state.requestId || state._id || null;
+  const vehicleModel = state.vehicleModel || state.vehicle?.model || 'Vehicle in distress';
+  const vehicleNumber = state.vehicleNumber || state.vehicle?.registrationNo || state.registrationNo || 'Plate Not Provided';
+  const vehiclePlatePhoto = state.vehiclePlatePhoto || state.vehicle?.platePhoto || state.vehiclePhoto || null;
+  const issueTitle = state.serviceTitle || state.issueType || 'Emergency Breakdown';
+  const address = state.address || 'Roadside breakdown spot';
+  const landmark = state.landmark || 'Near roadside breakdown point';
+  const payoutDisplay = state.minimumPayout ? `₹${state.minimumPayout}` : (state.estimatedFare ? `₹${state.estimatedFare}` : '₹350');
 
+  // Handle Decline / Timeout
+  const handleDecline = useCallback(async (reason = 'Partner declined from alert screen') => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setErrorMessage(null);
+
+    if (requestId) {
+      try {
+        await requestAPI.declineRequest(requestId, reason);
+      } catch (err) {
+        console.warn('[AlertPage] Decline sync note:', err.message);
+      }
+    }
+
+    navigate('/mechanic/dashboard', { replace: true });
+  }, [requestId, isSubmitting, navigate]);
+
+  // Handle 30s Countdown & Expiry
   useEffect(() => {
-    if (secondsLeft <= 0) return;
+    if (secondsLeft <= 0) {
+      handleDecline('30-second response window expired');
+      return;
+    }
     const timer = setInterval(() => setSecondsLeft(prev => prev - 1), 1000);
     return () => clearInterval(timer);
-  }, [secondsLeft]);
+  }, [secondsLeft, handleDecline]);
+
+  // Handle Accept
+  const handleAccept = async () => {
+    if (isSubmitting) return;
+
+    if (!requestId) {
+      setErrorMessage('No active dispatch identifier found for this alert.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await requestAPI.acceptRequest(requestId);
+      if (response && (response.success || response.request || response.data)) {
+        // Join authorized request room for GPS telemetry
+        try {
+          await joinRequestRoom(requestId);
+        } catch (roomErr) {
+          console.warn('[AlertPage] Socket room join note:', roomErr);
+        }
+
+        // Navigate to turn-by-turn navigation route
+        navigate(`/mechanic/nav/${requestId}`, {
+          state: {
+            request: response.request || response.data || state,
+          },
+          replace: true,
+        });
+      } else {
+        throw new Error(response?.message || 'Failed to claim dispatch assignment.');
+      }
+    } catch (err) {
+      console.error('[AlertPage] Accept error:', err);
+      const status = err.response?.status;
+      const msg = err.response?.data?.message || err.message || 'Unable to accept dispatch.';
+
+      if (status === 409) {
+        setIsClaimedByOther(true);
+        setErrorMessage('This breakdown job was already claimed by another nearby partner or is no longer pending.');
+      } else {
+        setErrorMessage(msg);
+      }
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div className="responsive-page-container" style={styles.pageWrapper}>
       <div className="responsive-page-centered" style={{ width: '100%' }}>
         <div className="responsive-card" style={styles.alertCard}>
           {/* Countdown Header Ring */}
-          <div style={styles.timerCircle}>
-            <span style={styles.timerText}>{secondsLeft}s</span>
+          <div style={{
+            ...styles.timerCircle,
+            borderColor: secondsLeft <= 10 ? '#DC2626' : 'var(--primary)',
+            backgroundColor: secondsLeft <= 10 ? '#FEE2E2' : 'var(--primary-soft)'
+          }}>
+            <span style={{
+              ...styles.timerText,
+              color: secondsLeft <= 10 ? '#DC2626' : 'var(--primary)'
+            }}>{secondsLeft}s</span>
           </div>
 
-          <span style={styles.screenBadge}>Stitch Screen 10 • Day 33</span>
           <h1 style={styles.title}>Emergency Breakdown Dispatch</h1>
           <p style={styles.subtitle}>
             New customer request broadcasted to your device. Accept before the 30-second timer expires.
           </p>
+
+          {/* Conflict / Error Banner */}
+          {errorMessage && (
+            <div style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '10px',
+              padding: '12px',
+              borderRadius: '10px',
+              backgroundColor: isClaimedByOther ? '#FEF3C7' : '#FEE2E2',
+              border: `1px solid ${isClaimedByOther ? '#FDE68A' : '#FECACA'}`,
+              marginBottom: '1rem',
+              textAlign: 'left'
+            }}>
+              <AlertCircle size={18} color={isClaimedByOther ? '#D97706' : '#DC2626'} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div>
+                <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: 700, color: isClaimedByOther ? '#92400E' : '#991B1B' }}>
+                  {isClaimedByOther ? 'Job Already Claimed' : 'Dispatch Action Notice'}
+                </p>
+                <p style={{ margin: '3px 0 0', fontSize: '0.78rem', color: isClaimedByOther ? '#B45309' : '#B91C1C' }}>
+                  {errorMessage}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Dispatch Snapshot Telemetry Box */}
           <div style={styles.jobCard}>
@@ -92,29 +212,71 @@ export default function AlertPage() {
             </div>
             <div style={styles.jobRow}>
               <span style={styles.jobLabel}>Landmark:</span>
-              <span style={styles.jobVal}>{state.landmark || 'Near roadside breakdown point'}</span>
+              <span style={styles.jobVal}>{landmark}</span>
             </div>
             <div style={styles.divider} />
             <div style={styles.payoutRow}>
               <span style={styles.payoutLabel}>Guaranteed Minimum Payout:</span>
-              <span style={styles.payoutVal}>₹350</span>
+              <span style={styles.payoutVal}>{payoutDisplay}</span>
             </div>
           </div>
 
-          {/* Action Buttons (Responsive Button Group: Row on Desktop/Tablet, Full-width Stack on Mobile) */}
+          {/* Action Buttons */}
           <div className="responsive-button-group" style={styles.actions}>
-            <Link to="/mechanic/nav/test-req-1" style={styles.acceptButton}>
-              <Check size={20} /> Accept Dispatch & Start Route
-            </Link>
-            <Link to="/mechanic/dashboard" style={styles.declineButton}>
-              <X size={18} /> Decline Job (Pass to Next)
-            </Link>
+            {isClaimedByOther ? (
+              <button
+                type="button"
+                onClick={() => navigate('/mechanic/dashboard', { replace: true })}
+                style={{ ...styles.acceptButton, backgroundColor: '#0F172A' }}
+              >
+                Return to Dashboard
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleAccept}
+                  disabled={isSubmitting}
+                  style={{
+                    ...styles.acceptButton,
+                    opacity: isSubmitting ? 0.7 : 1,
+                    cursor: isSubmitting ? 'not-allowed' : 'pointer'
+                  }}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 size={18} style={{ animation: 'rfSpin 1s linear infinite' }} />
+                      <span>Claiming Job...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check size={20} />
+                      <span>Accept Dispatch & Start Route</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDecline('Partner clicked decline')}
+                  disabled={isSubmitting}
+                  style={{
+                    ...styles.declineButton,
+                    opacity: isSubmitting ? 0.7 : 1,
+                    cursor: isSubmitting ? 'not-allowed' : 'pointer'
+                  }}
+                >
+                  <X size={18} />
+                  <span>Decline Job (Pass to Next)</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
     </div>
   );
 }
+
 
 const styles = {
   pageWrapper: {

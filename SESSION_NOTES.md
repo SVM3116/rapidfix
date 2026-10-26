@@ -4170,6 +4170,72 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
 - **Remote Push**: Pushed cleanly to `origin/main` (`https://github.com/SVM3116/rapidfix.git`).
 - **Live Multi-Session Verification**: Verified across separate authenticated customer and mechanic browser sessions.
 
+---
+
+## Session: Day 33 — Emergency Dispatch Alert Sheet, Live Google Maps Driving Route & Concurrency Protection (Stitch Screen 10)
+
+**Execution Date:** Monday, 26 October 2026  
+**Primary Focus:** Built and refined the complete Stitch Screen 10 Emergency Dispatch Alert system for mechanic partners, including full-screen live Google Maps driving route visualization, PWA viewport scroll-locking, decoupled vehicle spotting photo lightbox, 100% database-driven auto-expanding breakdown services display, and concurrency-safe job acceptance / decline reassignment with atomic MongoDB locks.
+
+### 1. Architectural Implementations:
+1. **Emergency Dispatch Alert Sheet (`client/src/components/mechanic/DispatchAlertModal.jsx`)**:
+   - **Real-Time Trigger**: Mounted on mechanic dashboard, listening for `job_assigned` and `new_service_request` Socket.IO events.
+   - **Decision Countdown Timer**: 2-minute (120s) decision window with dynamic SVG circular progress and progressive urgency color stages (Green > 60s, Amber 20–60s, Red ≤ 20s). Includes Web Audio emergency alert chime with dynamic repetition frequency (every 10s initially, every 2.5s when urgent).
+   - **Guaranteed Partner Payout Card**: 100% database-derived minimum labor payout (`dispatch.minimumPayout || dispatch.laborCharge`) alongside transparent customer bill breakdown showing excluded statutory GST and platform fees.
+   - **Atomic Job Acceptance & Navigation Transition**: Calls `PATCH /api/requests/:id/accept`, joins authoritative socket room `request_${requestId}`, persists active duty state, and seamlessly transitions to Turn-by-Turn Navigation HUD (`/mechanic/nav/:id`).
+   - **Concurrency Conflict Handling**: If another mechanic accepts the job first, catches HTTP 409 Conflict and displays clear notification banner (`"This job was already claimed by another partner or cancelled."`), automatically closing the alert after 3 seconds.
+   - **Decline & Auto-Reassignment**: Allows mechanic to decline the job (`PATCH /api/requests/:id/decline`), which appends mechanic to `rejectedBy` and cascades dispatch to the next nearest eligible online partner.
+2. **Auto-Expanding Breakdown Services Display (100% Database-Driven • Zero Hardcoding)**:
+   - **Dynamic Parsing**: Extracts all customer-selected breakdown issues dynamically from `dispatch.issueDescription` (splitting by comma `,` or newline `\n` while stripping any leading bullet markers).
+   - **Single Issue Mode**: If only one issue is requested, displays the formatted issue title cleanly in the header with zero clutter.
+   - **Multiple Issues Mode**: If multiple breakdown issues are requested (e.g. *Flat tyre, Drive chain snap, Dead battery, Cable snap, Spark plug, Petrol delivery*):
+     - Displays dynamic header count: `${parsedIssues.length} Services Requested`.
+     - Renders itemized breakdown services card with bold circular serial number badges (`1`, `2`, `3`, `4`, `5`, `6`, etc.) derived from `idx + 1`.
+     - **Zero Scrolling**: Auto-expands height dynamically (`height: auto`, `overflow: visible`), making every single requested service 100% visible simultaneously at a single glance with no internal scrollbars.
+3. **Full-Screen Google Maps Driving Route & Telemetry (`client/src/pages/mechanic/DashboardPage.jsx`)**:
+   - **Live Route Polyline**: On active incoming dispatch, switches map from standby radar to full-screen driving route mode (`radarCardFull`, `mapContainerFull`), hiding shift metrics and standby cards.
+   - **Real Driving Telemetry**: Queries `google.maps.DirectionsService` server-side / client-side to calculate genuine driving route between mechanic GPS and customer breakdown coordinates, calculating real road distance (`~9.6 km away`) and estimated driving duration (`21 mins`).
+   - **Fitted Viewport Bounds**: Computes route bounds displaying both mechanic marker `(A)` and customer marker `(B)` with custom bottom padding (340px) ensuring the driving route polyline remains completely visible above the bottom sheet.
+4. **PWA Mobile Viewport Scroll-Lock Architecture**:
+   - **Root Cause Solved**: On touchscreens, user swipe gestures were moving `window.scrollY`, causing the sticky 62px top navbar to scroll off-screen and exposing an empty white gap above the fixed map.
+   - **Dynamic Scroll Lock**: Added an active dispatch `useEffect` in `DashboardPage.jsx` that immediately resets window scroll (`window.scrollTo({ top: 0, left: 0, behavior: 'instant' })`) and enforces `overflow: hidden` and `touch-action: none` across `document.body`, `document.documentElement`, and `pageWrapper`.
+   - **Touch Isolation**: Added `touchAction: none` to `radarCardFull` so Google Map gestures (pan, pinch-to-zoom) are handled natively by Google Maps without moving the browser window.
+   - **Clean Restoration**: Completely restores document overflow and touchAction styles when the alert is dismissed.
+5. **Decoupled Vehicle Spotting Photo Lightbox**:
+   - **Architecture**: Decoupled the full-resolution photo inspection modal from `modalBackdrop` into an independent top-level overlay with `pointerEvents: 'auto'` and `zIndex: 9999`.
+   - **Event Propagation Shield**: Added `e.stopPropagation()` to the close button, backdrop click, and "Return to Dispatch" CTA, resolving the issue where clicking the lightbox zoomed the background Google Map instead of closing.
+   - **Decision Countdown Continuity**: Displays a live decision countdown dot and timer inside the lightbox footer so the mechanic never loses track of remaining response time while inspecting vehicle photos.
+6. **Backend Concurrency & Request Pipeline (`server/controllers/requestController.js`)**:
+   - **Atomic State Machine**: Enforces atomic state transition `status: 'pending'` → `'accepted'` via `findOneAndUpdate` ensuring that if two mechanics accept simultaneously, exactly one succeeds and the other receives HTTP 409 Conflict.
+   - **Dispatch Payload Completeness**: Added `issueDescription: savedRequest.issueDescription || ''` to both initial broadcast and decline reassignment payloads, ensuring full multi-issue breakdown data is transmitted via Socket.IO.
+   - **Customer Request Note Preservation (`client/src/pages/customer/ConfirmPage.jsx`)**: Updated booking payload creation so customer notes and selected problem titles are preserved together (`${serviceTitle}, Note: ${notes}`) and never overwritten.
+
+### 2. Verification & Quality Assurance:
+- **Frontend Production Build**: `npm run build` compiled 2,027 modules in **393ms** with **0 errors**.
+- **Automated Backend Concurrency & Dispatch Test Suite (`server/test-day33-dispatch.js`)**: Executed 20 test assertions across 6 categories with **20 Passed, 0 Failed**:
+  1. ✓ PASS: Accept endpoint returned HTTP 200
+  2. ✓ PASS: Accept response indicates success: true
+  3. ✓ PASS: Database status changed from pending to accepted
+  4. ✓ PASS: Authoritative mechanicId matches Partner Alpha
+  5. ✓ PASS: Accepted timestamp recorded in database
+  6. ✓ PASS: Assigned partner marked isOnDuty: true in database
+  7. ✓ PASS: Exactly one mechanic succeeded in race condition (HTTP 200)
+  8. ✓ PASS: Losing mechanic received HTTP 409 Conflict
+  9. ✓ PASS: Request remains accepted by single winner
+  10. ✓ PASS: Winning mechanic is valid offered partner
+  11. ✓ PASS: Unoffered or unapproved partner rejected with HTTP 403 Forbidden
+  12. ✓ PASS: Request remains pending in database
+  13. ✓ PASS: No mechanic assigned
+  14. ✓ PASS: Decline endpoint returned HTTP 200
+  15. ✓ PASS: Decline response indicates success: true
+  16. ✓ PASS: Mechanic recorded in request rejectedBy list
+  17. ✓ PASS: Rejection reason persisted truthfully
+  18. ✓ PASS: Rejection timestamp recorded
+  19. ✓ PASS: Declined partner on exclusion list for reassignment
+  20. ✓ PASS: Accepting already accepted request returns HTTP 409 Conflict
+- **PWA Mobile Ergonomics**: Verified across 360px to 480px viewports with 1 to 6+ breakdown service items. All items auto-expand, remain 100% visible without scrollbars, preserve Google Maps route visibility above the sheet, and keep the Guaranteed Partner Payout and Accept/Decline action buttons fully accessible.
+
+
 
 
 

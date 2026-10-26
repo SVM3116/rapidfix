@@ -784,14 +784,19 @@
 
 ### Day 33 — Wednesday, 24 September 2026 *(Guide Review Day)*
 **Focus: Emergency Dispatch Alert Modal (Stitch Screen 10)**
-- [ ] Build `Screen 10: Emergency Dispatch Alert Modal` (`client/src/components/DispatchAlertModal.jsx`):
-  - [ ] Full-screen modal triggered by `job_assigned` Socket.IO event
-  - [ ] 30-second circular countdown timer bar with urgent audio chime
-  - [ ] Customer breakdown summary: Issue type badge, vehicle model, exact distance (e.g. 2.4 km), customer landmark note
-  - [ ] Guaranteed minimum payout figure (e.g., "Earn ₹350")
-  - [ ] Action buttons: "Accept Job" (`PATCH /api/requests/:id/accept`) and "Decline" (routes to next mechanic)
-- [ ] On Accept: emit confirmation, join socket room, and launch Turn-by-Turn Navigation
-- [ ] Commit and push
+- [x] Build `Screen 10: Emergency Dispatch Alert Modal` (`client/src/components/mechanic/DispatchAlertModal.jsx`):
+  - [x] Full-screen modal triggered by `job_assigned` and `new_service_request` Socket.IO events.
+  - [x] 2-minute (120s) circular countdown timer bar with dynamic color stages (Green > 60s, Amber 20–60s, Red ≤ 20s) and non-blocking Web Audio emergency chime.
+  - [x] Customer breakdown summary: 100% database-driven auto-expanding breakdown services (dynamic serial numbering 1 to N), vehicle snapshot with category & registration plate badge, exact driving distance, and road duration telemetry.
+  - [x] Guaranteed minimum payout figure: 100% database-driven net labor payout (`dispatch.minimumPayout || dispatch.laborCharge`) with transparent GST and platform fee breakdown.
+  - [x] Action buttons: "Accept Job & Start Navigation" (`PATCH /api/requests/:id/accept`) and "Decline (Pass to Next Partner)" (`PATCH /api/requests/:id/decline`).
+- [x] On Accept: atomic state machine update in MongoDB (`status: 'accepted'`), join socket room `request_${requestId}`, and launch Turn-by-Turn Navigation (`/mechanic/nav/:id`).
+- [x] **Day 33 Refinements & PWA Mobile Architecture**:
+  - [x] **Full-Screen Google Maps Driving Route**: Displays native turn-by-turn driving route polyline connecting mechanic GPS to customer breakdown coordinates with fitted bounds.
+  - [x] **PWA Viewport Scroll Lock**: Pinned viewport (`height: 100vh`, `overflow: hidden`, `touch-action: none`) eliminating the mobile scroll gap and keeping the top navbar locked.
+  - [x] **Decoupled Vehicle Spotting Lightbox**: Top-level inspection overlay (`zIndex: 9999`) with click isolation preventing map zooming during inspection.
+  - [x] **Auto-Expanding Services List**: 100% database-derived from `issueDescription`, auto-adjusting height without scrollbars so all requested services are visible simultaneously at a single glance with zero hardcoding.
+  - [x] **Automated Concurrency Test Suite**: `server/test-day33-dispatch.js` verifying 20/20 test assertions (atomic accept, 409 conflict on race conditions, decline persistence, and exclusion-based reassignment).
 
 ---
 
@@ -1084,15 +1089,15 @@
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
 | Sprint 3 — React UI | Days 16–27 | 11/12 Complete |
-| Sprint 4 — Maps & Tracking | Days 28–37 | 0/10 Complete |
+| Sprint 4 — Maps & Tracking | Days 28–37 | 5/10 Complete (Days 28, 29, 30, 31, 33) |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **26/61 Complete** |
+| **Total** | **61 working days** | **31/61 Complete** |
 
 ---
 
-*Last updated: 25 October 2026 — Sprint 3 (Day 26) Complete: Saved Vehicles Garage (Screen 7), Mechanic Earnings Ledger & SVG Bar Chart (Screen 13), and Dynamic IRDAI Tax Invoice Engine*
-*Next session: Sprint 3 / Day 27 — UI Review, Accessibility & Mobile Viewport Polish*
+*Last updated: 26 October 2026 — Sprint 4 (Day 33) Complete: Emergency Dispatch Alert Sheet, Live Route Map, Auto-Expanding Breakdown Services & Concurrency Protection (Screen 10)*
+*Next session: Sprint 4 / Day 32 — Customer Live Tracking, Milestone Progress Bar & In-App Handshake PIN (Screen 5)*
 
 
 

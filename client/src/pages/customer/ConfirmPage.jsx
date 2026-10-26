@@ -230,7 +230,7 @@ export default function ConfirmPage() {
       address,
       landmark: customLandmark.trim() || landmark || 'Breakdown Location',
       issueType,
-      issueDescription: notes || serviceTitle,
+      issueDescription: notes && serviceTitle && notes !== serviceTitle ? `${serviceTitle}, Note: ${notes}` : (serviceTitle || notes || 'Emergency Roadside Breakdown'),
       urgencyLevel,
       vehicle: {
         make: vehicleModel,

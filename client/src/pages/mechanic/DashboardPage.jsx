@@ -48,6 +48,11 @@ import {
   reverseGeocode, 
   loadGoogleMaps 
 } from '../../services/locationService';
+import DispatchAlertModal from '../../components/mechanic/DispatchAlertModal';
+import {
+  subscribeToIncomingDispatches,
+  subscribeToDispatchClaimed
+} from '../../services/socket';
 
 /**
  * Creates SVG Data URI Icon for Google Maps native Marker:
@@ -113,6 +118,11 @@ export default function DashboardPage() {
   const [isOnline, setIsOnline] = useState(user?.isOnline ?? false);
 
   // ───────────────────────────────────────────────────────────────────────────
+  // 1B. INCOMING DISPATCH ALERT STATE (DAY 33 - STITCH SCREEN 10)
+  // ───────────────────────────────────────────────────────────────────────────
+  const [incomingDispatch, setIncomingDispatch] = useState(null);
+
+  // ───────────────────────────────────────────────────────────────────────────
   // 2. LIVE COMPULSORY GEOLOCATION STATE
   // ───────────────────────────────────────────────────────────────────────────
   const [coords, setCoords] = useState(null); // { latitude, longitude }
@@ -126,6 +136,11 @@ export default function DashboardPage() {
   const markerInstanceRef = useRef(null);
   const pulseCircleRef = useRef(null);
   const pulseTimerRef = useRef(null);
+
+  // Driving Route Telemetry & Directions Renderer (Screen 10 Google Maps route)
+  const [routeTelemetry, setRouteTelemetry] = useState(null); // { distance: '...', duration: '...' }
+  const directionsRendererRef = useRef(null);
+  const customerMarkerRef = useRef(null);
 
   /**
    * Fetch authenticated shift statistics from Express backend
@@ -193,6 +208,73 @@ export default function DashboardPage() {
     loadDashboardData();
     detectLiveLocation();
   }, [loadDashboardData, detectLiveLocation]);
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Real-Time Incoming Dispatch Listener (Day 33)
+  // Listens for 'new_service_request' / 'job_assigned' and 'dispatch_claimed'
+  // ───────────────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!isOnline) {
+      setIncomingDispatch(null);
+      return;
+    }
+
+    const handleIncomingDispatch = (payload) => {
+      console.log('[DashboardPage] Real-time incoming dispatch alert received:', payload);
+      if (payload && (payload.requestId || payload._id)) {
+        setIncomingDispatch(payload);
+      }
+    };
+
+    const handleDispatchClaimed = (claimedPayload) => {
+      console.log('[DashboardPage] Competing mechanic claimed request:', claimedPayload);
+      setIncomingDispatch((current) => {
+        if (!current) return null;
+        const currentId = String(current.requestId || current._id || '');
+        const claimedId = String(claimedPayload?.requestId || '');
+        if (currentId && claimedId && currentId === claimedId) {
+          return null; // Dismiss alert modal
+        }
+        return current;
+      });
+    };
+
+    const unsubscribeIncoming = subscribeToIncomingDispatches(handleIncomingDispatch);
+    const unsubscribeClaimed = subscribeToDispatchClaimed(handleDispatchClaimed);
+
+    return () => {
+      unsubscribeIncoming();
+      unsubscribeClaimed();
+    };
+  }, [isOnline]);
+
+  /**
+   * PWA Viewport Scroll Lock:
+   * When an emergency dispatch alert arrives, lock window scroll to (0,0) and disable
+   * touchAction and overflow on document and body so swiping on the screen/map never
+   * pushes the sticky navbar away or exposes a blank white gap above the map.
+   */
+  useEffect(() => {
+    if (incomingDispatch) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      const origBodyOverflow = document.body.style.overflow;
+      const origBodyTouchAction = document.body.style.touchAction;
+      const origDocOverflow = document.documentElement.style.overflow;
+      const origDocTouchAction = document.documentElement.style.touchAction;
+
+      document.body.style.overflow = 'hidden';
+      document.body.style.touchAction = 'none';
+      document.documentElement.style.overflow = 'hidden';
+      document.documentElement.style.touchAction = 'none';
+
+      return () => {
+        document.body.style.overflow = origBodyOverflow || '';
+        document.body.style.touchAction = origBodyTouchAction || '';
+        document.documentElement.style.overflow = origDocOverflow || '';
+        document.documentElement.style.touchAction = origDocTouchAction || '';
+      };
+    }
+  }, [Boolean(incomingDispatch)]);
 
   /**
    * Initialize Google Maps with Hardware-Accelerated Native Marker:
@@ -296,6 +378,145 @@ export default function DashboardPage() {
       }
     };
   }, [coords, isOnline]);
+
+  /**
+   * Real-Time Google Maps Driving Directions Route (Screen 10)
+   * Connects Mechanic Location to Customer Breakdown Location with:
+   * - Native turn-by-turn driving route polyline
+   * - Fitted map bounds displaying both points cleanly above the bottom sheet
+   * - Real Google directions driving distance and duration telemetry
+   */
+  useEffect(() => {
+    let isCancelled = false;
+
+    // If dispatch is dismissed or inactive, clean up route and re-center on mechanic
+    if (!incomingDispatch || !coords || !mapInstanceRef.current) {
+      if (directionsRendererRef.current) {
+        directionsRendererRef.current.setMap(null);
+        directionsRendererRef.current = null;
+      }
+      if (customerMarkerRef.current) {
+        customerMarkerRef.current.setMap(null);
+        customerMarkerRef.current = null;
+      }
+      setRouteTelemetry(null);
+
+      // Re-center on mechanic's location smoothly
+      if (coords && mapInstanceRef.current && window.google?.maps) {
+        mapInstanceRef.current.panTo(new window.google.maps.LatLng(coords.latitude, coords.longitude));
+        mapInstanceRef.current.setZoom(15);
+      }
+      return;
+    }
+
+    const custCoords = incomingDispatch.userCoordinates;
+    if (!custCoords || custCoords.length < 2) return;
+
+    // GeoJSON format: [longitude, latitude]
+    const [custLng, custLat] = custCoords;
+    if (typeof custLat !== 'number' || typeof custLng !== 'number') return;
+
+    const computeAndRenderRoute = async () => {
+      try {
+        const maps = await loadGoogleMaps();
+        if (isCancelled || !mapInstanceRef.current) return;
+
+        const origin = new maps.LatLng(coords.latitude, coords.longitude);
+        const destination = new maps.LatLng(custLat, custLng);
+
+        // 1. Initialize Directions Renderer if not yet created
+        if (!directionsRendererRef.current) {
+          directionsRendererRef.current = new maps.DirectionsRenderer({
+            map: mapInstanceRef.current,
+            suppressMarkers: false,
+            polylineOptions: {
+              strokeColor: '#2563EB', // Google Maps navigation blue
+              strokeWeight: 5,
+              strokeOpacity: 0.9,
+            },
+          });
+        } else {
+          directionsRendererRef.current.setMap(mapInstanceRef.current);
+        }
+
+        // 2. Request driving directions from Google Maps DirectionsService
+        const directionsService = new maps.DirectionsService();
+        directionsService.route(
+          {
+            origin,
+            destination,
+            travelMode: maps.TravelMode.DRIVING,
+          },
+          (result, status) => {
+            if (isCancelled || !mapInstanceRef.current) return;
+
+            if (status === maps.DirectionsStatus.OK && result) {
+              directionsRendererRef.current.setDirections(result);
+
+              // Extract route distance and ETA duration
+              const leg = result.routes?.[0]?.legs?.[0];
+              if (leg) {
+                setRouteTelemetry({
+                  distance: leg.distance?.text,
+                  duration: leg.duration?.text,
+                });
+              }
+
+              // Fit bounds with padding so route is visible in upper half of screen above sheet
+              if (result.routes?.[0]?.bounds) {
+                mapInstanceRef.current.fitBounds(result.routes[0].bounds, {
+                  top: 70,
+                  bottom: 340,
+                  left: 24,
+                  right: 24,
+                });
+              }
+            } else {
+              console.warn('[DashboardPage] Directions service failed or fallback:', status);
+              // Fallback: draw straight-line bounds and place customer marker
+              const bounds = new maps.LatLngBounds();
+              bounds.extend(origin);
+              bounds.extend(destination);
+              mapInstanceRef.current.fitBounds(bounds, {
+                top: 70,
+                bottom: 340,
+                left: 24,
+                right: 24,
+              });
+
+              if (!customerMarkerRef.current) {
+                customerMarkerRef.current = new maps.Marker({
+                  position: destination,
+                  map: mapInstanceRef.current,
+                  title: 'Customer Breakdown Location',
+                });
+              }
+            }
+          }
+        );
+      } catch (err) {
+        console.warn('[DashboardPage] Route computation error:', err);
+      }
+    };
+
+    computeAndRenderRoute();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [incomingDispatch, coords]);
+
+  /**
+   * Smoothly trigger Google Maps viewport resize when switching between standard radar and full-screen dispatch route
+   */
+  useEffect(() => {
+    if (mapInstanceRef.current && window.google?.maps) {
+      const resizeTimer = setTimeout(() => {
+        window.google.maps.event.trigger(mapInstanceRef.current, 'resize');
+      }, 50);
+      return () => clearTimeout(resizeTimer);
+    }
+  }, [Boolean(incomingDispatch)]);
 
   /**
    * Map Zoom Controls
@@ -407,8 +628,18 @@ export default function DashboardPage() {
   }
 
   return (
-    <div style={styles.pageWrapper}>
-      <div style={styles.container}>
+    <div style={{
+      ...styles.pageWrapper,
+      ...(incomingDispatch ? {
+        height: 'calc(100vh - 62px)',
+        maxHeight: 'calc(100vh - 62px)',
+        overflow: 'hidden',
+        padding: 0,
+        margin: 0,
+        touchAction: 'none',
+      } : {})
+    }}>
+      <div style={incomingDispatch ? styles.containerFull : styles.container}>
 
         {/* ─── COMPULSORY LOCATION MODAL (BLOCKS ON DENIAL) ────────────────── */}
         {locationPermissionDenied && (
@@ -455,80 +686,84 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ─── 1. DUTY STATUS & SLIDING TOGGLE CARD ────────────────────────── */}
-        <section style={styles.dutyCard}>
-          <div style={styles.dutyCardRow}>
-            <div>
-              <div style={styles.dutyStatusBadgeRow}>
-                <span 
-                  style={{
-                    ...styles.statusPulseDot,
-                    backgroundColor: isOnline ? '#16A34A' : '#94A3B8'
-                  }} 
-                />
-                <h1 style={styles.dutyStatusTitle}>
-                  DUTY STATUS: {isOnline ? 'ONLINE' : 'OFFLINE'}
-                </h1>
+        {/* ─── 1. DUTY STATUS & SLIDING TOGGLE CARD (Hidden during active dispatch) ─ */}
+        {!incomingDispatch && (
+          <section style={styles.dutyCard}>
+            <div style={styles.dutyCardRow}>
+              <div>
+                <div style={styles.dutyStatusBadgeRow}>
+                  <span 
+                    style={{
+                      ...styles.statusPulseDot,
+                      backgroundColor: isOnline ? '#16A34A' : '#94A3B8'
+                    }} 
+                  />
+                  <h1 style={styles.dutyStatusTitle}>
+                    DUTY STATUS: {isOnline ? 'ONLINE' : 'OFFLINE'}
+                  </h1>
+                </div>
+
+                {/* Real Detected GPS Location Readout */}
+                <div style={styles.locationReadoutRow}>
+                  <MapPin size={13} color="#64748B" style={{ flexShrink: 0 }} />
+                  <span style={styles.locationReadoutText}>
+                    {isLocating ? 'Detecting high-accuracy GPS...' : (currentAddress || 'GPS Location Locked')}
+                  </span>
+                </div>
               </div>
 
-              {/* Real Detected GPS Location Readout */}
-              <div style={styles.locationReadoutRow}>
-                <MapPin size={13} color="#64748B" style={{ flexShrink: 0 }} />
-                <span style={styles.locationReadoutText}>
-                  {isLocating ? 'Detecting high-accuracy GPS...' : (currentAddress || 'GPS Location Locked')}
+              {/* Smooth Sliding Switch */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isOnline}
+                disabled={isToggling}
+                onClick={handleToggleDuty}
+                style={{
+                  ...styles.switchTrack,
+                  backgroundColor: isOnline ? '#16A34A' : '#CBD5E1',
+                  cursor: isToggling ? 'not-allowed' : 'pointer',
+                  opacity: isToggling ? 0.7 : 1
+                }}
+                title={isOnline ? 'Go Offline' : 'Go Online'}
+              >
+                <div style={{
+                  ...styles.switchKnob,
+                  transform: isOnline ? 'translateX(24px)' : 'translateX(2px)'
+                }}>
+                  {isOnline && <Check size={12} color="#16A34A" strokeWidth={3} />}
+                </div>
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* ─── 2. LIVE MAP DISCOVERY RADAR / EMERGENCY DISPATCH ROUTE ──────── */}
+        <section style={incomingDispatch ? styles.radarCardFull : styles.radarCard}>
+          {!incomingDispatch && (
+            <div style={styles.radarHeaderRow}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Radio size={16} color="#0F172A" />
+                <h2 style={styles.radarCardTitle}>Discovery Radar</h2>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <button 
+                  onClick={detectLiveLocation} 
+                  disabled={isLocating}
+                  style={styles.reLocateBtn}
+                  title="Re-sync device GPS"
+                >
+                  <RefreshCw size={13} color="#64748B" style={isLocating ? { animation: 'rfSpin 1s linear infinite' } : {}} />
+                </button>
+                <span style={styles.neutralStatusPill}>
+                  {isOnline ? 'RADAR ACTIVE' : 'STANDBY'}
                 </span>
               </div>
             </div>
+          )}
 
-            {/* Smooth Sliding Switch */}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isOnline}
-              disabled={isToggling}
-              onClick={handleToggleDuty}
-              style={{
-                ...styles.switchTrack,
-                backgroundColor: isOnline ? '#16A34A' : '#CBD5E1',
-                cursor: isToggling ? 'not-allowed' : 'pointer',
-                opacity: isToggling ? 0.7 : 1
-              }}
-              title={isOnline ? 'Go Offline' : 'Go Online'}
-            >
-              <div style={{
-                ...styles.switchKnob,
-                transform: isOnline ? 'translateX(24px)' : 'translateX(2px)'
-              }}>
-                {isOnline && <Check size={12} color="#16A34A" strokeWidth={3} />}
-              </div>
-            </button>
-          </div>
-        </section>
-
-        {/* ─── 2. LIVE MAP DISCOVERY RADAR (STRICTLY NEUTRAL THEME) ─────────── */}
-        <section style={styles.radarCard}>
-          <div style={styles.radarHeaderRow}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Radio size={16} color="#0F172A" />
-              <h2 style={styles.radarCardTitle}>Discovery Radar</h2>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <button 
-                onClick={detectLiveLocation} 
-                disabled={isLocating}
-                style={styles.reLocateBtn}
-                title="Re-sync device GPS"
-              >
-                <RefreshCw size={13} color="#64748B" style={isLocating ? { animation: 'rfSpin 1s linear infinite' } : {}} />
-              </button>
-              <span style={styles.neutralStatusPill}>
-                {isOnline ? 'RADAR ACTIVE' : 'STANDBY'}
-              </span>
-            </div>
-          </div>
-
-          {/* Clean Map Viewport (Strictly NO Green Tint Overlays) */}
-          <div style={styles.mapContainer}>
+          {/* Clean Map Viewport (Full-screen during dispatch, compact radar in standby) */}
+          <div style={incomingDispatch ? styles.mapContainerFull : styles.mapContainer}>
             {/* Real Map Canvas DOM Target */}
             <div ref={mapRef} style={styles.mapCanvas} />
 
@@ -542,7 +777,7 @@ export default function DashboardPage() {
             )}
 
             {/* Floating Interactive Zoom Controls */}
-            <div style={styles.mapZoomControls}>
+            <div style={incomingDispatch ? styles.mapZoomControlsFull : styles.mapZoomControls}>
               <button onClick={handleZoomIn} style={styles.zoomBtn} title="Zoom In">
                 <Plus size={15} color="#0F172A" />
               </button>
@@ -555,19 +790,21 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Radar Status Footer Text (Neutral Slate Colors) */}
-          <div style={styles.radarFooterStrip}>
-            <Radio size={14} color="#64748B" />
-            <span style={styles.radarFooterText}>
-              {isOnline 
-                ? 'Radar Active • Listening for nearby roadside breakdown requests' 
-                : 'Standby • Switch duty online to receive emergency dispatches'}
-            </span>
-          </div>
+          {!incomingDispatch && (
+            <div style={styles.radarFooterStrip}>
+              <Radio size={14} color="#64748B" />
+              <span style={styles.radarFooterText}>
+                {isOnline 
+                  ? 'Radar Active • Listening for nearby roadside breakdown requests' 
+                  : 'Standby • Switch duty online to receive emergency dispatches'}
+              </span>
+            </div>
+          )}
         </section>
 
-        {/* ─── 3. TODAY'S SHIFT METRICS (3-CARD HORIZONTAL ROW) ─────────────── */}
-        <section style={styles.shiftSection}>
+        {/* ─── 3. TODAY'S SHIFT METRICS (Hidden during active dispatch) ─────── */}
+        {!incomingDispatch && (
+          <section style={styles.shiftSection}>
           <h2 style={styles.shiftSectionHeading}>Today's Shift</h2>
 
           <div style={styles.statsGrid}>
@@ -610,8 +847,20 @@ export default function DashboardPage() {
 
           </div>
         </section>
+      )}
 
       </div>
+
+      {/* ─── STITCH SCREEN 10: EMERGENCY DISPATCH ALERT MODAL (DAY 33) ──────── */}
+      {incomingDispatch && (
+        <DispatchAlertModal
+          dispatch={incomingDispatch}
+          mechanicCoords={coords}
+          routeDistance={routeTelemetry?.distance}
+          routeDuration={routeTelemetry?.duration}
+          onClose={() => setIncomingDispatch(null)}
+        />
+      )}
 
       {/* Animations */}
       <style>{`
@@ -637,6 +886,16 @@ const styles = {
   container: {
     maxWidth: '480px',
     margin: '0 auto'
+  },
+  containerFull: {
+    width: '100%',
+    height: '100%',
+    maxWidth: '480px',
+    margin: '0 auto',
+    padding: 0,
+    overflow: 'hidden',
+    position: 'relative',
+    touchAction: 'none',
   },
 
   // Modal Backdrop
@@ -830,7 +1089,7 @@ const styles = {
     transition: 'transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
   },
 
-  // 2. Radar Card
+  // 2. Radar Card (Normal compact radar)
   radarCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: '16px',
@@ -838,6 +1097,46 @@ const styles = {
     padding: '1.15rem',
     marginBottom: '1rem',
     boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
+  },
+  // 2B. Full-Screen Route Map on Emergency Dispatch
+  radarCardFull: {
+    position: 'fixed',
+    top: '62px',
+    bottom: '58px',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    width: '100%',
+    maxWidth: '480px',
+    padding: 0,
+    margin: 0,
+    backgroundColor: '#FFFFFF',
+    border: 'none',
+    borderRadius: 0,
+    boxShadow: 'none',
+    zIndex: 40,
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    touchAction: 'none',
+  },
+  mapContainerFull: {
+    position: 'relative',
+    width: '100%',
+    height: '100%',
+    borderRadius: 0,
+    overflow: 'hidden',
+    backgroundColor: '#F8FAFC',
+    border: 'none',
+    margin: 0,
+  },
+  mapZoomControlsFull: {
+    position: 'absolute',
+    top: '16px',
+    right: '16px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+    zIndex: 50,
   },
   radarHeaderRow: {
     display: 'flex',

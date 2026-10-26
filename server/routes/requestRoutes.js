@@ -46,6 +46,8 @@ const {
   createRequest,
   getRequestById,
   updateRequestStatus,
+  acceptRequest,
+  declineRequest,
   getActiveRequest,
   rateRequest,
   getUserHistory,
@@ -96,6 +98,18 @@ router.get('/mechanic/history', protect, getMechanicHistory);
  * Returns the full details, timestamps, and populated profiles for a request.
  */
 router.get('/:id', protect, getRequestById);
+
+/**
+ * PATCH /api/requests/:id/accept (Day 33)
+ * Atomically claims a pending service request for the authenticated mechanic partner.
+ */
+router.patch('/:id/accept', protect, acceptRequest);
+
+/**
+ * POST /api/requests/:id/decline (Day 33)
+ * Declines an incoming dispatch and reassigns to the next eligible nearby mechanic.
+ */
+router.post('/:id/decline', protect, declineRequest);
 
 /**
  * PATCH /api/requests/:id/status

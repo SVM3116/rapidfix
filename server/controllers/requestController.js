@@ -338,16 +338,27 @@ const createRequest = async (req, res, next) => {
     if (req.io) {
       // Notify the specific mechanics broadcasted to
       nearbyMechanics.forEach((mech) => {
-        req.io.to(`mechanic_${mech._id}`).emit('new_service_request', {
+        const dispatchPayload = {
           requestId: savedRequest._id,
           issueType: savedRequest.issueType,
+          issueDescription: savedRequest.issueDescription || '',
           address: savedRequest.userLocation.address,
+          landmark: savedRequest.userLocation.landmark || '',
           urgencyLevel: savedRequest.urgencyLevel,
-          estimatedFare,
+          estimatedFare: savedRequest.fare?.estimatedFare ?? estimatedFare,
+          laborCharge: savedRequest.fare?.fareBreakdown?.laborCharge ?? laborCharge,
+          platformFee: savedRequest.fare?.fareBreakdown?.platformFee ?? platformFee,
+          gst: savedRequest.fare?.fareBreakdown?.gst ?? gst,
+          minimumPayout: savedRequest.fare?.fareBreakdown?.laborCharge ?? laborCharge,
           vehicleSnapshot: savedRequest.vehicleSnapshot,
           vehiclePlatePhoto: savedRequest.vehiclePlatePhoto,
           createdAt: savedRequest.requestedAt,
-        });
+          userCoordinates: savedRequest.userLocation.coordinates, // [lng, lat]
+        };
+
+        // Emit both producer contract and task-sheet contract
+        req.io.to(`mechanic_${mech._id}`).emit('new_service_request', dispatchPayload);
+        req.io.to(`mechanic_${mech._id}`).emit('job_assigned', dispatchPayload);
       });
 
       // Also emit to global dispatch monitor
@@ -537,15 +548,42 @@ const updateRequestStatus = async (req, res, next) => {
           return res.status(403).json({ success: false, message: 'Only mechanics can accept service requests.' });
         }
         if (currentStatus !== 'pending') {
-          return res.status(400).json({ success: false, message: `Request is already '${currentStatus}', cannot accept.` });
+          return res.status(409).json({ success: false, message: `Request is already '${currentStatus}', cannot accept.` });
+        }
+
+        // Atomic conditional update to prevent double-acceptance race condition
+        const atomicAccepted = await ServiceRequest.findOneAndUpdate(
+          { _id: id, status: 'pending' },
+          { $set: { status: 'accepted', mechanicId: currentUserId, acceptedAt: new Date() } },
+          { new: true }
+        );
+
+        if (!atomicAccepted) {
+          return res.status(409).json({
+            success: false,
+            message: 'This service request was already claimed by another partner or cancelled.',
+          });
         }
 
         serviceRequest.mechanicId = currentUserId;
         serviceRequest.status = 'accepted';
-        serviceRequest.acceptedAt = new Date();
+        serviceRequest.acceptedAt = atomicAccepted.acceptedAt;
 
         // Mark mechanic as on-duty
         await Mechanic.findByIdAndUpdate(currentUserId, { isOnDuty: true });
+
+        // Dismiss modal for competing mechanics
+        if (req.io && serviceRequest.broadcastedTo && serviceRequest.broadcastedTo.length > 0) {
+          serviceRequest.broadcastedTo.forEach((mechId) => {
+            if (String(mechId) !== String(currentUserId)) {
+              req.io.to(`mechanic_${mechId}`).emit('dispatch_claimed', {
+                requestId: serviceRequest._id,
+                claimedBy: currentUserId,
+                reason: 'accepted_by_other',
+              });
+            }
+          });
+        }
         break;
       }
 
@@ -731,6 +769,321 @@ const updateRequestStatus = async (req, res, next) => {
     next(error);
   }
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 3b: acceptRequest (Day 33)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * PATCH /api/requests/:id/accept
+ *
+ * WHEN IS THIS CALLED?
+ * When an authenticated, verified mechanic partner taps "Accept Job" on the
+ * Stitch Screen 10 Emergency Dispatch Alert Modal.
+ *
+ * CONCURRENCY PROTECTION:
+ * Uses atomic Mongoose findOneAndUpdate with condition { _id: id, status: 'pending' }.
+ * Guarantees that if two mechanics tap Accept concurrently, exactly ONE mechanic
+ * wins the assignment. The second receives an authoritative HTTP 409 Conflict.
+ */
+const acceptRequest = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const currentUserId = req.user.id || req.user._id;
+    const userRole = req.user.role;
+
+    if (!id || !id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid Service Request ID format.',
+      });
+    }
+
+    if (userRole !== 'mechanic') {
+      return res.status(403).json({
+        success: false,
+        message: 'Only certified mechanic partners can accept service requests.',
+      });
+    }
+
+    // Verify mechanic partner status and eligibility
+    const mechanic = await Mechanic.findById(currentUserId).select('_id isVerified verificationStatus isOnline isOnDuty name phone workshopName shopName');
+    if (!mechanic) {
+      return res.status(404).json({
+        success: false,
+        message: 'Mechanic account not found.',
+      });
+    }
+
+    const isApproved = mechanic.verificationStatus === 'approved' || mechanic.isVerified === true;
+    if (!isApproved) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account is pending verification and cannot accept jobs.',
+      });
+    }
+
+    if (!mechanic.isOnline) {
+      return res.status(400).json({
+        success: false,
+        message: 'You must be online to accept dispatch jobs.',
+      });
+    }
+
+    if (mechanic.isOnDuty) {
+      return res.status(400).json({
+        success: false,
+        message: 'You are currently on duty with another active job.',
+      });
+    }
+
+    // Check request existence and current status
+    const existingReq = await ServiceRequest.findById(id).select('status broadcastedTo offeredTo mechanicId socketRoomId');
+    if (!existingReq) {
+      return res.status(404).json({
+        success: false,
+        message: 'Service request not found.',
+      });
+    }
+
+    if (existingReq.status !== 'pending') {
+      return res.status(409).json({
+        success: false,
+        message: `This service request is no longer available (current status: '${existingReq.status}').`,
+      });
+    }
+
+    // Verify mechanic was offered this request (or direct targeted assignment)
+    const offeredList = [
+      ...(existingReq.broadcastedTo || []),
+      ...(existingReq.offeredTo || [])
+    ].map((m) => String(m));
+
+    const wasOffered = offeredList.length === 0
+      || offeredList.includes(String(currentUserId))
+      || (existingReq.mechanicId && String(existingReq.mechanicId) === String(currentUserId));
+
+    if (!wasOffered) {
+      return res.status(403).json({
+        success: false,
+        message: 'Unauthorized: This request was not dispatched to your account.',
+      });
+    }
+
+    // ── ATOMIC CONDITIONAL CLAIM ───────────────────────────────────────────
+    const updatedRequest = await ServiceRequest.findOneAndUpdate(
+      {
+        _id: id,
+        status: 'pending',
+      },
+      {
+        $set: {
+          status: 'accepted',
+          mechanicId: currentUserId,
+          acceptedAt: new Date(),
+        },
+      },
+      { new: true }
+    )
+      .populate('userId', 'name phone')
+      .populate('mechanicId', 'name phone shopName workshopName trustScore');
+
+    if (!updatedRequest) {
+      return res.status(409).json({
+        success: false,
+        message: 'Job was already claimed by another partner or cancelled.',
+      });
+    }
+
+    // Mark winning mechanic on-duty
+    await Mechanic.findByIdAndUpdate(currentUserId, { isOnDuty: true });
+
+    // ── REAL-TIME SOCKET.IO NOTIFICATIONS ──────────────────────────────────
+    if (req.io) {
+      const room = updatedRequest.socketRoomId || `request_${updatedRequest._id}`;
+
+      // 1. Notify the customer tracking room that partner accepted
+      req.io.to(room).emit('request_status_updated', {
+        requestId: updatedRequest._id,
+        newStatus: 'accepted',
+        mechanic: {
+          _id: mechanic._id,
+          name: mechanic.name,
+          phone: mechanic.phone,
+          shopName: mechanic.workshopName || mechanic.shopName,
+        },
+        updatedAt: new Date(),
+      });
+
+      // 2. Dismiss dispatch alert modal for all competing mechanics
+      if (updatedRequest.broadcastedTo && updatedRequest.broadcastedTo.length > 0) {
+        updatedRequest.broadcastedTo.forEach((mechId) => {
+          if (String(mechId) !== String(currentUserId)) {
+            req.io.to(`mechanic_${mechId}`).emit('dispatch_claimed', {
+              requestId: updatedRequest._id,
+              claimedBy: currentUserId,
+              reason: 'accepted_by_other',
+            });
+          }
+        });
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Service request accepted successfully. Proceed to navigation.',
+      request: updatedRequest,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 3c: declineRequest (Day 33)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * POST /api/requests/:id/decline
+ *
+ * WHEN IS THIS CALLED?
+ * When a mechanic taps "Decline" or the 30-second countdown timer expires.
+ * Records the rejection in `rejectedBy` and automatically routes the dispatch
+ * to the next eligible partner within 15 km.
+ */
+const declineRequest = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const currentUserId = req.user.id || req.user._id;
+    const userRole = req.user.role;
+    const { reason } = req.body;
+
+    if (!id || !id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid Service Request ID format.',
+      });
+    }
+
+    if (userRole !== 'mechanic') {
+      return res.status(403).json({
+        success: false,
+        message: 'Only mechanic partners can decline requests.',
+      });
+    }
+
+    const serviceRequest = await ServiceRequest.findById(id);
+    if (!serviceRequest) {
+      return res.status(404).json({
+        success: false,
+        message: 'Service request not found.',
+      });
+    }
+
+    // Only pending requests can be declined from the dispatch modal
+    if (serviceRequest.status !== 'pending') {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot decline request in '${serviceRequest.status}' status.`,
+      });
+    }
+
+    // Record rejection if not already recorded (idempotent rejection)
+    const alreadyRejected = serviceRequest.rejectedBy.some(
+      (r) => String(r.mechanicId) === String(currentUserId)
+    );
+
+    if (!alreadyRejected) {
+      serviceRequest.rejectedBy.push({
+        mechanicId: currentUserId,
+        reason: reason || 'Declined by partner',
+        rejectedAt: new Date(),
+      });
+    }
+
+    // ── NEXT-MECHANIC REASSIGNMENT LOGIC ──────────────────────────────────
+    let nextMechanic = null;
+    const userCoords = serviceRequest.userLocation?.coordinates; // [lng, lat]
+
+    if (userCoords && Array.isArray(userCoords) && userCoords.length >= 2) {
+      const allExcludedIds = [
+        ...serviceRequest.rejectedBy.map((r) => r.mechanicId),
+        ...serviceRequest.broadcastedTo,
+      ];
+
+      const searchRadiusMeters = 15 * 1000;
+      const queryFilter = {
+        _id: { $nin: allExcludedIds },
+        currentLocation: {
+          $near: {
+            $geometry: { type: 'Point', coordinates: userCoords },
+            $maxDistance: searchRadiusMeters,
+          },
+        },
+        verificationStatus: 'approved',
+        isVerified: true,
+        isOnline: true,
+        isOnDuty: false,
+      };
+
+      if (serviceRequest.issueType && serviceRequest.issueType !== 'other') {
+        queryFilter.skills = serviceRequest.issueType;
+      }
+
+      try {
+        nextMechanic = await Mechanic.findOne(queryFilter).select('_id name phone skills currentLocation');
+      } catch (geoErr) {
+        console.warn('Reassignment query note:', geoErr.message);
+      }
+    }
+
+    if (nextMechanic) {
+      serviceRequest.broadcastedTo.push(nextMechanic._id);
+    }
+
+    await serviceRequest.save();
+
+    // Notify next mechanic via Socket.IO if found
+    if (req.io && nextMechanic) {
+      const dispatchPayload = {
+        requestId: serviceRequest._id,
+        issueType: serviceRequest.issueType,
+        issueDescription: serviceRequest.issueDescription || '',
+        address: serviceRequest.userLocation?.address || '',
+        landmark: serviceRequest.userLocation?.landmark || '',
+        urgencyLevel: serviceRequest.urgencyLevel || 'medium',
+        estimatedFare: serviceRequest.fare?.estimatedFare,
+        laborCharge: serviceRequest.fare?.fareBreakdown?.laborCharge,
+        platformFee: serviceRequest.fare?.fareBreakdown?.platformFee || 0,
+        gst: serviceRequest.fare?.fareBreakdown?.gst || 0,
+        minimumPayout: serviceRequest.fare?.fareBreakdown?.laborCharge,
+        vehicleSnapshot: serviceRequest.vehicleSnapshot,
+        vehiclePlatePhoto: serviceRequest.vehiclePlatePhoto,
+        createdAt: serviceRequest.requestedAt,
+        userCoordinates: serviceRequest.userLocation?.coordinates,
+      };
+
+      req.io.to(`mechanic_${nextMechanic._id}`).emit('new_service_request', dispatchPayload);
+      req.io.to(`mechanic_${nextMechanic._id}`).emit('job_assigned', dispatchPayload);
+    } else if (req.io && !nextMechanic) {
+      // If no other mechanics are immediately available, inform customer
+      const room = serviceRequest.socketRoomId || `request_${serviceRequest._id}`;
+      req.io.to(room).emit('dispatch_status_notice', {
+        requestId: serviceRequest._id,
+        status: 'searching',
+        message: 'Expanding search radius for certified partners...',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Request declined successfully.',
+      reassigned: !!nextMechanic,
+      nextMechanicId: nextMechanic ? nextMechanic._id : null,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONTROLLER 4: getActiveRequest
@@ -1007,6 +1360,8 @@ module.exports = {
   createRequest,
   getRequestById,
   updateRequestStatus,
+  acceptRequest,
+  declineRequest,
   getActiveRequest,
   rateRequest,
   getUserHistory,

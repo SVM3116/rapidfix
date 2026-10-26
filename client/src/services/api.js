@@ -352,6 +352,29 @@ export const requestAPI = {
   },
 
   /**
+   * Atomically accepts a pending breakdown request for the mechanic partner (Day 33).
+   *
+   * @param {string} id - Request ID
+   * @returns {Promise<{success: boolean, message: string, request: Object}>}
+   */
+  acceptRequest: async (id) => {
+    const res = await api.patch(`/requests/${id}/accept`);
+    return res.data;
+  },
+
+  /**
+   * Declines an incoming breakdown dispatch and triggers reassignment (Day 33).
+   *
+   * @param {string} id - Request ID
+   * @param {string} [reason='Declined by partner'] - Rejection reason
+   * @returns {Promise<{success: boolean, message: string, reassigned: boolean}>}
+   */
+  declineRequest: async (id, reason = 'Declined by partner') => {
+    const res = await api.post(`/requests/${id}/decline`, { reason });
+    return res.data;
+  },
+
+  /**
    * Retrieves paginated breakdown history for the vehicle owner.
    *
    * @param {number} [page=1]

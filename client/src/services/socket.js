@@ -300,6 +300,70 @@ export const unsubscribeFromStatusUpdates = (callback) => {
   }
 };
 
+/**
+ * Subscribes to real-time incoming breakdown dispatch alerts.
+ * Listens for both 'new_service_request' (producer contract) and 'job_assigned' (task-sheet contract).
+ *
+ * @param {Function} callback - Handler receiving dispatch payload: { requestId, issueType, address, landmark, estimatedFare, minimumPayout, vehicleSnapshot, ... }
+ * @returns {Function} Unsubscribe cleanup function
+ */
+export const subscribeToIncomingDispatches = (callback) => {
+  const socket = getSocket();
+  if (!socket) return () => {};
+
+  socket.on('new_service_request', callback);
+  socket.on('job_assigned', callback);
+
+  return () => {
+    if (socketInstance) {
+      socketInstance.off('new_service_request', callback);
+      socketInstance.off('job_assigned', callback);
+    }
+  };
+};
+
+/**
+ * Unsubscribes a specific listener from incoming dispatch alerts.
+ *
+ * @param {Function} callback
+ */
+export const unsubscribeFromIncomingDispatches = (callback) => {
+  if (socketInstance) {
+    socketInstance.off('new_service_request', callback);
+    socketInstance.off('job_assigned', callback);
+  }
+};
+
+/**
+ * Subscribes to dispatch claimed notifications (when another competing partner wins the job).
+ *
+ * @param {Function} callback - Handler receiving claimed payload: { requestId, claimedBy, reason }
+ * @returns {Function} Unsubscribe cleanup function
+ */
+export const subscribeToDispatchClaimed = (callback) => {
+  const socket = getSocket();
+  if (!socket) return () => {};
+
+  socket.on('dispatch_claimed', callback);
+
+  return () => {
+    if (socketInstance) {
+      socketInstance.off('dispatch_claimed', callback);
+    }
+  };
+};
+
+/**
+ * Unsubscribes a specific listener from dispatch claimed events.
+ *
+ * @param {Function} callback
+ */
+export const unsubscribeFromDispatchClaimed = (callback) => {
+  if (socketInstance) {
+    socketInstance.off('dispatch_claimed', callback);
+  }
+};
+
 export default {
   getSocket,
   connectSocket,
@@ -311,4 +375,8 @@ export default {
   unsubscribeFromLocationUpdates,
   subscribeToStatusUpdates,
   unsubscribeFromStatusUpdates,
+  subscribeToIncomingDispatches,
+  unsubscribeFromIncomingDispatches,
+  subscribeToDispatchClaimed,
+  unsubscribeFromDispatchClaimed,
 };

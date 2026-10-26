@@ -127,8 +127,18 @@ export default function TrackingPage() {
         return {
           ...prev,
           status: data.newStatus || prev.status,
+          ...(data.mechanic ? { mechanicId: data.mechanic } : {}),
         };
       });
+
+      // If accepted, refresh complete populated request details
+      if (data.newStatus === 'accepted') {
+        requestAPI.getRequestById(requestId).then((res) => {
+          if (isSubscribed && res?.request) {
+            setActiveRequest(res.request);
+          }
+        }).catch((err) => console.warn('[TrackingPage] Re-fetch note:', err.message));
+      }
     });
 
     return () => {
@@ -150,9 +160,10 @@ export default function TrackingPage() {
       return;
     }
 
-    // Extract customer coordinates
-    const custCoords = activeRequest.location?.coordinates
-      ? { lat: activeRequest.location.coordinates[1], lng: activeRequest.location.coordinates[0] }
+    // Extract customer coordinates (from MongoDB GeoJSON userLocation or location [lng, lat] or lat/lng props)
+    const rawCustCoords = activeRequest.userLocation?.coordinates || activeRequest.location?.coordinates;
+    const custCoords = Array.isArray(rawCustCoords) && rawCustCoords.length >= 2
+      ? { lat: rawCustCoords[1], lng: rawCustCoords[0] }
       : (activeRequest.latitude && activeRequest.longitude)
       ? { lat: activeRequest.latitude, lng: activeRequest.longitude }
       : null;
@@ -202,6 +213,7 @@ export default function TrackingPage() {
 
   // Determine truthful ETA badge text
   const getEtaBadgeText = () => {
+    if (activeRequest?.status === 'pending') return 'Awaiting partner acceptance…';
     if (activeRequest?.status === 'completed') return 'Repair Completed';
     if (activeRequest?.status === 'cancelled') return 'Job Cancelled';
     if (isCalculatingEta) return 'Calculating route…';
@@ -231,6 +243,32 @@ export default function TrackingPage() {
           <p style={styles.subtitle}>
             Live GPS polyline, 60fps moving mechanic telemetry, and dynamic arrival handshake verification PIN.
           </p>
+
+          {/* Pending Dispatch Waiting Notice */}
+          {activeRequest?.status === 'pending' && (
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '6px 14px',
+              borderRadius: '9999px',
+              backgroundColor: '#FEF3C7',
+              border: '1px solid #FDE68A',
+              color: '#92400E',
+              fontSize: '12px',
+              fontWeight: 700,
+              marginTop: '4px'
+            }}>
+              <span style={{
+                width: '8px',
+                height: '8px',
+                borderRadius: '50%',
+                backgroundColor: '#D97706',
+                animation: 'rfPulse 1.5s ease-in-out infinite'
+              }} />
+              <span>Broadcast Active: Notifying nearby verified mechanics...</span>
+            </div>
+          )}
         </div>
 
         {/* Responsive 2-Column Split: PIN Code Card + Route & Quick Chat */}
