@@ -738,6 +738,197 @@ const deleteSavedAddress = async (req, res, next) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 11: getSavedVehicles (Day 26 - Customer Garage)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * GET /api/auth/vehicles
+ * Returns all saved vehicles for the authenticated user/customer.
+ */
+const getSavedVehicles = async (req, res, next) => {
+  try {
+    const { id } = req.user;
+    const user = await User.findById(id).select('vehicles');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    res.status(200).json({
+      success: true,
+      vehicles: user.vehicles || [],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 12: addSavedVehicle (Day 26 - Customer Garage)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * POST /api/auth/vehicles
+ * Adds a new vehicle to the customer's saved garage in MongoDB.
+ * Body: { make, model, year, color, registrationNo, fuelType, isDefault }
+ */
+const addSavedVehicle = async (req, res, next) => {
+  try {
+    const { id } = req.user;
+    const { make, model, year, color, registrationNo, fuelType, category, isDefault } = req.body;
+
+    if (!make || !make.trim()) {
+      return res.status(400).json({ success: false, message: 'Vehicle make/brand is required (e.g. Hyundai, Honda)' });
+    }
+    if (!model || !model.trim()) {
+      return res.status(400).json({ success: false, message: 'Vehicle model is required (e.g. Creta, Activa)' });
+    }
+    if (!year || isNaN(Number(year))) {
+      return res.status(400).json({ success: false, message: 'Valid manufacturing year is required' });
+    }
+    if (!registrationNo || !registrationNo.trim()) {
+      return res.status(400).json({ success: false, message: 'Registration number plate is required' });
+    }
+
+    const cleanRegNo = registrationNo.trim().toUpperCase().replace(/\s+/g, '-');
+    const validFuelTypes = ['petrol', 'diesel', 'electric', 'cng', 'hybrid'];
+    const cleanFuel = (fuelType && validFuelTypes.includes(fuelType.toLowerCase()))
+      ? fuelType.toLowerCase()
+      : 'petrol';
+
+    const validCategories = ['car', 'suv', 'bike', 'scooter', 'other'];
+    const cleanCategory = (category && validCategories.includes(category.toLowerCase()))
+      ? category.toLowerCase()
+      : 'car';
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found' });
+    }
+
+    // Check duplicate registration number plate within this user's garage
+    const isDuplicate = (user.vehicles || []).some(
+      (v) => v.registrationNo && v.registrationNo.toUpperCase() === cleanRegNo
+    );
+    if (isDuplicate) {
+      return res.status(400).json({
+        success: false,
+        message: `Vehicle with registration plate '${cleanRegNo}' already exists in your garage.`,
+      });
+    }
+
+    // Determine default status: if user has no vehicles yet or explicitly requests default
+    const shouldBeDefault = Boolean(isDefault) || (user.vehicles || []).length === 0;
+
+    if (shouldBeDefault && user.vehicles && user.vehicles.length > 0) {
+      user.vehicles.forEach((v) => {
+        v.isDefault = false;
+      });
+    }
+
+    const newVehicle = {
+      make: make.trim(),
+      model: model.trim(),
+      year: Number(year),
+      color: color ? color.trim() : '',
+      registrationNo: cleanRegNo,
+      fuelType: cleanFuel,
+      category: cleanCategory,
+      isDefault: shouldBeDefault,
+    };
+
+    user.vehicles.push(newVehicle);
+    await user.save();
+
+    res.status(201).json({
+      success: true,
+      message: 'Vehicle added to garage successfully',
+      vehicles: user.vehicles,
+      vehicle: user.vehicles[user.vehicles.length - 1],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 13: setDefaultVehicle (Day 26 - Customer Garage)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * PATCH /api/auth/vehicles/:vehicleId/default
+ * Sets a specific vehicle as the primary default in the garage.
+ */
+const setDefaultVehicle = async (req, res, next) => {
+  try {
+    const { id } = req.user;
+    const { vehicleId } = req.params;
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found' });
+    }
+
+    const targetVehicle = user.vehicles.id(vehicleId);
+    if (!targetVehicle) {
+      return res.status(404).json({ success: false, message: 'Vehicle not found in your garage' });
+    }
+
+    user.vehicles.forEach((v) => {
+      v.isDefault = v._id.toString() === vehicleId;
+    });
+
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: `'${targetVehicle.make} ${targetVehicle.model}' is now your default vehicle`,
+      vehicles: user.vehicles,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 14: deleteSavedVehicle (Day 26 - Customer Garage)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * DELETE /api/auth/vehicles/:vehicleId
+ * Removes a vehicle from the customer's saved garage.
+ */
+const deleteSavedVehicle = async (req, res, next) => {
+  try {
+    const { id } = req.user;
+    const { vehicleId } = req.params;
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found' });
+    }
+
+    const targetVehicle = user.vehicles.id(vehicleId);
+    if (!targetVehicle) {
+      return res.status(404).json({ success: false, message: 'Vehicle not found in your garage' });
+    }
+
+    const wasDefault = targetVehicle.isDefault;
+    user.vehicles = user.vehicles.filter((v) => v._id.toString() !== vehicleId);
+
+    // If the deleted vehicle was default and others remain, designate the first one as default
+    if (wasDefault && user.vehicles.length > 0) {
+      user.vehicles[0].isDefault = true;
+    }
+
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Vehicle removed from garage',
+      vehicles: user.vehicles,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // EXPORT ALL CONTROLLERS
 // ─────────────────────────────────────────────────────────────────────────────
 module.exports = {
@@ -751,4 +942,8 @@ module.exports = {
   getSavedAddresses,
   addSavedAddress,
   deleteSavedAddress,
+  getSavedVehicles,
+  addSavedVehicle,
+  setDefaultVehicle,
+  deleteSavedVehicle,
 };

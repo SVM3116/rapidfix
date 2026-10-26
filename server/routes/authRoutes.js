@@ -43,6 +43,10 @@ const {
   getSavedAddresses,
   addSavedAddress,
   deleteSavedAddress,
+  getSavedVehicles,
+  addSavedVehicle,
+  setDefaultVehicle,
+  deleteSavedVehicle,
 } = require('../controllers/authController');
 
 // Auth middleware — verifies JWT before allowing access to protected routes
@@ -153,6 +157,18 @@ router.put('/profile', protect, updateProfile);
 router.get('/addresses', protect, getSavedAddresses);
 router.post('/addresses', protect, addSavedAddress);
 router.delete('/addresses/:addressId', protect, deleteSavedAddress);
+
+/**
+ * Saved Vehicles & Customer Garage API (Day 26 - Stitch Screen 7)
+ * GET    /api/auth/vehicles
+ * POST   /api/auth/vehicles
+ * PATCH  /api/auth/vehicles/:vehicleId/default
+ * DELETE /api/auth/vehicles/:vehicleId
+ */
+router.get('/vehicles', protect, getSavedVehicles);
+router.post('/vehicles', protect, addSavedVehicle);
+router.patch('/vehicles/:vehicleId/default', protect, setDefaultVehicle);
+router.delete('/vehicles/:vehicleId', protect, deleteSavedVehicle);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EXPORT

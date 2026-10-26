@@ -796,6 +796,188 @@ const getMechanicDashboard = async (req, res, next) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER: getMechanicEarningsLedger (Day 26 - Stitch Screen 13)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * GET /api/mechanics/earnings
+ *
+ * Scoped strictly to the authenticated mechanic partner.
+ * Returns:
+ * - 7-day daily earnings bar chart data (with 0-fill for days without jobs)
+ * - Financial performance breakdown (Gross GMV, Base labor, Parts, Platform fee, GST, Net payout)
+ * - Weekly settlement batch history derived from completed services
+ */
+const getMechanicEarningsLedger = async (req, res, next) => {
+  try {
+    const currentUserId = req.user.id || req.user._id;
+
+    let mechanic = await Mechanic.findById(currentUserId);
+    if (!mechanic && req.user.phone) {
+      mechanic = await Mechanic.findOne({ phone: req.user.phone });
+    }
+
+    if (!mechanic) {
+      return res.status(404).json({
+        success: false,
+        message: 'Mechanic profile not found for this user account',
+      });
+    }
+
+    // Fetch all completed jobs for this mechanic
+    const completedJobs = await ServiceRequest.find({
+      mechanicId: mechanic._id,
+      status: 'completed',
+    })
+      .populate('userId', 'name phone')
+      .sort({ completedAt: -1, createdAt: -1 });
+
+    // 1. Build 7-day daily aggregation window (6 days ago to today)
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const now = new Date();
+    const sevenDayData = [];
+
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const nextD = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i + 1);
+
+      const dayJobs = completedJobs.filter((job) => {
+        const jobDate = job.completedAt ? new Date(job.completedAt) : new Date(job.createdAt);
+        return jobDate >= d && jobDate < nextD;
+      });
+
+      const dayGross = dayJobs.reduce((sum, j) => {
+        const amt = (j.fare && (j.fare.finalFare ?? j.fare.totalFare ?? j.fare.estimatedFare)) || 0;
+        return sum + Number(amt);
+      }, 0);
+
+      const dayNet = dayJobs.reduce((sum, j) => {
+        const labor = (j.fare && j.fare.fareBreakdown && j.fare.fareBreakdown.laborCharge) || 0;
+        const parts = (j.fare && j.fare.fareBreakdown && j.fare.fareBreakdown.partsCharge) || 0;
+        return sum + (labor + parts);
+      }, 0);
+
+      sevenDayData.push({
+        date: d.toISOString().split('T')[0],
+        dayName: dayNames[d.getDay()],
+        dayNumber: d.getDate(),
+        month: d.toLocaleString('en-US', { month: 'short' }),
+        gross: Math.round(dayGross * 100) / 100,
+        net: Math.round(dayNet * 100) / 100,
+        jobsCount: dayJobs.length,
+      });
+    }
+
+    // 2. Aggregate lifetime financial breakdown
+    let totalGrossGMV = 0;
+    let totalBaseLabor = 0;
+    let totalParts = 0;
+    let totalPlatformFees = 0;
+    let totalGst = 0;
+    let totalTips = 0;
+    let totalSettled = 0;
+    let totalPendingPayout = 0;
+
+    completedJobs.forEach((job) => {
+      const gross = (job.fare && (job.fare.finalFare ?? job.fare.totalFare ?? job.fare.estimatedFare)) || 0;
+      const labor = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.laborCharge) || 0;
+      const parts = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.partsCharge) || 0;
+      const fee = (job.fare && job.fare.fareBreakdown && (job.fare.fareBreakdown.platformFee || job.fare.fareBreakdown.convenienceFee)) || 0;
+      const gst = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.gst) || 0;
+      const tip = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.tip) || 0;
+
+      totalGrossGMV += Number(gross);
+      totalBaseLabor += Number(labor);
+      totalParts += Number(parts);
+      totalPlatformFees += Number(fee);
+      totalGst += Number(gst);
+      totalTips += Number(tip);
+
+      const netJob = labor + parts + tip;
+      if (job.fare && job.fare.paymentStatus === 'paid') {
+        totalSettled += netJob;
+      } else {
+        totalPendingPayout += netJob;
+      }
+    });
+
+    const netPartnerEarnings = totalBaseLabor + totalParts + totalTips;
+
+    // 3. Weekly settlement cycle history
+    // Group completed jobs by calendar week starting on Monday
+    const settlementsByWeek = {};
+    completedJobs.forEach((job) => {
+      const jobDate = job.completedAt ? new Date(job.completedAt) : new Date(job.createdAt);
+      // Determine Monday of the week
+      const day = jobDate.getDay();
+      const diff = jobDate.getDate() - day + (day === 0 ? -6 : 1);
+      const monday = new Date(new Date(jobDate).setDate(diff));
+      monday.setHours(0, 0, 0, 0);
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      sunday.setHours(23, 59, 59, 999);
+
+      const weekKey = `${monday.getFullYear()}-W${Math.ceil(monday.getDate() / 7)}`;
+      const periodLabel = `${monday.getDate()} ${monday.toLocaleString('en-US', { month: 'short' })} - ${sunday.getDate()} ${sunday.toLocaleString('en-US', { month: 'short' })} ${sunday.getFullYear()}`;
+
+      if (!settlementsByWeek[weekKey]) {
+        settlementsByWeek[weekKey] = {
+          cycleId: `SETTLE-${weekKey}`,
+          period: periodLabel,
+          weekStart: monday,
+          weekEnd: sunday,
+          grossEarnings: 0,
+          platformDeductions: 0,
+          netPayout: 0,
+          jobsCount: 0,
+          status: 'PENDING_CYCLE',
+          settlementRef: 'PENDING_BANK_BATCH',
+        };
+      }
+
+      const gross = (job.fare && (job.fare.finalFare ?? job.fare.totalFare ?? job.fare.estimatedFare)) || 0;
+      const fee = (job.fare && job.fare.fareBreakdown && (job.fare.fareBreakdown.platformFee || job.fare.fareBreakdown.convenienceFee)) || 0;
+      const labor = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.laborCharge) || 0;
+      const parts = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.partsCharge) || 0;
+
+      settlementsByWeek[weekKey].grossEarnings += Number(gross);
+      settlementsByWeek[weekKey].platformDeductions += Number(fee);
+      settlementsByWeek[weekKey].netPayout += (labor + parts);
+      settlementsByWeek[weekKey].jobsCount += 1;
+    });
+
+    const weeklySettlements = Object.values(settlementsByWeek).sort((a, b) => b.weekStart - a.weekStart);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        mechanic: {
+          _id: mechanic._id,
+          name: mechanic.name,
+          workshopName: mechanic.workshopName || mechanic.shopName,
+          phone: mechanic.phone,
+        },
+        chart7Days: sevenDayData,
+        performance: {
+          grossGMV: Math.round(totalGrossGMV * 100) / 100,
+          baseLaborEarnings: Math.round(totalBaseLabor * 100) / 100,
+          partsRevenue: Math.round(totalParts * 100) / 100,
+          platformCommission: Math.round(totalPlatformFees * 100) / 100,
+          statutoryGst: Math.round(totalGst * 100) / 100,
+          customerTips: Math.round(totalTips * 100) / 100,
+          netPayout: Math.round(netPartnerEarnings * 100) / 100,
+          paidOut: Math.round(totalSettled * 100) / 100,
+          pendingPayout: Math.round(totalPendingPayout * 100) / 100,
+          totalCompletedJobs: completedJobs.length,
+        },
+        weeklySettlements,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // EXPORT
 // ─────────────────────────────────────────────────────────────────────────────
 module.exports = {
@@ -805,4 +987,5 @@ module.exports = {
   updateLocation,
   updateStatus,
   getMechanicDashboard,
+  getMechanicEarningsLedger,
 };

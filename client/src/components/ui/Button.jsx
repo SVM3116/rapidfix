@@ -15,7 +15,7 @@
  *      52px height for 'lg') so drivers in distress on the highway with gloves
  *      or wet screens never miss-tap.
  * 2. Visual Hierarchy (Swiggy / Zomato Clean Aesthetics):
- *    - 'primary': High-contrast Roadside Amber (#EA580C) with subtle warm shadow.
+ *    - 'primary': High-contrast Midnight Slate Navy (#0F172A) with subtle shadow.
  *    - 'secondary': Clean white card background with 1px slate hairline border.
  *    - 'danger': Urgent red (#DC2626) dedicated strictly to SOS emergency dispatches.
  *    - 'success': Emerald green (#059669) for verified payments & job approvals.

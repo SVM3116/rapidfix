@@ -39,7 +39,6 @@
  * ├───────────────────────────┼──────────────────────────────┼──────────────┤
  * │ COMMON & STATUTORY        │                              │              │
  * │ • IRDAI Insurance Dossier │ /invoice/:id                 │ Tax Invoice  │
- * │ • Design System Showcase  │ /design-system               │ Tokens Live  │
  * │ • 404 Fallback View       │ *                            │ Not Found    │
  * └───────────────────────────┴──────────────────────────────┴──────────────┘
  * ============================================================================
@@ -88,9 +87,22 @@ import AdminLoginPage from './pages/admin/AdminLoginPage';
 // 4. COMMON & STATUTORY PAGE IMPORTS
 // ─────────────────────────────────────────────────────────────────────────────
 import TaxInvoicePage from './pages/common/TaxInvoicePage';
-import DesignSystemPage from './pages/common/DesignSystemPage';
 import NotFoundPage from './pages/common/NotFoundPage';
-import RoleRoute from './components/auth/RoleRoute';
+import ProtectedRoute from './components/common/ProtectedRoute';
+import MobileContainer from './components/ui/MobileContainer';
+
+/**
+ * MobileLayout: PWA Mobile-First Viewport Frame
+ * Centers mobile screens (max-width 480px) on desktop with ambient drop shadow,
+ * and stretches fluidly to 100% on mobile devices.
+ */
+function MobileLayout({ children, maxWidth = '480px' }) {
+  return (
+    <MobileContainer maxWidth={maxWidth}>
+      {children}
+    </MobileContainer>
+  );
+}
 
 /**
  * Root Application Component
@@ -108,9 +120,6 @@ export default function App() {
           {/* Primary Viewport Routing Area */}
           <main style={styles.mainContent}>
             <Routes>
-              {/* Design System Tokens Showcase (Interactive Gallery) */}
-              <Route path="/design-system" element={<DesignSystemPage />} />
-
               {/* ─── Public Authentication Routes ───────────────────────────── */}
               <Route path="/" element={<LoginPage />} />
               <Route path="/login" element={<Navigate to="/" replace />} />
@@ -120,57 +129,77 @@ export default function App() {
               <Route
                 path="/services"
                 element={
-                  <RoleRoute allowedRoles={['customer', 'user']}>
-                    <ServicesPage />
-                  </RoleRoute>
+                  <ProtectedRoute allowedRoles={['customer', 'user']}>
+                    <MobileLayout>
+                      <ServicesPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/book-mechanic"
                 element={
-                  <RoleRoute allowedRoles={['customer', 'user']}>
-                    <BookMechanicPage />
-                  </RoleRoute>
+                  <ProtectedRoute allowedRoles={['customer', 'user']}>
+                    <MobileLayout>
+                      <BookMechanicPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/request/confirm"
                 element={
-                  <RoleRoute allowedRoles={['customer', 'user']}>
-                    <ConfirmPage />
-                  </RoleRoute>
+                  <ProtectedRoute allowedRoles={['customer', 'user']}>
+                    <MobileLayout>
+                      <ConfirmPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/request/radar"
                 element={
-                  <RoleRoute allowedRoles={['customer', 'user']}>
-                    <RadarPage />
-                  </RoleRoute>
+                  <ProtectedRoute allowedRoles={['customer', 'user']}>
+                    <MobileLayout>
+                      <RadarPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/tracking/:id"
                 element={
-                  <RoleRoute allowedRoles={['customer', 'user']}>
-                    <TrackingPage />
-                  </RoleRoute>
+                  <ProtectedRoute allowedRoles={['customer', 'user']}>
+                    <MobileLayout>
+                      <TrackingPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/request/:id/bill"
                 element={
-                  <RoleRoute allowedRoles={['customer', 'user']}>
-                    <BillPage />
-                  </RoleRoute>
+                  <ProtectedRoute allowedRoles={['customer', 'user']}>
+                    <MobileLayout>
+                      <BillPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/history"
                 element={
-                  <RoleRoute allowedRoles={['customer', 'user']}>
+                  <ProtectedRoute allowedRoles={['customer', 'user']}>
                     <HistoryPage />
-                  </RoleRoute>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/garage"
+                element={
+                  <ProtectedRoute allowedRoles={['customer', 'user']}>
+                    <HistoryPage />
+                  </ProtectedRoute>
                 }
               />
 
@@ -178,49 +207,59 @@ export default function App() {
               <Route
                 path="/mechanic/kyc"
                 element={
-                  <RoleRoute allowedRoles={['mechanic']}>
-                    <KYCPage />
-                  </RoleRoute>
+                  <ProtectedRoute allowedRoles={['mechanic']}>
+                    <MobileLayout>
+                      <KYCPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/mechanic/dashboard"
                 element={
-                  <RoleRoute allowedRoles={['mechanic']} requireApprovedMechanic>
-                    <DashboardPage />
-                  </RoleRoute>
+                  <ProtectedRoute allowedRoles={['mechanic']} requireApprovedMechanic>
+                    <MobileLayout>
+                      <DashboardPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/mechanic/alert"
                 element={
-                  <RoleRoute allowedRoles={['mechanic']} requireApprovedMechanic>
-                    <AlertPage />
-                  </RoleRoute>
+                  <ProtectedRoute allowedRoles={['mechanic']} requireApprovedMechanic>
+                    <MobileLayout>
+                      <AlertPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/mechanic/nav/:id"
                 element={
-                  <RoleRoute allowedRoles={['mechanic']} requireApprovedMechanic>
-                    <NavigationPage />
-                  </RoleRoute>
+                  <ProtectedRoute allowedRoles={['mechanic']} requireApprovedMechanic>
+                    <MobileLayout>
+                      <NavigationPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/mechanic/job/:id"
                 element={
-                  <RoleRoute allowedRoles={['mechanic']} requireApprovedMechanic>
-                    <ActiveRepairPage />
-                  </RoleRoute>
+                  <ProtectedRoute allowedRoles={['mechanic']} requireApprovedMechanic>
+                    <MobileLayout>
+                      <ActiveRepairPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/mechanic/earnings"
                 element={
-                  <RoleRoute allowedRoles={['mechanic']} requireApprovedMechanic>
+                  <ProtectedRoute allowedRoles={['mechanic']} requireApprovedMechanic>
                     <EarningsPage />
-                  </RoleRoute>
+                  </ProtectedRoute>
                 }
               />
 
@@ -228,25 +267,25 @@ export default function App() {
               <Route
                 path="/admin"
                 element={
-                  <RoleRoute allowedRoles={['admin']}>
+                  <ProtectedRoute allowedRoles={['admin']}>
                     <AdminOverviewPage />
-                  </RoleRoute>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/admin/kyc"
                 element={
-                  <RoleRoute allowedRoles={['admin']}>
+                  <ProtectedRoute allowedRoles={['admin']}>
                     <AdminKYCPage />
-                  </RoleRoute>
+                  </ProtectedRoute>
                 }
               />
               <Route
                 path="/admin/dispatches"
                 element={
-                  <RoleRoute allowedRoles={['admin']}>
+                  <ProtectedRoute allowedRoles={['admin']}>
                     <AdminDispatchesPage />
-                  </RoleRoute>
+                  </ProtectedRoute>
                 }
               />
 

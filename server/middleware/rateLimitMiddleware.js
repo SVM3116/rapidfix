@@ -26,12 +26,15 @@ const rateLimit = require('express-rate-limit');
 // Applied to all /api/ endpoints to prevent server resource exhaustion
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes window
-  max: 100, // Limit each IP to 100 requests per windowMs
+  max: process.env.NODE_ENV === 'development' ? 5000 : 100, // 5000 in dev so polling & tabs don't throttle; 100 in prod
   standardHeaders: true, // Return standard `RateLimit-*` headers
   legacyHeaders: false, // Disable the `X-RateLimit-*` headers
   skip: (req) => {
     // Skip rate limiting during automated test suites or on health check
-    return process.env.NODE_ENV === 'test' || req.path === '/health';
+    if (process.env.NODE_ENV === 'test' || req.path === '/health') return true;
+    // Administrative command operations & live dispatch monitoring shouldn't be throttled
+    if (req.originalUrl && req.originalUrl.includes('/api/admin')) return true;
+    return false;
   },
   handler: (req, res, next, options) => {
     res.status(options.statusCode).json({

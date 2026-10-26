@@ -216,7 +216,63 @@ export const authAPI = {
   deleteSavedAddress: async (addressId) => {
     const res = await api.delete(`/auth/addresses/${addressId}`);
     return res.data;
+  },
+
+  /**
+   * Retrieves user's saved vehicles garage (Day 26 - Stitch Screen 7).
+   *
+   * @returns {Promise<{success: boolean, vehicles: Array}>}
+   */
+  getSavedVehicles: async () => {
+    const res = await api.get('/auth/vehicles');
+    return res.data;
+  },
+
+  /**
+   * Adds a new vehicle to customer garage.
+   *
+   * @param {Object} data - { make, model, year, color, registrationNo, fuelType, isDefault }
+   * @returns {Promise<{success: boolean, message: string, vehicles: Array, vehicle: Object}>}
+   */
+  addSavedVehicle: async (data) => {
+    const res = await api.post('/auth/vehicles', data);
+    return res.data;
+  },
+
+  /**
+   * Designates a vehicle as the primary default in the garage.
+   *
+   * @param {string} vehicleId
+   * @returns {Promise<{success: boolean, message: string, vehicles: Array}>}
+   */
+  setDefaultVehicle: async (vehicleId) => {
+    const res = await api.patch(`/auth/vehicles/${vehicleId}/default`);
+    return res.data;
+  },
+
+  /**
+   * Removes a vehicle from the customer garage.
+   *
+   * @param {string} vehicleId
+   * @returns {Promise<{success: boolean, message: string, vehicles: Array}>}
+   */
+  deleteSavedVehicle: async (vehicleId) => {
+    const res = await api.delete(`/auth/vehicles/${vehicleId}`);
+    return res.data;
   }
+};
+
+/**
+ * Dedicated USER API NAMESPACE for Customer Assets & Garage Operations
+ */
+export const userAPI = {
+  getVehicles: authAPI.getSavedVehicles,
+  addVehicle: authAPI.addSavedVehicle,
+  setDefaultVehicle: authAPI.setDefaultVehicle,
+  deleteVehicle: authAPI.deleteSavedVehicle,
+  getAddresses: authAPI.getSavedAddresses,
+  addAddress: authAPI.addSavedAddress,
+  deleteAddress: authAPI.deleteSavedAddress,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -417,6 +473,17 @@ export const mechanicAPI = {
    */
   getKYCStatus: async () => {
     const res = await api.get('/auth/me');
+    return res.data;
+  },
+
+  /**
+   * Retrieves the authenticated mechanic's 7-day daily earnings bar chart,
+   * performance breakdown, and weekly settlements (Day 26 - Stitch Screen 13).
+   *
+   * @returns {Promise<{success: boolean, data: { chart7Days: Array, performance: Object, weeklySettlements: Array }}>}
+   */
+  getEarningsLedger: async () => {
+    const res = await api.get('/mechanics/earnings');
     return res.data;
   }
 };

@@ -164,7 +164,7 @@ const createRequest = async (req, res, next) => {
       year: vehicleInput.year || undefined,
       color: vehicleInput.color || '',
       registrationNo: (vehicleInput.registrationNo || req.body.registrationNo || req.body.vehicleNumber || '').toUpperCase().trim(),
-      vehicleCategory: vehicleInput.vehicleCategory || req.body.vehicleCategory || req.body.vehicleId || 'bike',
+      vehicleCategory: vehicleInput.category || vehicleInput.vehicleCategory || req.body.category || req.body.vehicleCategory || 'car',
       vehiclePlatePhoto: vehicleInput.vehiclePlatePhoto || req.body.vehiclePlatePhoto || null,
       fuelType: vehicleInput.fuelType || 'petrol',
     };
@@ -179,6 +179,7 @@ const createRequest = async (req, res, next) => {
         vehicleSnapshot.color = vehicleSnapshot.color || defaultVehicle.color || '';
         vehicleSnapshot.registrationNo = vehicleSnapshot.registrationNo || (defaultVehicle.registrationNo || '').toUpperCase().trim();
         vehicleSnapshot.fuelType = vehicleSnapshot.fuelType || defaultVehicle.fuelType || 'petrol';
+        vehicleSnapshot.vehicleCategory = defaultVehicle.category || vehicleSnapshot.vehicleCategory || 'car';
       }
     }
 

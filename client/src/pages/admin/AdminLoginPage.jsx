@@ -242,7 +242,7 @@ export default function AdminLoginPage() {
                       setEmail(e.target.value);
                       setErrorMessage('');
                     }}
-                    placeholder="e.g. admin@rapidfix.in"
+                    placeholder="e.g. svmmdrpu@gmail.com"
                     required
                     style={styles.textInputField}
                     autoFocus

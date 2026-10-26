@@ -89,6 +89,14 @@ const VehicleSchema = new mongoose.Schema({
     default: 'petrol',
   },
 
+  category: {
+    type: String,
+    enum: ['car', 'suv', 'bike', 'scooter', 'other'],
+    default: 'car',
+    lowercase: true,
+    trim: true,
+  },
+
   isDefault: {
     type: Boolean,
     default: false,

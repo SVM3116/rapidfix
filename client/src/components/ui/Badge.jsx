@@ -59,12 +59,18 @@ export default function Badge({
           border: '1px solid #BBF7D0',
           dotColor: 'var(--success)'
         };
-      case 'safety':
       case 'warning':
+        return {
+          backgroundColor: '#FEF3C7',
+          color: '#92400E',
+          border: '1px solid #FDE68A',
+          dotColor: '#D97706'
+        };
+      case 'safety':
         return {
           backgroundColor: 'var(--safety-soft)',
           color: 'var(--safety-strong)',
-          border: '1px solid #BFDBFE',
+          border: '1px solid #BAE6FD',
           dotColor: 'var(--safety)'
         };
       case 'danger':

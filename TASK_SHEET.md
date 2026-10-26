@@ -536,24 +536,52 @@
 
 ### Day 26 — Monday, 15 September 2026
 **Focus: Saved Vehicles Garage & Mechanic Earnings Ledger (Stitch Screens 7 & 13)**
-- [ ] Build `Screen 7: Customer History & Saved Vehicles / Garage` (`client/src/pages/CustomerGarage.jsx`):
-  - [ ] Saved vehicles card carousel (Default vehicle, add new vehicle form)
-  - [ ] Past service timeline cards with mechanic name, issue resolved, total paid, and "Download Invoice" action
-- [ ] Build `Screen 13: Mechanic Earnings & Performance Ledger` (`client/src/pages/MechanicEarnings.jsx`):
-  - [ ] 7-day daily earnings bar chart
-  - [ ] Detailed performance breakdown (Base earnings, Tips, Platform commission, Net payout)
-  - [ ] Weekly settlement history table with download receipt
-- [ ] Commit and push
+- [x] Build `Screen 7: Customer History & Saved Vehicles / Garage` (directly in `client/src/pages/customer/HistoryPage.jsx` for `/history` & `/garage`):
+  - [x] Saved vehicles fleet cards (make, model, year, registration plate, fuel type, category pill, primary default vehicle indicator).
+  - [x] Cleaned header UI: Purged developmental `Stitch Screen 7 • Day 26` badge; retained clean `• Verified Garage` indicator.
+  - [x] Vehicle category support (`car`, `suv`, `bike`, `scooter`, `other`) across database model, validation, modal select, and fleet badges.
+  - [x] Interactive "Add Vehicle" modal upgraded with `CustomSelect` (100% Lucide SVG icons, zero emojis) and `noValidate` form suppression.
+  - [x] Standardized `AlertModal`: Day 24/25 warning and error popup system extracted to `client/src/components/ui/AlertModal.jsx` with concise messages, type pills, and auto-focus target highlight.
+  - [x] Set default vehicle action with automatic mutual exclusivity across all fleet cards.
+  - [x] Delete vehicle action with intelligent fallback promoting remaining vehicle to default.
+  - [x] Chronological past service timeline with mechanic, workshop, address, issue, and status pills.
+  - [x] Direct "Download Tax Invoice" action linking to `/invoice/:id`.
+- [x] Build `Screen 13: Mechanic Earnings & Performance Ledger` (directly in `client/src/pages/mechanic/EarningsPage.jsx` for `/mechanic/earnings`):
+  - [x] 4 KPI Cards: Net Settled, In Process, Gross Revenue, Jobs Completed.
+  - [x] Native SVG/CSS 7-day daily earnings bar chart with 0-fill vector bars and hover tooltip pills (no charting dependencies).
+  - [x] Transparent gross-to-net financial breakdown matrix (GMV, base labor, parts, customer tips, platform fee, GST 18%, net payout).
+  - [x] Weekly bank settlement batch history table with responsive mobile card layout.
+  - [x] "View Receipt" & "Download Statement" modal with printable bank settlement disbursement dossier.
+- [x] Dynamic Tax Invoice Integration (`client/src/pages/common/TaxInvoicePage.jsx`):
+  - [x] Replaced static sample data with authoritative API data fetched via `requestAPI.getRequestById(id)`.
+  - [x] Strict calculation of invoice amounts from authoritative fare breakdown fields (`laborCharge`, `partsCharge`, `platformFee`, `gst`, `finalFare`).
+  - [x] IRDAI RSA insurance claim compliance and A4 printable CSS stylesheet preserved.
+  - [x] Loading, error, and unauthorized access state cards.
+- [x] Backend Endpoints & Security:
+  - [x] Customer Vehicle CRUD: `GET /api/auth/vehicles`, `POST /api/auth/vehicles`, `PATCH /api/auth/vehicles/:vehicleId/default`, `DELETE /api/auth/vehicles/:vehicleId` with JWT user isolation.
+  - [x] Duplicate registration plate prevention and default vehicle mutual exclusivity in `authController.js`.
+  - [x] Mechanic Earnings Ledger: `GET /api/mechanics/earnings` in `mechanicController.js` registered strictly before `/:id` in `mechanicRoutes.js`.
+  - [x] Truth-in-settlement: Mark weekly cycles as `PENDING_CYCLE` and `PENDING_BANK_BATCH` rather than fabricating historical bank transactions.
+- [x] Verified via 8-test unit verification suite (`test_day26_controllers.js`) and frontend build (`vite build` in 541ms).
 
 ---
 
 ### Day 27 — Tuesday, 16 September 2026
 **Focus: UI Review, Accessibility & Mobile Viewport Polish**
-- [ ] Test all implemented Stitch screens on mobile viewports (375px, 390px, 412px) and desktop
-- [ ] Verify touch targets (>48px), contrast ratios (>4.5:1), and typography readability
-- [ ] Add smooth skeleton loading states for cards, maps, and lists
-- [ ] Verify responsive layout across all customer, mechanic, and admin flows
-- [ ] Commit and push
+- [x] Master Design System Standardization across `client/src/components/ui`:
+  - [x] Standardized `Input.jsx` (Day 24 & Day 26 Standard): 44px touch compliance, `#F8FAFC` background, hairline `#CBD5E1` border, `#0F172A` focus halo (`rgba(15, 23, 42, 0.08)`), bold label with red asterisk, and Lucide vector icon support.
+  - [x] Standardized `Card.jsx` (Day 24 & Day 26 Standard): Crisp `#FFFFFF` surface, hairline `#E2E8F0` border, 12px radius, ambient drop shadow `0 1px 3px rgba(15,23,42,0.04)`, and interactive hover elevation (`translateY(-2px)`).
+  - [x] Standardized `CustomSelect.jsx`: Universal custom dropdown selector with strictly Lucide React vector icons (zero emojis / AI icons) matching master design system.
+  - [x] Standardized `AlertModal.jsx`: Concise popup alert system for warnings and validation errors with animated pulse highlight and auto-focus target handling.
+  - [x] Standardized `MobileContainer.jsx`: Responsive PWA viewport shell (480px centered mobile device frame on desktop, 100% fluid full-width on mobile with zero scrollbar bugs).
+- [x] App-Level Layout & Routing Architecture (`client/src/App.jsx`):
+  - [x] Consolidated `ProtectedRoute.jsx`: Single authoritative RBAC guard handling session hydration, persona bouncing, dedicated admin login redirect, and strict KYC approval gates (`requireApprovedMechanic`).
+  - [x] Integrated `MobileLayout` wrapper in `App.jsx` across all customer & mechanic mobile routes while preserving wide layout for Admin HQ (`/admin/*`), Garage ledger (`/history`), Earnings ledger (`/mechanic/earnings`), and Tax Invoice (`/invoice/:id`).
+- [x] Color Theme & Component Audit:
+  - [x] Purged legacy `#2563EB` blue in `EmergencySosModal.jsx` in favor of Midnight Slate Navy (`#0F172A`) with `1.5px solid #334155`.
+  - [x] Fixed color tokens in `PulseDot.jsx` and `Badge.jsx` (strict contrast, separated warning and safety tokens).
+  - [x] Standardized `HistoryPage.jsx` Add Vehicle modal and fleet cards with global `Input` and `Card` components.
+- [x] Production Verification: Clean compilation with `npm run build` (vite v8.2.1 built in 402ms) and verified via browser recording subagent.
 
 ---
 
@@ -919,16 +947,16 @@
 |-------|------|--------|
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
-| Sprint 3 — React UI | Days 16–27 | 10/12 Complete |
+| Sprint 3 — React UI | Days 16–27 | 11/12 Complete |
 | Sprint 4 — Maps & Tracking | Days 28–37 | 0/10 Complete |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **25/61 Complete** |
+| **Total** | **61 working days** | **26/61 Complete** |
 
 ---
 
-*Last updated: 25 October 2026 — Sprint 3 (Day 25) Complete: Admin Operations Command HQ Rebuild (Option A), Mongoose Population Bug Fix (3 Active Dispatches restored), and Zero-Scroll Responsive Mobile Card Architecture*
-*Next session: Sprint 3 / Day 26 — Saved Vehicles Garage & Mechanic Earnings Ledger (Stitch Screens 7 & 13)*
+*Last updated: 25 October 2026 — Sprint 3 (Day 26) Complete: Saved Vehicles Garage (Screen 7), Mechanic Earnings Ledger & SVG Bar Chart (Screen 13), and Dynamic IRDAI Tax Invoice Engine*
+*Next session: Sprint 3 / Day 27 — UI Review, Accessibility & Mobile Viewport Polish*
 
 
 

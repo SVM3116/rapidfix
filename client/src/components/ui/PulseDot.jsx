@@ -50,16 +50,19 @@ export default function PulseDot({
   // ───────────────────────────────────────────────────────────────────────────
   const getColorHex = () => {
     switch (color) {
+      case 'navy':
+      case 'primary':
+        return '#0F172A'; // Midnight Slate Navy
       case 'amber':
       case 'orange':
-        return '#0F172A'; // Midnight Slate Navy
+        return '#D97706'; // Warning Amber
       case 'blue':
-        return '#1D4ED8'; // Trust Blue / GPS
+        return '#0284C7'; // GPS Radar Blue
       case 'red':
-        return '#DC2626'; // Danger Red / SOS
+        return '#DC2626'; // SOS Danger Red
       case 'green':
       default:
-        return '#059669'; // Verified Emerald Green
+        return '#16A34A'; // Verified Emerald Green
     }
   };
 

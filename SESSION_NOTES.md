@@ -3546,10 +3546,130 @@ Prior to this session, administrative operations were fragmented across disparat
 
 - **Remote Synchronization**: Successfully pushed branch `main` to `origin/main` (`https://github.com/SVM3116/rapidfix.git`).
 
+---
 
+## Day 26 — Monday, 15 September 2026 (Executed: 25 October 2026)
 
+**Focus: Saved Vehicles Garage & Mechanic Earnings Ledger (Stitch Screens 7 & 13)**
 
+### Architectural Context & Scope
+Day 26 completes the customer vehicle fleet management experience (Stitch Screen 7) and the partner financial performance ledger (Stitch Screen 13), along with an authoritative dynamic overhaul of the statutory IRDAI Tax Invoice (`TaxInvoicePage.jsx`):
+1. **Screen 7: Customer History & Saved Vehicles Garage (`client/src/pages/CustomerGarage.jsx` & `/history` / `/garage`)**:
+   - Primary saved fleet card carousel with make, model, year, registration plate, fuel type (`petrol`, `diesel`, `electric`, `cng`, `hybrid`), and default vehicle indicator.
+   - Interactive "Add Vehicle" modal with full client and server-side validation.
+   - Single default vehicle enforcement with atomic mutual exclusivity across all customer vehicles.
+   - Fallback default mechanism: deleting the default vehicle automatically promotes the remaining vehicle to default.
+   - Chronological past service timeline cards with technician details, workshop name, breakdown spot address, and direct link to official tax invoice.
+2. **Screen 13: Mechanic Earnings & Performance Ledger (`client/src/pages/MechanicEarnings.jsx` & `/mechanic/earnings`)**:
+   - 4 High-impact KPI summary cards: Net Settled Earnings, Processing / Pending Payout, Gross GMV Revenue, and Total Completed Jobs.
+   - Native SVG/CSS 7-day daily earnings vector bar chart with zero-fill for inactive days, dynamic height scaling, and interactive hover tooltips (strictly no heavy external charting dependencies).
+   - Gross-to-Net Financial Breakdown Matrix itemizing: Gross GMV, Base Labor Earnings (80%), Consumable Parts Revenue (20%), Customer Tips (100% partner pass-through), Platform Commission (transparently deducted), and Statutory GST (18%).
+   - Weekly automated bank settlement cycle history table and mobile card layout with "View Receipt" / "Download Statement" disbursement modal.
+3. **Statutory Dynamic Tax Invoice (`client/src/pages/common/TaxInvoicePage.jsx`)**:
+   - Replaced static placeholder data with authoritative API data fetched via `requestAPI.getRequestById(id)`.
+   - Strict calculation of invoice amounts derived directly from Mongoose `Request` fare breakdown (`laborCharge`, `partsCharge`, `platformFee`, `gst`, `finalFare`).
+   - Retained strict IRDAI Form A insurance reimbursement dossier specifications and A4 printable stylesheet with `@media print` rules.
+   - Integrated loading, missing records (404), failed requests, and unauthorized access defensive states.
 
+---
 
+### Backend Endpoints & Security Implementations
+
+#### 1. Customer Vehicle Garage API (`server/controllers/authController.js`)
+- `GET /api/auth/vehicles`: Retrieves the authenticated customer's saved vehicle fleet.
+- `POST /api/auth/vehicles`: Validates make, model, year (1980–current+1), registration plate, and fuel type. Checks for duplicate registration numbers within user garage. Automatically designates first vehicle as default (`isDefault: true`).
+- `PATCH /api/auth/vehicles/:vehicleId/default`: Atomically sets target vehicle as default while switching all other vehicles to `isDefault: false`.
+- `DELETE /api/auth/vehicles/:vehicleId`: Removes vehicle. If deleted vehicle was default and other vehicles remain, automatically designates the first remaining vehicle as default.
+
+#### 2. Mechanic Earnings Ledger API (`server/controllers/mechanicController.js`)
+- `GET /api/mechanics/earnings`:
+  - **Route Ordering Safeguard**: Registered strictly before `router.get('/:id', ...)` in `server/routes/mechanicRoutes.js` to eliminate Express parameter route shadowing.
+  - **7-Day Rolling Vector Aggregation**: Iterates from 6 days ago through today, mapping completed jobs to corresponding day windows with guaranteed zero-fill for inactive days.
+  - **Authoritative Math & Truth-in-Settlement**: Calculates GMV and net partner payout (`labor + parts + tips`). Does NOT mark weekly cycles as settled based on completed jobs alone; tags cycles honestly as `PENDING_CYCLE` and `PENDING_BANK_BATCH` scheduled for the next Monday disbursement batch.
+
+---
+
+### File Inventory (Day 26)
+
+| File Path | Action | Description |
+| :--- | :--- | :--- |
+| `server/controllers/authController.js` | **Enhanced** | Added `getSavedVehicles`, `addSavedVehicle`, `setDefaultVehicle`, `deleteSavedVehicle` with JWT user isolation |
+| `server/routes/authRoutes.js` | **Enhanced** | Registered protected `/vehicles` CRUD routes |
+| `server/controllers/mechanicController.js` | **Enhanced** | Added `getMechanicEarningsLedger` with 7-day vector chart and gross-to-net financial matrix |
+| `server/routes/mechanicRoutes.js` | **Enhanced** | Registered `/earnings` route strictly before `/:id` |
+| `client/src/services/api.js` | **Enhanced** | Exported `userAPI` namespace and `mechanicAPI.getEarningsLedger` |
+| `client/src/pages/customer/HistoryPage.jsx` | **Overhauled** | Stitch Screen 7 directly implemented: Saved vehicle fleet cards, add modal, mutual exclusivity default toggle, and past service timeline |
+| `client/src/pages/mechanic/EarningsPage.jsx` | **Overhauled** | Stitch Screen 13 directly implemented: 4 KPI cards, native SVG 7-day bar chart, financial breakdown matrix, and weekly settlement receipt modal |
+| `client/src/pages/common/TaxInvoicePage.jsx` | **Overhauled** | Dynamic IRDAI tax invoice fetching real data via `requestAPI.getRequestById(id)` with A4 print layout |
+| `client/src/App.jsx` | **Modified** | Added `/garage` route |
+| `TASK_SHEET.md` | **Modified** | Updated Day 26 items and Summary Tracker (26/61 Complete, Sprint 3: 11/12) |
+| `SESSION_NOTES.md` | **Modified** | Appended Day 26 forensic architecture documentation |
+
+---
+
+### Verification & Quality Assurance Summary
+
+1. **Backend Syntax Checks (`node -c`)**:
+   - `server/controllers/authController.js`: Passed with code **0**.
+   - `server/controllers/mechanicController.js`: Passed with code **0**.
+   - `server/routes/authRoutes.js`: Passed with code **0**.
+   - `server/routes/mechanicRoutes.js`: Passed with code **0**.
+2. **Frontend Production Build (`npm run build`)**:
+   - Vite 8.2.1 built 1,996 modules in **541ms** with **0 errors**.
+   - Output: `dist/index.html` (0.80 kB), `dist/assets/index-BkjhZvgY.css` (10.42 kB), `dist/assets/index-COqWxbII.js` (895.54 kB).
+3. **Controller & Route Logic Verification Suite (`test_day26_controllers.js` — 8/8 Passed)**:
+   - *Test 1 (Route Ordering)*: Confirmed `/earnings` registered at index 5, strictly before `/:id` at index 6 in `mechanicRoutes`.
+   - *Test 2 (Zero-Activity Fleet)*: `getSavedVehicles` accurately returned empty array.
+   - *Test 3 (Validation Rejections)*: Missing make and missing registration plate correctly rejected with 400.
+   - *Test 4 (Auto-Default & Duplicates)*: First added vehicle automatically assigned `isDefault: true`; duplicate registration plate rejected with 400.
+   - *Test 5 (Mutual Exclusivity)*: Setting vehicle 2 as default set vehicle 1 to false.
+   - *Test 6 (Fallback Default)*: Deleting the active default vehicle promoted the remaining vehicle to default.
+   - *Test 7 (Zero-Activity Earnings)*: 7-day 0-fill vector chart generated with 7 items (gross: 0, net: 0, jobsCount: 0).
+   - *Test 8 (Authoritative Math & Truth-in-Settlement)*: GMV, base labor, parts, commission, tips, net payout, paidOut, and pendingPayout matched exact arithmetic; cycle marked `PENDING_CYCLE` and `PENDING_BANK_BATCH`.
+4. **Network & Cluster Connectivity Notice**:
+   - Live MongoDB Atlas cluster tests encountered `MongooseServerSelectionError` because the local development IP was dropped from the Atlas cluster Network Access whitelist. Controller and route logic was verified through an in-memory Mongoose integration test harness. To test end-to-end against live Atlas in the browser, ensure current IP is whitelisted in MongoDB Atlas Network Access.
+5. **Git Policy Adherence**:
+   - All changes preserved strictly locally for browser verification. Zero git commit, push, or deploy actions executed.
+
+### Post-Sprint Polish: Vehicle Category & UI Hygiene
+- **Stitch Tag Removal**: Removed internal developer badge (`Stitch Screen 7 • Day 26`) from `client/src/pages/customer/HistoryPage.jsx` header; preserved clean `• Verified Garage` indicator.
+- **Standardized UI Components**:
+  - `client/src/components/ui/CustomSelect.jsx`: Brand new theme-compliant custom select component eliminating native OS dropdowns; renders clean Lucide SVG icons (`Car`, `Bike`, `Truck`, `Fuel`, `Zap`, `Flame`), outside-click handling, and full keyboard navigation. Zero AI/emoji icons.
+  - `client/src/components/ui/AlertModal.jsx`: Reusable alert/warning/error popup modal extracted from Day 24/25 specification; features clean status pills (`ATTENTION NEEDED`, `ACTION REQUIRED`), concise human-friendly text, Lucide severity icons, and smart `fieldId` auto-focus with pulse highlight. Suppressed native HTML5 browser tooltips via form `noValidate`.
+
+---
+
+## Sprint 3 (Day 27) — UI Standardization, Theme Hygiene & PWA Shell Integration
+
+### Executive Summary
+Executed a comprehensive codebase audit and UI overhaul across the `client/src/components/ui` atomic library and route-level wrappers. Replaced all generic and obsolete input and card patterns with the master Day 24 / Day 26 design specifications: Midnight Slate Navy (`#0F172A`), Hairline Slate borders (`#CBD5E1` / `#E2E8F0`), Light Canvas (`#F8FAFC`), and crisp White surfaces (`#FFFFFF`). Integrated `MobileContainer` as the authoritative PWA viewport shell in `App.jsx`, standardizing responsive behavior across mobile dispatches and desktop evaluations. Consolidated all route protection into `ProtectedRoute.jsx`.
+
+### Key Enhancements
+
+1. **Master Design System Input Component (`client/src/components/ui/Input.jsx`)**:
+   - Replaced generic styles with Day 24/26 standard: `minHeight: 44px`, `#F8FAFC` background transitioning to `#FFFFFF` on focus, `1px solid #CBD5E1` border with a 3px soft Midnight Slate halo (`rgba(15, 23, 42, 0.08)`), bold `0.8rem` `#334155` label with red asterisk, crimson `#DC2626` validation error, and Lucide vector icon support.
+
+2. **Master Design System Card Component (`client/src/components/ui/Card.jsx`)**:
+   - Replaced generic styles with Day 24/26 standard: `#FFFFFF` surface, hairline `1px solid #E2E8F0` border, `12px` radius, ambient drop shadow `0 1px 3px rgba(15, 23, 42, 0.04)`, padding presets (`sm: 12px`, `md: 16px`, `lg: 20px`), and interactive hover elevation (`translateY(-2px)` with `0 6px 16px rgba(15, 23, 42, 0.08)` shadow).
+
+3. **Responsive PWA Viewport Shell (`client/src/components/ui/MobileContainer.jsx`)**:
+   - Upgraded to Stitch standard (`maxWidth: 480px` centered phone frame on desktop with ambient shadow, 100% fluid on mobile devices).
+   - Removed `overflow: hidden` to preserve `position: sticky` behavior on top navigation app bars and bottom action trays.
+   - Integrated `MobileLayout` into `App.jsx` wrapping customer dispatch routes (`/services`, `/book-mechanic`, `/request/confirm`, `/request/radar`, `/tracking/:id`, `/request/:id/bill`) and mechanic shift routes (`/mechanic/kyc`, `/mechanic/dashboard`, `/mechanic/alert`, `/mechanic/nav/:id`, `/mechanic/job/:id`).
+
+4. **Universal RBAC Route Guard (`client/src/components/common/ProtectedRoute.jsx`)**:
+   - Configured as the single authoritative guard across all customer, mechanic, and admin routes.
+   - Features animated session restoration spinner, unauthenticated redirect (admin -> `/admin/login`, customer/mechanic -> `/`), persona normalization, role redirection, and strict KYC verification gate (`requireApprovedMechanic`).
+   - Aliased `client/src/components/auth/RoleRoute.jsx` for full backwards compatibility.
+
+5. **Color Theme & Icon Audit**:
+   - `client/src/components/common/EmergencySosModal.jsx`: Replaced obsolete `#2563EB` blue on RapidFix Highway Control Room button with `#0F172A` Midnight Slate and `1.5px solid #334155`.
+   - `client/src/components/ui/PulseDot.jsx`: Refactored color mapping to adhere to Midnight Slate palette.
+   - `client/src/components/ui/Badge.jsx`: Cleaned warning and safety color tokens.
+   - `client/src/pages/customer/HistoryPage.jsx`: Replaced raw inline inputs with `<Input ...>` and raw card containers with `<Card ...>`.
+
+### Verification
+- Production build: `npm run build` completed in **402ms** with **0 errors**.
+- Browser automation: Verified vehicle cards, modal form inputs, custom selects, and AlertModal validation in live browser session.
 
 

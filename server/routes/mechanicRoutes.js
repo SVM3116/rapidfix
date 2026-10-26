@@ -56,6 +56,7 @@ const {
   updateLocation,
   updateStatus,
   getMechanicDashboard,
+  getMechanicEarningsLedger,
 } = require('../controllers/mechanicController');
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -142,6 +143,16 @@ router.patch('/status', protect, validateMechanicStatus, updateStatus);
  * Fetches today's earnings, completed jobs, trust score, demand hotspot, and recent jobs.
  */
 router.get('/dashboard', protect, getMechanicDashboard);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ROUTE: GET /api/mechanics/earnings (Day 26 - Stitch Screen 13)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Get Authenticated Mechanic Earnings & Performance Ledger
+ * Scoped strictly to authenticated mechanic partner.
+ * Returns 7-day daily earnings bar chart, performance breakdown, and weekly settlements.
+ */
+router.get('/earnings', protect, getMechanicEarningsLedger);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ROUTE: GET /api/mechanics/:id (Day 14)

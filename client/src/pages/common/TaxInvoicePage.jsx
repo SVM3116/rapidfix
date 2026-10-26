@@ -19,32 +19,118 @@
  * ============================================================================
  */
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Printer, Download, ShieldCheck, ArrowLeft, QrCode } from 'lucide-react';
+import { Printer, ArrowLeft, QrCode, AlertCircle, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { requestAPI } from '../../services/api';
 
 export default function TaxInvoicePage() {
   const { id } = useParams();
+  const [request, setRequest] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!id) {
+      setError('Invoice reference ID is required');
+      setLoading(false);
+      return;
+    }
+
+    const fetchInvoiceData = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await requestAPI.getRequestById(id);
+        if (res.success && res.data) {
+          setRequest(res.data);
+        } else {
+          setError(res.message || 'Invoice record not found');
+        }
+      } catch (err) {
+        console.error('Invoice fetch error:', err);
+        setError(err.response?.data?.message || 'Unable to retrieve invoice record. You may not be authorized to view this document.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchInvoiceData();
+  }, [id]);
 
   const handlePrint = () => {
     window.print();
   };
 
+  if (loading) {
+    return (
+      <div style={styles.container}>
+        <div style={styles.loadingCard}>
+          <div style={styles.loadingSpinner} />
+          <p style={styles.loadingText}>Retrieving authoritative IRDAI tax invoice from platform ledger...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !request) {
+    return (
+      <div style={styles.container}>
+        <div style={styles.errorCard}>
+          <AlertCircle size={36} color="#DC2626" />
+          <h2 style={styles.errorTitle}>Invoice Unavailable</h2>
+          <p style={styles.errorDesc}>{error || 'The requested service invoice could not be located.'}</p>
+          <Link to="/" style={styles.backHomeBtn}>
+            <ArrowLeft size={16} /> Return to Homepage
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Authoritative financial fields
+  const fare = request.fare || {};
+  const breakdown = fare.fareBreakdown || {};
+  const laborCharge = Number(breakdown.laborCharge || 0);
+  const partsCharge = Number(breakdown.partsCharge || 0);
+  const platformFee = Number(breakdown.platformFee || breakdown.convenienceFee || 0);
+  const totalGst = Number(breakdown.gst || Math.round((laborCharge + platformFee) * 0.18));
+  const cgst = Math.round((totalGst / 2) * 100) / 100;
+  const sgst = Math.round((totalGst / 2) * 100) / 100;
+  const subtotal = laborCharge + partsCharge + platformFee;
+  const grandTotal = Number(fare.finalFare ?? fare.totalFare ?? (subtotal + totalGst));
+
+  const invoiceNo = `RF-INV-${request._id ? request._id.slice(-6).toUpperCase() : '8429'}`;
+  const invoiceDate = new Date(request.completedAt || request.createdAt || Date.now()).toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+
   return (
     <div style={styles.container}>
-      {/* Action Toolbar */}
-      <div style={styles.toolbar}>
-        <Link to="/" style={styles.backLink}>
-          <ArrowLeft size={16} /> Back
+      {/* Action Toolbar (hidden on print) */}
+      <div style={styles.toolbar} className="no-print">
+        <Link to="/history" style={styles.backLink}>
+          <ArrowLeft size={16} /> Back to Garage & History
         </Link>
         <div style={styles.toolbarActions}>
-          <button onClick={handlePrint} style={styles.printBtn}>
+          <button onClick={handlePrint} style={styles.printBtn} id="btn-print-tax-invoice">
             <Printer size={16} /> Print / Save as PDF
           </button>
         </div>
       </div>
 
-      {/* Printable A4 Dossier Card */}
+      {request.status !== 'completed' && (
+        <div style={styles.noticeBanner} className="no-print">
+          <AlertCircle size={18} color="#D97706" />
+          <span>
+            Notice: This breakdown service is currently in status <strong>{request.status.toUpperCase()}</strong>. Official tax invoice finalizes upon job completion.
+          </span>
+        </div>
+      )}
+
+      {/* Printable A4 Dossier Sheet */}
       <div style={styles.a4Sheet}>
         {/* Invoice Header */}
         <div style={styles.invoiceHeader} className="responsive-flex-stack">
@@ -58,8 +144,8 @@ export default function TaxInvoicePage() {
           </div>
           <div style={styles.invoiceMeta}>
             <span style={styles.taxBadge}>TAX INVOICE</span>
-            <p style={styles.metaRow}><strong>Invoice No:</strong> RF-2026-{id || '8429'}</p>
-            <p style={styles.metaRow}><strong>Date:</strong> 25 Sep 2026</p>
+            <p style={styles.metaRow}><strong>Invoice No:</strong> {invoiceNo}</p>
+            <p style={styles.metaRow}><strong>Date:</strong> {invoiceDate}</p>
             <p style={styles.metaRow}><strong>SAC Code:</strong> 998714 (Maintenance & Repair)</p>
           </div>
         </div>
@@ -70,17 +156,33 @@ export default function TaxInvoicePage() {
         <div className="responsive-grid-2" style={{ marginBottom: '1.5rem' }}>
           <div>
             <p style={styles.sectionHeading}>CUSTOMER DETAILS</p>
-            <p style={styles.detailText}><strong>Name:</strong> Aditi Sharma</p>
-            <p style={styles.detailText}><strong>Phone:</strong> +91 98765 43210</p>
-            <p style={styles.detailText}><strong>Vehicle:</strong> Hyundai Creta SX (Petrol)</p>
-            <p style={styles.detailText}><strong>Reg No:</strong> KA-01-AB-1234</p>
+            <p style={styles.detailText}>
+              <strong>Name:</strong> {request.userId?.name || 'Verified Customer'}
+            </p>
+            <p style={styles.detailText}>
+              <strong>Phone:</strong> {request.userId?.phone || 'Confidential'}
+            </p>
+            <p style={styles.detailText}>
+              <strong>Vehicle:</strong> {request.vehicle?.make ? `${request.vehicle.make} ${request.vehicle.model}` : 'Registered Vehicle'}
+            </p>
+            <p style={styles.detailText}>
+              <strong>Reg No:</strong> {request.vehicle?.registrationNo || 'N/A'}
+            </p>
           </div>
           <div>
             <p style={styles.sectionHeading}>SERVICE & MECHANIC PARTNER</p>
-            <p style={styles.detailText}><strong>Mechanic:</strong> Test Mechanic Raju</p>
-            <p style={styles.detailText}><strong>Workshop:</strong> Raju Auto Care & Repairs</p>
-            <p style={styles.detailText}><strong>Location:</strong> Tumkur Road, NH48 Mile 14</p>
-            <p style={styles.detailText}><strong>Handshake PIN:</strong> Verified ✓</p>
+            <p style={styles.detailText}>
+              <strong>Technician:</strong> {request.mechanicId?.name || 'RapidFix Certified Partner'}
+            </p>
+            <p style={styles.detailText}>
+              <strong>Workshop:</strong> {request.mechanicId?.shopName || request.mechanicId?.workshopName || 'RapidFix Rapid Response Unit'}
+            </p>
+            <p style={styles.detailText}>
+              <strong>Location:</strong> {request.address || request.location?.address || 'Roadside Breakdown Spot'}
+            </p>
+            <p style={styles.detailText}>
+              <strong>Handshake PIN:</strong> {request.arrivalOtpVerified ? 'Verified ✓' : 'Direct Dispatch'}
+            </p>
           </div>
         </div>
 
@@ -92,32 +194,38 @@ export default function TaxInvoicePage() {
                 <th style={styles.th}>SI</th>
                 <th style={styles.th}>Service Description</th>
                 <th style={styles.th}>SAC/HSN</th>
-                <th style={styles.th}>Rate</th>
+                <th style={styles.th}>Rate / Qty</th>
                 <th style={styles.th}>Amount</th>
               </tr>
             </thead>
             <tbody>
               <tr style={styles.tr}>
                 <td style={styles.td}>1</td>
-                <td style={styles.td}>Emergency Roadside Tubeless Puncture Repair</td>
+                <td style={styles.td}>
+                  {request.serviceTitle || request.issueType || 'Emergency Roadside Diagnostic & Repair Assistance'}
+                </td>
                 <td style={styles.td}>998714</td>
-                <td style={styles.td}>₹250.00</td>
-                <td style={styles.td}>₹250.00</td>
+                <td style={styles.td}>Base Labor</td>
+                <td style={styles.td}>₹{laborCharge.toFixed(2)}</td>
               </tr>
-              <tr style={styles.tr}>
-                <td style={styles.td}>2</td>
-                <td style={styles.td}>Puncture Sealant Strips (Pack of 2)</td>
-                <td style={styles.td}>401699</td>
-                <td style={styles.td}>₹100.00</td>
-                <td style={styles.td}>₹100.00</td>
-              </tr>
-              <tr style={styles.tr}>
-                <td style={styles.td}>3</td>
-                <td style={styles.td}>RapidFix Tech & Safety Fee (10% Vehicle Tier)</td>
-                <td style={styles.td}>998313</td>
-                <td style={styles.td}>10%</td>
-                <td style={styles.td}>₹25.00</td>
-              </tr>
+              {partsCharge > 0 && (
+                <tr style={styles.tr}>
+                  <td style={styles.td}>2</td>
+                  <td style={styles.td}>Replacement Parts & Consumables Installed</td>
+                  <td style={styles.td}>870829</td>
+                  <td style={styles.td}>1 Lot</td>
+                  <td style={styles.td}>₹{partsCharge.toFixed(2)}</td>
+                </tr>
+              )}
+              {platformFee > 0 && (
+                <tr style={styles.tr}>
+                  <td style={styles.td}>{partsCharge > 0 ? 3 : 2}</td>
+                  <td style={styles.td}>RapidFix Safety & Platform Convenience Fee</td>
+                  <td style={styles.td}>998313</td>
+                  <td style={styles.td}>Vehicle Tier</td>
+                  <td style={styles.td}>₹{platformFee.toFixed(2)}</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -126,240 +234,322 @@ export default function TaxInvoicePage() {
         <div style={styles.totalBox}>
           <div style={styles.totalRow}>
             <span>Subtotal:</span>
-            <span>₹375.00</span>
+            <span>₹{subtotal.toFixed(2)}</span>
           </div>
           <div style={styles.totalRow}>
-            <span>CGST (9% on Labor & Fee):</span>
-            <span><span>₹24.75</span></span>
+            <span>CGST (9% Statutory):</span>
+            <span>₹{cgst.toFixed(2)}</span>
           </div>
           <div style={styles.totalRow}>
-            <span>SGST (9% on Labor & Fee):</span>
-            <span><span>₹24.75</span></span>
+            <span>SGST (9% Statutory):</span>
+            <span>₹{sgst.toFixed(2)}</span>
           </div>
           <div style={styles.grandTotalRow}>
-            <span>Grand Total (Paid via UPI):</span>
-            <span style={styles.grandPrice}>₹424.50</span>
+            <span>
+              Grand Total ({fare.paymentStatus?.toUpperCase() || 'PAID'} via {fare.paymentMethod?.toUpperCase() || 'UPI'}):
+            </span>
+            <span style={styles.grandPrice}>₹{grandTotal.toFixed(2)}</span>
           </div>
         </div>
 
         {/* Footer Audit & QR */}
         <div style={styles.invoiceFooter} className="responsive-flex-stack">
           <div style={styles.qrMock}>
-            <QrCode size={48} color="#0F172A" />
-            <span style={styles.qrText}>Digitally Verified by RapidFix Core Engine</span>
+            <QrCode size={44} color="#0F172A" />
+            <span style={styles.qrText}>Digitally Verified & Encrypted by RapidFix Core Engine</span>
           </div>
-          <p style={styles.legalNotice}>
-            This is a computer-generated tax invoice compliant with IRDAI guidelines for vehicle insurance claim reimbursement. No physical signature is required.
-          </p>
+          <div style={styles.footerLegal}>
+            <p style={styles.legalNote}>
+              This is a computer-generated tax invoice compliant with IRDAI guidelines for vehicle insurance claim reimbursement. No physical signature is required.
+            </p>
+            <p style={styles.legalNote}>
+              For motor insurance reimbursement questions, contact support@rapidfix.in with Invoice #{invoiceNo}.
+            </p>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// DESIGN SYSTEM STYLES (A4 Document Styles & Print CSS)
+// ─────────────────────────────────────────────────────────────────────────────
 const styles = {
   container: {
-    minHeight: 'calc(100vh - 70px)',
-    padding: '2rem 1rem',
-    backgroundColor: 'var(--canvas)',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    fontFamily: "'Inter', sans-serif"
+    minHeight: '100vh',
+    backgroundColor: '#F8FAFC',
+    padding: '2rem 1rem 4rem 1rem',
+    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
   },
   toolbar: {
-    maxWidth: '780px',
-    width: '100%',
+    maxWidth: '840px',
+    margin: '0 auto 1.5rem auto',
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: '1rem'
+    flexWrap: 'wrap',
+    gap: '1rem',
   },
   backLink: {
-    display: 'flex',
+    display: 'inline-flex',
     alignItems: 'center',
     gap: '0.4rem',
-    fontSize: '0.85rem',
+    color: '#64748B',
+    textDecoration: 'none',
+    fontSize: '0.875rem',
     fontWeight: '600',
-    color: 'var(--muted-foreground)',
-    textDecoration: 'none'
   },
   toolbarActions: {
     display: 'flex',
-    gap: '0.5rem'
+    gap: '0.75rem',
   },
   printBtn: {
-    display: 'flex',
+    display: 'inline-flex',
     alignItems: 'center',
-    gap: '0.4rem',
-    backgroundColor: 'var(--primary)',
+    gap: '0.5rem',
+    backgroundColor: '#0F172A',
     color: '#FFFFFF',
     border: 'none',
-    borderRadius: 'var(--radius-md)',
-    padding: '0.5rem 1rem',
-    fontSize: '0.85rem',
+    borderRadius: '8px',
+    padding: '0.65rem 1.15rem',
+    fontSize: '0.875rem',
     fontWeight: '600',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    boxShadow: '0 1px 3px rgba(15,23,42,0.15)',
+  },
+  noticeBanner: {
+    maxWidth: '840px',
+    margin: '0 auto 1.5rem auto',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    backgroundColor: '#FEF3C7',
+    color: '#92400E',
+    border: '1px solid #FCD34D',
+    borderRadius: '8px',
+    padding: '0.75rem 1rem',
+    fontSize: '0.85rem',
   },
   a4Sheet: {
-    maxWidth: '780px',
-    width: '100%',
+    maxWidth: '840px',
+    margin: '0 auto',
     backgroundColor: '#FFFFFF',
-    borderRadius: 'var(--radius-xl)',
-    padding: 'clamp(1rem, 3.5vw, 2.5rem)',
-    boxShadow: 'var(--shadow-soft)',
-    border: '1px solid var(--border)',
-    boxSizing: 'border-box'
+    border: '1px solid #E2E8F0',
+    borderRadius: '12px',
+    padding: '2.5rem',
+    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03)',
   },
   invoiceHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: '1rem'
+    gap: '1.5rem',
   },
   brandRow: {
     display: 'flex',
+    alignItems: 'center',
     gap: '1rem',
-    alignItems: 'center'
   },
   invoiceLogo: {
     width: '48px',
     height: '48px',
-    borderRadius: '10px'
   },
   companyName: {
-    fontFamily: "'Plus Jakarta Sans', sans-serif",
-    fontSize: '1rem',
+    fontSize: '1.05rem',
     fontWeight: '800',
     color: '#0F172A',
-    margin: '0 0 0.2rem'
+    margin: '0 0 0.2rem 0',
+    letterSpacing: '-0.01em',
   },
   companySub: {
     fontSize: '0.75rem',
-    color: 'var(--muted-foreground)',
-    margin: '0 0 0.15rem'
+    color: '#64748B',
+    margin: '0 0 0.15rem 0',
   },
   invoiceMeta: {
-    textAlign: 'right'
+    textAlign: 'right',
   },
   taxBadge: {
     display: 'inline-block',
     fontSize: '0.75rem',
     fontWeight: '800',
-    color: 'var(--success)',
-    backgroundColor: 'var(--success-soft)',
-    border: '1px solid #A7F3D0',
+    color: '#16A34A',
+    backgroundColor: '#DCFCE7',
+    border: '1px solid #86EFAC',
+    borderRadius: '4px',
     padding: '0.2rem 0.6rem',
-    borderRadius: '6px',
-    marginBottom: '0.4rem'
+    marginBottom: '0.4rem',
+    letterSpacing: '0.05em',
   },
   metaRow: {
-    fontSize: '0.75rem',
-    color: '#334155',
-    margin: '0 0 0.2rem'
+    fontSize: '0.8rem',
+    color: '#475569',
+    margin: '0 0 0.2rem 0',
   },
   divider: {
     height: '1px',
     backgroundColor: '#E2E8F0',
-    margin: '1.25rem 0'
-  },
-  detailsGrid: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '1.5rem',
-    marginBottom: '1.5rem'
+    margin: '1.5rem 0',
   },
   sectionHeading: {
-    fontSize: '0.7rem',
+    fontSize: '0.75rem',
     fontWeight: '800',
-    color: '#94A3B8',
+    color: '#64748B',
     letterSpacing: '0.05em',
-    marginBottom: '0.4rem'
+    textTransform: 'uppercase',
+    marginBottom: '0.5rem',
   },
   detailText: {
-    fontSize: '0.8rem',
-    color: '#334155',
-    margin: '0 0 0.25rem'
+    fontSize: '0.85rem',
+    color: '#1E293B',
+    margin: '0 0 0.35rem 0',
+    lineHeight: '1.4',
   },
   table: {
     width: '100%',
     borderCollapse: 'collapse',
-    fontSize: '0.8rem',
-    marginBottom: '1.25rem'
+    margin: '1.5rem 0',
   },
   thRow: {
     backgroundColor: '#F8FAFC',
-    borderBottom: '2px solid #E2E8F0'
+    borderBottom: '2px solid #CBD5E1',
   },
   th: {
-    padding: '0.6rem 0.5rem',
     textAlign: 'left',
-    color: '#475569',
-    fontWeight: '700'
+    padding: '0.75rem 0.85rem',
+    fontSize: '0.8rem',
+    fontWeight: '700',
+    color: '#334155',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
   },
   tr: {
-    borderBottom: '1px solid #F1F5F9'
+    borderBottom: '1px solid #E2E8F0',
   },
   td: {
-    padding: '0.6rem 0.5rem',
-    color: '#334155'
+    padding: '0.85rem',
+    fontSize: '0.85rem',
+    color: '#1E293B',
   },
   totalBox: {
     marginLeft: 'auto',
-    maxWidth: '280px',
-    width: '100%',
+    maxWidth: '340px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.4rem',
+    marginTop: '1rem',
+    padding: '1rem',
     backgroundColor: '#F8FAFC',
     borderRadius: '8px',
-    padding: '0.85rem',
     border: '1px solid #E2E8F0',
-    marginBottom: '1.5rem',
-    boxSizing: 'border-box'
   },
   totalRow: {
     display: 'flex',
     justifyContent: 'space-between',
-    fontSize: '0.8rem',
-    color: '#64748B',
-    marginBottom: '0.3rem'
+    fontSize: '0.825rem',
+    color: '#475569',
   },
   grandTotalRow: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    borderTop: '2px solid #0F172A',
+    paddingTop: '0.6rem',
+    marginTop: '0.4rem',
+    fontWeight: '700',
     fontSize: '0.9rem',
-    fontWeight: '800',
     color: '#0F172A',
-    borderTop: '1px solid #E2E8F0',
-    paddingTop: '0.4rem',
-    marginTop: '0.4rem'
   },
   grandPrice: {
-    color: '#059669',
-    fontSize: '1rem'
+    fontSize: '1.25rem',
+    fontWeight: '800',
+    color: '#0F172A',
   },
   invoiceFooter: {
     display: 'flex',
+    justifyContent: 'space-between',
     alignItems: 'center',
     gap: '1.5rem',
-    borderTop: '1px solid #E2E8F0',
-    paddingTop: '1rem'
+    marginTop: '2rem',
+    paddingTop: '1.5rem',
+    borderTop: '1px dashed #CBD5E1',
   },
   qrMock: {
     display: 'flex',
-    flexDirection: 'column',
     alignItems: 'center',
-    gap: '0.3rem',
-    width: '120px'
+    gap: '0.75rem',
   },
   qrText: {
-    fontSize: '0.6rem',
+    fontSize: '0.725rem',
     color: '#64748B',
-    textAlign: 'center'
+    maxWidth: '170px',
+    lineHeight: '1.3',
   },
-  legalNotice: {
-    fontSize: '0.7rem',
+  footerLegal: {
+    flex: 1,
+    textAlign: 'right',
+  },
+  legalNote: {
+    fontSize: '0.725rem',
     color: '#94A3B8',
+    margin: '0 0 0.2rem 0',
+    lineHeight: '1.4',
+  },
+  loadingCard: {
+    maxWidth: '500px',
+    margin: '4rem auto',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    borderRadius: '12px',
+    padding: '3rem 2rem',
+    textAlign: 'center',
+  },
+  loadingSpinner: {
+    width: '36px',
+    height: '36px',
+    border: '3px solid #E2E8F0',
+    borderTopColor: '#0F172A',
+    borderRadius: '50%',
+    margin: '0 auto 1.25rem auto',
+    animation: 'spin 0.8s linear infinite',
+  },
+  loadingText: {
+    fontSize: '0.9rem',
+    color: '#64748B',
+    margin: 0,
+  },
+  errorCard: {
+    maxWidth: '500px',
+    margin: '4rem auto',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #FCA5A5',
+    borderRadius: '12px',
+    padding: '3rem 2rem',
+    textAlign: 'center',
+  },
+  errorTitle: {
+    fontSize: '1.25rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    margin: '0.75rem 0 0.5rem 0',
+  },
+  errorDesc: {
+    fontSize: '0.875rem',
+    color: '#64748B',
     lineHeight: '1.5',
-    margin: 0
-  }
+    marginBottom: '1.5rem',
+  },
+  backHomeBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    backgroundColor: '#0F172A',
+    color: '#FFFFFF',
+    textDecoration: 'none',
+    borderRadius: '8px',
+    padding: '0.65rem 1.15rem',
+    fontSize: '0.85rem',
+    fontWeight: '600',
+  },
 };

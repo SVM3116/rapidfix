@@ -32,47 +32,48 @@ import React from 'react';
  *
  * @param {Object} props
  * @param {React.ReactNode} props.children - Page view content
- * @param {string} [props.maxWidth='440px'] - Maximum width constraint for desktop preview
+ * @param {string} [props.maxWidth='480px'] - Maximum width constraint for desktop preview
  * @param {boolean} [props.asPhoneCard=true] - Whether to render as an elevated device card on desktop
  * @param {Object} [props.style={}] - Custom inline style overrides
+ * @param {string} [props.className='']
  */
 export default function MobileContainer({
   children,
-  maxWidth = '440px',
+  maxWidth = '480px',
   asPhoneCard = true,
   style = {},
-  className = ''
+  className = '',
 }) {
   // ───────────────────────────────────────────────────────────────────────────
   // 1. OUTER DESKTOP BACKDROP STYLES
   // ───────────────────────────────────────────────────────────────────────────
   const outerWrapperStyle = {
     width: '100%',
-    minHeight: 'calc(100vh - 65px)',
+    minHeight: 'calc(100vh - 62px)',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'flex-start',
-    padding: '16px 12px 32px 12px',
-    backgroundColor: 'var(--canvas)',
-    boxSizing: 'border-box'
+    backgroundColor: '#F1F5F9',
+    boxSizing: 'border-box',
+    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
   };
 
   // ───────────────────────────────────────────────────────────────────────────
-  // 2. INNER PHONE FRAME STYLES
+  // 2. INNER PHONE FRAME STYLES (Day 24 & Day 26 PWA Mobile Architecture)
   // ───────────────────────────────────────────────────────────────────────────
   const mobileFrameStyle = {
     width: '100%',
-    maxWidth: maxWidth || '420px',
-    backgroundColor: 'var(--card)',
-    borderRadius: asPhoneCard ? 'var(--radius-3xl)' : '0',
-    border: asPhoneCard ? '1px solid var(--border)' : 'none',
-    boxShadow: asPhoneCard ? 'var(--shadow-app)' : 'none',
-    overflow: 'hidden',
+    maxWidth: maxWidth || '480px',
+    backgroundColor: '#FFFFFF',
+    borderRadius: asPhoneCard ? '16px' : '0',
+    border: asPhoneCard ? '1px solid #E2E8F0' : 'none',
+    boxShadow: asPhoneCard ? '0 0 25px rgba(15, 23, 42, 0.05)' : 'none',
+    position: 'relative',
     display: 'flex',
     flexDirection: 'column',
-    minHeight: '680px',
+    minHeight: 'calc(100vh - 62px)',
     boxSizing: 'border-box',
-    ...style
+    ...style,
   };
 
   return (

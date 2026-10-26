@@ -3,30 +3,17 @@
  * FILE: client/src/components/ui/Card.jsx
  * ============================================================================
  *
- * WHAT IS THIS COMPONENT?
- * This is the STRUCTURAL FOUNDATION CARD component for RapidFix.
- * In our Stitch UX design, cards form the visual bedrock of the entire UI:
- * service breakdown picker cards, mechanic active job cards, bill breakdowns,
- * and KYC document inspector panels.
+ * RapidFix Master Design System Card Component (Day 24 & Day 26 Standard).
+ * Matches the clean Midnight Slate (#0F172A) & Slate (#E2E8F0) card containers
+ * established in KYCPage (Day 24), HistoryPage (Day 26), and EarningsPage (Day 26).
  *
- * DESIGN SYSTEM PRINCIPLES ENFORCED:
- * 1. The Swiggy / Uber Clean White Aesthetic:
- *    - Pure white surface (#FFFFFF) resting over a subtle slate/lavender page
- *      background (#FAF8FF / #F8FAFC) creates an immediate sense of clarity
- *      and high contrast under direct sunlight outdoors.
- * 2. 16px Border Radius ('--radius-xl'):
- *    - Standardized 16px curved corners provide a modern, friendly consumer-app
- *      feel without appearing childish or exaggerated.
- * 3. 1px Hairline Slate Border ('--border-subtle: #E2E8F0'):
- *    - Delicate 1px border defines card boundaries sharply on both OLED mobile
- *      screens and LCD laptop monitors.
- * 4. Ambient Elevation Shadows (Zero Harsh Neon Glows):
- *    - Soft, multi-layered natural shadows simulate physical depth without
- *      cheap fluorescent glowing effects.
- * 5. Interactive Micro-Interactions:
- *    - When `interactive={true}` or `onClick` is supplied, hovering lifts the
- *      card smoothly by 2px (`translateY(-2px)`) and elevates the drop-shadow,
- *      providing clear tactile feedback.
+ * SPECIFICATIONS:
+ * 1. Surface: Crisp White (#FFFFFF) resting over Canvas (#F8FAFC).
+ * 2. Border: 1px hairline slate (#E2E8F0), defines boundaries cleanly.
+ * 3. Radius: Standard 12px (or 16px for lg sections).
+ * 4. Elevation: Soft ambient shadow (0 1px 3px rgba(15, 23, 42, 0.04)).
+ * 5. Interactive Micro-interaction: When interactive or onClick is supplied,
+ *    hover lifts card smoothly by 2px (translateY(-2px)) with elevated shadow.
  * ============================================================================
  */
 
@@ -37,11 +24,12 @@ import React, { useState } from 'react';
  *
  * @param {Object} props
  * @param {React.ReactNode} props.children - Card contents
- * @param {'default'|'flat'|'accent'|'elevated'} [props.variant='default'] - Card elevation style
- * @param {'none'|'sm'|'md'|'lg'} [props.padding='md'] - Internal card padding
- * @param {boolean} [props.interactive=false] - Enables hover lift micro-interaction (useful for selectable cards)
- * @param {Function} [props.onClick] - Optional click handler (automatically marks card as interactive)
+ * @param {'default'|'selected'|'accent'|'flat'|'success'|'warning'} [props.variant='default'] - Card visual style
+ * @param {'none'|'sm'|'md'|'lg'} [props.padding='md'] - Internal card padding (sm=12px, md=16px, lg=20px)
+ * @param {boolean} [props.interactive=false] - Enables hover lift micro-interaction
+ * @param {Function} [props.onClick] - Click handler (automatically makes card interactive)
  * @param {Object} [props.style={}] - Custom inline style overrides
+ * @param {string} [props.className='']
  */
 export default function Card({
   children,
@@ -53,100 +41,91 @@ export default function Card({
   className = '',
   ...props
 }) {
-  // Track hover state locally for smooth CSS transitions
   const [isHovered, setIsHovered] = useState(false);
+  const isClickable = interactive || typeof onClick === 'function';
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // 1. PADDING RESOLUTION
-  // ───────────────────────────────────────────────────────────────────────────
-  const getPaddingStyles = () => {
+  // 1. Padding Resolution
+  const getPadding = () => {
     switch (padding) {
       case 'none':
-        return { padding: '0' };
+        return 0;
       case 'sm':
-        return { padding: '12px' };
+        return '0.75rem'; // 12px
       case 'lg':
-        return { padding: '24px' };
+        return '1.25rem'; // 20px (Day 26 Fleet/KPI standard)
       case 'md':
       default:
-        return { padding: '16px' };
+        return '1rem'; // 16px
     }
   };
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // 2. VARIANT & ELEVATION RESOLUTION
-  // ───────────────────────────────────────────────────────────────────────────
+  // 2. Variant Resolution
   const getVariantStyles = () => {
     switch (variant) {
       case 'selected':
         return {
-          backgroundColor: 'var(--primary-soft)',
-          border: '1.5px solid var(--primary)',
-          boxShadow: '0 0 0 1px var(--primary)'
-        };
-      case 'safety':
-        return {
-          backgroundColor: 'var(--safety-soft)',
-          border: '2px solid var(--safety)',
-          boxShadow: 'var(--shadow-soft)'
-        };
-      case 'flat':
-        return {
-          backgroundColor: 'var(--card)',
-          border: '1px solid var(--border)',
-          boxShadow: 'none'
+          backgroundColor: '#F8FAFC',
+          border: '1.5px solid #0F172A',
+          boxShadow: '0 0 0 1px #0F172A, 0 2px 6px rgba(15, 23, 42, 0.06)',
         };
       case 'accent':
         return {
-          backgroundColor: 'var(--card)',
-          border: '1px solid var(--border)',
-          borderLeft: '4px solid var(--primary)',
-          boxShadow: 'var(--shadow-soft)'
+          backgroundColor: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          borderLeft: '4px solid #0F172A',
+          boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
         };
-      case 'elevated':
+      case 'flat':
         return {
-          backgroundColor: 'var(--card)',
-          border: '1px solid var(--border)',
-          boxShadow: 'var(--shadow-lg)'
+          backgroundColor: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          boxShadow: 'none',
+        };
+      case 'success':
+        return {
+          backgroundColor: '#F0FDF4',
+          border: '1px solid #86EFAC',
+          boxShadow: '0 1px 3px rgba(22, 163, 74, 0.04)',
+        };
+      case 'warning':
+        return {
+          backgroundColor: '#FFFBEB',
+          border: '1px solid #FDE68A',
+          boxShadow: '0 1px 3px rgba(217, 119, 6, 0.04)',
         };
       case 'default':
       default:
         return {
-          backgroundColor: 'var(--card)',
-          border: '1px solid var(--border)',
-          boxShadow: 'var(--shadow-soft)'
+          backgroundColor: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
         };
     }
   };
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // 3. COMBINED COMPUTED STYLES WITH HOVER DYNAMICS
-  // ───────────────────────────────────────────────────────────────────────────
-  const cardStyle = {
-    borderRadius: 'var(--radius-xl)', // 16px to 20px demo card standard
-    boxSizing: 'border-box',
-    transition: 'transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease',
-    cursor: interactive || onClick ? 'pointer' : 'default',
-    transform: (interactive || onClick) && isHovered ? 'translateY(-2px)' : 'none',
-    boxShadow:
-      (interactive || onClick) && isHovered
-        ? 'var(--shadow-lg)'
-        : getVariantStyles().boxShadow,
-    borderColor:
-      (interactive || onClick) && isHovered
-        ? 'var(--primary)'
-        : getVariantStyles().border ? undefined : 'var(--border)',
-    ...getVariantStyles(),
-    ...getPaddingStyles(),
-    ...style
-  };
+  const currentVariant = getVariantStyles();
 
   return (
     <div
-      style={cardStyle}
       onClick={onClick}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseEnter={() => isClickable && setIsHovered(true)}
+      onMouseLeave={() => isClickable && setIsHovered(false)}
+      style={{
+        ...styles.card,
+        padding: getPadding(),
+        ...currentVariant,
+        cursor: isClickable ? 'pointer' : 'default',
+        transform: isClickable && isHovered ? 'translateY(-2px)' : 'none',
+        boxShadow:
+          isClickable && isHovered
+            ? '0 6px 16px rgba(15, 23, 42, 0.08)'
+            : currentVariant.boxShadow,
+        borderColor:
+          isClickable && isHovered && variant === 'default'
+            ? '#CBD5E1'
+            : currentVariant.border?.split(' ')[2] || '#E2E8F0',
+        ...style,
+      }}
       className={className}
       {...props}
     >
@@ -154,3 +133,15 @@ export default function Card({
     </div>
   );
 }
+
+const styles = {
+  card: {
+    borderRadius: '12px',
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexDirection: 'column',
+    position: 'relative',
+    transition: 'transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease',
+    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+  },
+};

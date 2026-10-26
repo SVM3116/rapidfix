@@ -132,3 +132,4 @@ server.listen(PORT, () => {
   logger.info(`RapidFix server running on port ${PORT}`);
   logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
 });
+// Nodemon reloaded for local MongoDB connection
