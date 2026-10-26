@@ -734,6 +734,9 @@
     - [x] `npm run lint`: Finished with 0 errors across 48 files.
     - [x] Backend syntax: `node -c server.js` exit code 0.
     - [x] Live API verification: `GET /api/mechanics/route-eta` returned `200 OK` with 31 mins / 8.3 km road route.
+  - [x] **Git Commit & Push**:
+    - [x] Commit: `3dbc07d` (`feat(day28-29): implement nearby mechanic radar, real road-route ETA, targeted dispatch, and zero-scroll mobile ergonomics`).
+    - [x] Remote: Pushed cleanly to `origin/main` (`https://github.com/SVM3116/rapidfix.git`).
 
 ---
 

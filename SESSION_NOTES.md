@@ -4092,6 +4092,7 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
 - **Live Endpoint Verification**: Tested `GET /api/mechanics/route-eta` from Koramangala to Bengaluru City Center: returned `200 OK` with `31 mins` and `8.3 km` road route via Ejipura Main Rd.
 - **Validation Check**: Tested invalid latitude (`originLat=999`): returned `400 Bad Request` with structured validation errors.
 - **Identical Point Check**: Tested identical coordinates: returned `200 OK` with `1 min` and `0.1 km`.
+- **Git Commit & Push**: Committed as `3dbc07d` (`feat(day28-29): implement nearby mechanic radar, real road-route ETA, targeted dispatch, and zero-scroll mobile ergonomics`) and pushed to `origin/main` (`https://github.com/SVM3116/rapidfix.git`).
 
 
 
