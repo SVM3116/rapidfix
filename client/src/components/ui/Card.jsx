@@ -142,6 +142,6 @@ const styles = {
     flexDirection: 'column',
     position: 'relative',
     transition: 'transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease',
-    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+    fontFamily: 'var(--font-body)',
   },
 };

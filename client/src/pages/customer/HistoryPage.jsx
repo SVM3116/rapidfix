@@ -774,11 +774,12 @@ const styles = {
     minHeight: '100vh',
     backgroundColor: '#F8FAFC',
     color: '#0F172A',
-    padding: '2rem 1rem 4rem 1rem',
-    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+    padding: '1.25rem 1rem 5.5rem 1rem',
+    fontFamily: 'var(--font-body)',
   },
   container: {
-    maxWidth: '1120px',
+    width: '100%',
+    maxWidth: '100%',
     margin: '0 auto',
   },
   topHeader: {
@@ -838,16 +839,16 @@ const styles = {
     backgroundColor: '#16A34A',
   },
   pageTitle: {
-    fontSize: '1.75rem',
+    fontSize: '1.45rem',
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: '-0.025em',
-    margin: '0 0 0.5rem 0',
+    margin: '0 0 0.35rem 0',
   },
   pageSubtitle: {
-    fontSize: '0.925rem',
+    fontSize: '0.85rem',
     color: '#64748B',
-    lineHeight: '1.5',
+    lineHeight: '1.45',
     margin: 0,
     maxWidth: '680px',
   },
@@ -966,8 +967,8 @@ const styles = {
   },
   vehicleGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-    gap: '1.25rem',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+    gap: '0.85rem',
   },
   vehicleCard: {
     backgroundColor: '#FFFFFF',
@@ -1199,7 +1200,7 @@ const styles = {
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
-    maxWidth: '450px',
+    maxWidth: '240px',
   },
   timelineRightCol: {
     display: 'flex',

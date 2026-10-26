@@ -55,7 +55,7 @@ export default function MobileContainer({
     alignItems: 'flex-start',
     backgroundColor: '#F1F5F9',
     boxSizing: 'border-box',
-    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+    fontFamily: 'var(--font-body)',
   };
 
   // ───────────────────────────────────────────────────────────────────────────

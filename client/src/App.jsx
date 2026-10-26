@@ -190,7 +190,9 @@ export default function App() {
                 path="/history"
                 element={
                   <ProtectedRoute allowedRoles={['customer', 'user']}>
-                    <HistoryPage />
+                    <MobileLayout>
+                      <HistoryPage />
+                    </MobileLayout>
                   </ProtectedRoute>
                 }
               />
@@ -198,7 +200,9 @@ export default function App() {
                 path="/garage"
                 element={
                   <ProtectedRoute allowedRoles={['customer', 'user']}>
-                    <HistoryPage />
+                    <MobileLayout>
+                      <HistoryPage />
+                    </MobileLayout>
                   </ProtectedRoute>
                 }
               />
@@ -258,7 +262,9 @@ export default function App() {
                 path="/mechanic/earnings"
                 element={
                   <ProtectedRoute allowedRoles={['mechanic']} requireApprovedMechanic>
-                    <EarningsPage />
+                    <MobileLayout>
+                      <EarningsPage />
+                    </MobileLayout>
                   </ProtectedRoute>
                 }
               />

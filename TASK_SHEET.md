@@ -567,21 +567,34 @@
 ---
 
 ### Day 27 — Tuesday, 16 September 2026
-**Focus: UI Review, Accessibility & Mobile Viewport Polish**
+**Focus: UI Standardization, Theme Hygiene & PWA Shell Integration**
 - [x] Master Design System Standardization across `client/src/components/ui`:
-  - [x] Standardized `Input.jsx` (Day 24 & Day 26 Standard): 44px touch compliance, `#F8FAFC` background, hairline `#CBD5E1` border, `#0F172A` focus halo (`rgba(15, 23, 42, 0.08)`), bold label with red asterisk, and Lucide vector icon support.
-  - [x] Standardized `Card.jsx` (Day 24 & Day 26 Standard): Crisp `#FFFFFF` surface, hairline `#E2E8F0` border, 12px radius, ambient drop shadow `0 1px 3px rgba(15,23,42,0.04)`, and interactive hover elevation (`translateY(-2px)`).
-  - [x] Standardized `CustomSelect.jsx`: Universal custom dropdown selector with strictly Lucide React vector icons (zero emojis / AI icons) matching master design system.
+  - [x] Standardized `Input.jsx` (Day 24 & Day 26 Standard): 44px touch compliance, `#F8FAFC` background, hairline `#CBD5E1` border, `#0F172A` focus halo (`rgba(15, 23, 42, 0.08)`), bold label with red asterisk, `var(--font-body)` typography, and Lucide vector icon support.
+  - [x] Standardized `Card.jsx` (Day 24 & Day 26 Standard): Crisp `#FFFFFF` surface, hairline `#E2E8F0` border, 12px radius, ambient drop shadow `0 1px 3px rgba(15,23,42,0.04)`, `var(--font-body)` typography, and interactive hover elevation (`translateY(-2px)`).
+  - [x] Standardized `CustomSelect.jsx`: Universal custom dropdown selector with strictly Lucide React vector icons (zero emojis / AI icons) matching master design system and `var(--font-body)`.
   - [x] Standardized `AlertModal.jsx`: Concise popup alert system for warnings and validation errors with animated pulse highlight and auto-focus target handling.
   - [x] Standardized `MobileContainer.jsx`: Responsive PWA viewport shell (480px centered mobile device frame on desktop, 100% fluid full-width on mobile with zero scrollbar bugs).
-- [x] App-Level Layout & Routing Architecture (`client/src/App.jsx`):
+- [x] App-Level Layout & PWA Shell Architecture (`client/src/App.jsx`):
   - [x] Consolidated `ProtectedRoute.jsx`: Single authoritative RBAC guard handling session hydration, persona bouncing, dedicated admin login redirect, and strict KYC approval gates (`requireApprovedMechanic`).
-  - [x] Integrated `MobileLayout` wrapper in `App.jsx` across all customer & mechanic mobile routes while preserving wide layout for Admin HQ (`/admin/*`), Garage ledger (`/history`), Earnings ledger (`/mechanic/earnings`), and Tax Invoice (`/invoice/:id`).
-- [x] Color Theme & Component Audit:
-  - [x] Purged legacy `#2563EB` blue in `EmergencySosModal.jsx` in favor of Midnight Slate Navy (`#0F172A`) with `1.5px solid #334155`.
-  - [x] Fixed color tokens in `PulseDot.jsx` and `Badge.jsx` (strict contrast, separated warning and safety tokens).
-  - [x] Standardized `HistoryPage.jsx` Add Vehicle modal and fleet cards with global `Input` and `Card` components.
-- [x] Production Verification: Clean compilation with `npm run build` (vite v8.2.1 built in 402ms) and verified via browser recording subagent.
+  - [x] Universal `MobileLayout` Integration: Extended `MobileLayout` across **all** customer and mechanic routes (`/services`, `/book-mechanic`, `/request/confirm`, `/request/radar`, `/tracking/:id`, `/request/:id/bill`, `/history`, `/garage`, `/mechanic/kyc`, `/mechanic/dashboard`, `/mechanic/alert`, `/mechanic/nav/:id`, `/mechanic/job/:id`, `/mechanic/earnings`). Wide layout preserved strictly for desktop Admin HQ (`/admin/*`) and printable Tax Invoice (`/invoice/:id`).
+- [x] PWA-Focused Mobile Responsiveness Overhaul:
+  - [x] `HistoryPage.jsx`: Added safe mobile padding (`padding: 1.25rem 1rem 5.5rem 1rem`) clearing sticky bottom nav; tuned typography scale (`1.45rem`); converted `vehicleGrid` to fluid `repeat(auto-fill, minmax(260px, 1fr))` with `gap: 0.85rem`; capped `metaAddress` to `maxWidth: 240px` with ellipsis to eliminate horizontal overflow.
+  - [x] `EarningsPage.jsx`: Configured touch-ergonomic 2x2 mobile KPI grid (`repeat(2, 1fr)`) with `0.65rem` gaps and compact metric tiles (`1.35rem`); compacted 7-day revenue bar chart gaps (`0.35rem`) to fit 375px–480px phone displays; enforced mobile settlement cards (`.admin-mobile-card-view`) inside `.mobile-device-card`.
+  - [x] `index.css`: Added `.mobile-device-card .admin-desktop-table-view { display: none !important; }` and `.mobile-device-card .admin-mobile-card-view { display: flex !important; }` for reliable mobile rendering inside the desktop PWA shell frame.
+- [x] Universal Fixed Bottom Navigation Bar (`client/src/components/layout/BottomNav.jsx`):
+  - [x] Enabled dual-role navigation supporting both Mechanic Partners and Customer/Driver personas.
+  - [x] Mechanic Tabs: Shift Dashboard (`/mechanic/dashboard`), Earnings Ledger (`/mechanic/earnings`), and Partner Account Drawer (workshop name, KYC status badge, document link, and Log Out).
+  - [x] Customer Tabs: Home Services (`/services`), Activity/Garage (`/history`, with active booking pulse dot), and Customer Account Drawer (profile, wallet, and Log Out).
+  - [x] Permanently fixed bottom navigation across all active customer and mechanic pages without route suppression.
+  - [x] Configured desktop PWA shell alignment in `index.css` (`.bottom-nav-fixed-bar`: 100% full width on `<=640px`, centered 480px with 16px top radius on `>640px`).
+- [x] Theme Hygiene & Typography Unification:
+  - [x] Replaced all hardcoded `Inter` font declarations across UI primitives and pages with `var(--font-body)` (`Plus Jakarta Sans`).
+  - [x] Cleaned obsolete `#2563EB` blue in `EmergencySosModal.jsx` and standardized status pills in `Badge.jsx` and `PulseDot.jsx`.
+- [x] Verification & Quality Assurance:
+  - [x] `npm run build` compiled 1,996 modules in **650ms** with 0 errors.
+  - [x] Backend syntax verified via `node -c` on all controllers, middleware, and route modules.
+  - [x] Rate limit threshold raised and `/api/admin/*` exempted to eliminate HTTP 429 errors.
+  - [x] All changes preserved strictly local for browser review (0 unapproved commits/pushes).
 
 ---
 

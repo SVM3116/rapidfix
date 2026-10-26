@@ -226,7 +226,7 @@ const styles = {
     justifyContent: 'center',
     padding: '1rem',
     zIndex: 999999,
-    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+    fontFamily: 'var(--font-body)',
   },
   modalCard: {
     backgroundColor: '#FFFFFF',

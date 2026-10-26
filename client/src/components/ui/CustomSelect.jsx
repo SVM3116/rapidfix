@@ -244,7 +244,7 @@ const styles = {
     textAlign: 'left',
     position: 'relative',
     boxSizing: 'border-box',
-    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+    fontFamily: 'var(--font-body)',
   },
   label: {
     fontSize: '0.8rem',

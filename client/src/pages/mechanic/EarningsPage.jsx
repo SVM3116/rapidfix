@@ -358,8 +358,8 @@ export default function EarningsPage() {
                 </table>
               </div>
 
-              {/* Mobile Card View (< 900px) */}
-              <div className="admin-mobile-card-view" style={{ display: 'none' }}>
+              {/* Mobile Card View */}
+              <div className="admin-mobile-card-view">
                 {weeklySettlements.map((ws) => (
                   <div key={ws.cycleId} style={styles.mobileSettlementCard}>
                     <div style={styles.mobileCardHeader}>
@@ -503,11 +503,12 @@ const styles = {
     minHeight: '100vh',
     backgroundColor: '#F8FAFC',
     color: '#0F172A',
-    padding: '2rem 1rem 4rem 1rem',
-    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+    padding: '1.25rem 1rem 4.5rem 1rem',
+    fontFamily: 'var(--font-body)',
   },
   container: {
-    maxWidth: '1120px',
+    width: '100%',
+    maxWidth: '100%',
     margin: '0 auto',
   },
   topHeader: {
@@ -567,16 +568,16 @@ const styles = {
     backgroundColor: '#0284C7',
   },
   pageTitle: {
-    fontSize: '1.75rem',
+    fontSize: '1.45rem',
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: '-0.025em',
-    margin: '0 0 0.5rem 0',
+    margin: '0 0 0.35rem 0',
   },
   pageSubtitle: {
-    fontSize: '0.925rem',
+    fontSize: '0.85rem',
     color: '#64748B',
-    lineHeight: '1.5',
+    lineHeight: '1.45',
     margin: 0,
     maxWidth: '680px',
   },
@@ -633,15 +634,15 @@ const styles = {
   },
   kpiGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-    gap: '1.25rem',
-    marginBottom: '2rem',
+    gridTemplateColumns: 'repeat(2, 1fr)',
+    gap: '0.65rem',
+    marginBottom: '1.5rem',
   },
   kpiCard: {
     backgroundColor: '#FFFFFF',
     border: '1px solid #E2E8F0',
     borderRadius: '12px',
-    padding: '1.25rem',
+    padding: '0.85rem',
     boxShadow: '0 1px 3px rgba(15,23,42,0.04)',
     display: 'flex',
     flexDirection: 'column',
@@ -650,39 +651,39 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: '0.75rem',
+    marginBottom: '0.5rem',
   },
   kpiLabel: {
-    fontSize: '0.75rem',
+    fontSize: '0.72rem',
     fontWeight: '700',
     color: '#64748B',
     letterSpacing: '0.04em',
   },
   kpiIconWrap: {
-    width: '32px',
-    height: '32px',
-    borderRadius: '8px',
+    width: '28px',
+    height: '28px',
+    borderRadius: '7px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
   },
   kpiValue: {
-    fontSize: '1.65rem',
+    fontSize: '1.35rem',
     fontWeight: '800',
     color: '#0F172A',
-    margin: '0 0 0.25rem 0',
+    margin: '0 0 0.2rem 0',
   },
   kpiSub: {
-    fontSize: '0.8rem',
+    fontSize: '0.75rem',
     color: '#64748B',
   },
   sectionCard: {
     backgroundColor: '#FFFFFF',
     border: '1px solid #E2E8F0',
     borderRadius: '12px',
-    padding: '1.75rem',
+    padding: '1.25rem 0.85rem',
     boxShadow: '0 1px 3px rgba(15,23,42,0.04)',
-    marginBottom: '2rem',
+    marginBottom: '1.5rem',
   },
   sectionCardHeader: {
     display: 'flex',

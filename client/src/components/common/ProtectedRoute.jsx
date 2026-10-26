@@ -103,7 +103,7 @@ const styles = {
     gap: '12px',
     backgroundColor: 'var(--canvas)',
     padding: '32px',
-    fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+    fontFamily: 'var(--font-body)',
   },
   spinner: {
     animation: 'spin 1s linear infinite',

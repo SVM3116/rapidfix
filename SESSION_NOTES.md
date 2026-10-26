@@ -3668,8 +3668,39 @@ Executed a comprehensive codebase audit and UI overhaul across the `client/src/c
    - `client/src/components/ui/Badge.jsx`: Cleaned warning and safety color tokens.
    - `client/src/pages/customer/HistoryPage.jsx`: Replaced raw inline inputs with `<Input ...>` and raw card containers with `<Card ...>`.
 
-### Verification
-- Production build: `npm run build` completed in **402ms** with **0 errors**.
-- Browser automation: Verified vehicle cards, modal form inputs, custom selects, and AlertModal validation in live browser session.
+6. **PWA Mobile Shell Extension to Garage & Earnings Ledgers**:
+   - Identified and resolved desktop layout stretching on `/history`, `/garage` (Customer Saved Vehicles Garage) and `/mechanic/earnings` (Mechanic Performance Ledger).
+   - In `client/src/App.jsx`, wrapped `/history`, `/garage`, and `/mechanic/earnings` with `<MobileLayout>`.
+   - `client/src/pages/customer/HistoryPage.jsx`: Set safe mobile bottom nav clearance (`padding: 1.25rem 1rem 5.5rem 1rem`), tuned title typography to mobile scale (`1.45rem`), converted `vehicleGrid` to `repeat(auto-fill, minmax(260px, 1fr))` with `gap: 0.85rem`, and capped `metaAddress` to `maxWidth: 240px` with ellipsis to eliminate horizontal scrollbars.
+   - `client/src/pages/mechanic/EarningsPage.jsx`: Formatted a touch-ergonomic 2x2 mobile KPI grid (`repeat(2, 1fr)`) with `0.65rem` gaps and compact metric tiles (`1.35rem`); compacted 7-day revenue bar chart gaps (`0.35rem`) to fit 375px–480px viewports; enforced mobile settlement cards (`.admin-mobile-card-view`) inside `.mobile-device-card`.
+   - `client/src/index.css`: Added container query overrides `.mobile-device-card .admin-desktop-table-view { display: none !important; }` and `.mobile-device-card .admin-mobile-card-view { display: flex !important; }` to guarantee mobile card rendering inside the desktop PWA shell preview.
+
+7. **Universal Fixed Bottom Navigation Bar (`client/src/components/layout/BottomNav.jsx`)**:
+   - Enabled dual-role navigation supporting both Mechanic Partners and Customer/Driver personas:
+     - **For Mechanics (`role === 'mechanic'`)**:
+       - Tab 1: **Shift** (`/mechanic/dashboard`, `Wrench` icon)
+       - Tab 2: **Earnings** (`/mechanic/earnings`, `Wallet` icon)
+       - Tab 3: **Account** (Integrated Partner Drawer with workshop name, `VERIFIED PARTNER ✓` / `KYC PENDING` status badge, link to `/mechanic/kyc`, link to `/mechanic/earnings`, and Log Out)
+     - **For Customers (`role === 'customer' || role === 'user'`)**:
+       - Tab 1: **Home** (`/services`, `Home` icon)
+       - Tab 2: **Activity** (`/history`, `Clock` icon with live green pulse dot for in-flight bookings)
+       - Tab 3: **Account** (Integrated Customer Drawer with profile, wallet, saved vehicles, and Log Out)
+   - Permanently fixed bottom navigation across all active customer and mechanic pages without route suppression.
+   - Configured desktop PWA shell alignment in `index.css` (`.bottom-nav-fixed-bar`: 100% full width on `<=640px`, centered 480px with 16px top radius on `>640px`).
+
+8. **Design System Typography Unification**:
+   - Replaced all hardcoded `Inter` font declarations across `Input.jsx`, `Card.jsx`, `MobileContainer.jsx`, `CustomSelect.jsx`, `AlertModal.jsx`, `ProtectedRoute.jsx`, `HistoryPage.jsx`, and `EarningsPage.jsx` with the master design system token `var(--font-body)` (`Plus Jakarta Sans`).
+
+9. **Backend Rate Limit Adjustment (`server/middleware/rateLimitMiddleware.js`)**:
+   - Raised development rate limiter threshold from 100 to 5,000 requests per 15 minutes.
+   - Exempted `/api/admin/*` routes from general rate limiting, resolving the HTTP 429 Too Many Requests error on the Admin Operations HQ command dashboard.
+
+### Final Verification & Quality Assurance
+- **Frontend Production Build**: `npm run build` compiled 1,996 modules in **650ms** with **0 errors**.
+- **Frontend Linter**: `npm run lint` via Oxlint finished with **0 errors** across 48 files.
+- **Backend Syntax Check**: `node -c` executed across `server.js`, controllers, middleware, and routes with code **0**.
+- **Live Health API**: `GET /api/health` responded with `{"status":"OK","message":"RapidFix API is running"}`.
+- **Git Policy Compliance**: All changes preserved strictly local for manual browser review. Zero git commits or pushes executed.
+
 
 
