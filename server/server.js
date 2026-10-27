@@ -77,7 +77,8 @@ const io = new Server(server, {
 // Mount authenticated real-time handlers, room access controls, and GPS streaming
 setupSocketHandlers(io);
 
-// Make io available in routes via req.io
+// Make io available globally in app and in routes via req.io and req.app.get('io')
+app.set('io', io);
 app.use((req, res, next) => {
   req.io = io;
   next();

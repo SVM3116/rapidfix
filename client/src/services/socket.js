@@ -364,6 +364,38 @@ export const unsubscribeFromDispatchClaimed = (callback) => {
   }
 };
 
+/**
+ * Subscribes to real-time consumable part approval events:
+ * - 'part_approval_requested' (received by customer)
+ * - 'part_approval_resolved' (received by both customer and mechanic)
+ *
+ * @param {Object} handlers
+ * @param {Function} [handlers.onRequested]
+ * @param {Function} [handlers.onResolved]
+ * @returns {Function} Unsubscribe cleanup function
+ */
+export const subscribeToPartApproval = ({ onRequested, onResolved }) => {
+  const socket = getSocket();
+  if (!socket) return () => {};
+
+  if (onRequested) socket.on('part_approval_requested', onRequested);
+  if (onResolved) socket.on('part_approval_resolved', onResolved);
+
+  return () => {
+    if (socketInstance) {
+      if (onRequested) socketInstance.off('part_approval_requested', onRequested);
+      if (onResolved) socketInstance.off('part_approval_resolved', onResolved);
+    }
+  };
+};
+
+export const unsubscribeFromPartApproval = ({ onRequested, onResolved }) => {
+  if (socketInstance) {
+    if (onRequested) socketInstance.off('part_approval_requested', onRequested);
+    if (onResolved) socketInstance.off('part_approval_resolved', onResolved);
+  }
+};
+
 export default {
   getSocket,
   connectSocket,
@@ -379,4 +411,6 @@ export default {
   unsubscribeFromIncomingDispatches,
   subscribeToDispatchClaimed,
   unsubscribeFromDispatchClaimed,
+  subscribeToPartApproval,
+  unsubscribeFromPartApproval,
 };

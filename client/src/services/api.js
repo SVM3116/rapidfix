@@ -368,8 +368,8 @@ export const requestAPI = {
    * @param {string|null} [arrivalOtp=null] - 4-digit PIN required for 'in_progress'
    * @returns {Promise<{success: boolean, data: Object}>}
    */
-  updateStatus: async (id, status, arrivalOtp = null) => {
-    const payload = { status };
+  updateStatus: async (id, status, arrivalOtp = null, additionalData = {}) => {
+    const payload = { status, ...additionalData };
     if (arrivalOtp) {
       payload.otp = arrivalOtp;
       payload.arrivalOtp = arrivalOtp;
@@ -422,6 +422,23 @@ export const requestAPI = {
    */
   getMechanicHistory: async (page = 1, limit = 10) => {
     const res = await api.get(`/requests/mechanic/history?page=${page}&limit=${limit}`);
+    return res.data;
+  },
+
+  /**
+   * Adds an extra consumable part/material to the service request.
+   * Requires customer approval before it affects the final bill.
+   */
+  addConsumablePart: async (id, { name, price }) => {
+    const res = await api.post(`/requests/${id}/parts`, { name, price });
+    return res.data;
+  },
+
+  /**
+   * Customer approves or declines a proposed consumable part.
+   */
+  respondToPartApproval: async (id, partId, approved) => {
+    const res = await api.patch(`/requests/${id}/parts/${partId}/approval`, { approved });
     return res.data;
   }
 };

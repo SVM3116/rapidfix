@@ -407,13 +407,15 @@ const styles = {
     gap: '0.5rem',
     minHeight: '48px',
     padding: '0.85rem 1.25rem',
-    backgroundColor: 'var(--success)',
-    color: 'var(--success-foreground)',
+    backgroundColor: 'var(--primary)',
+    color: '#FFFFFF',
     fontWeight: '700',
     fontSize: '0.9rem',
     borderRadius: '12px',
     textDecoration: 'none',
-    boxShadow: '0 4px 12px rgba(22, 163, 74, 0.25)'
+    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.18)',
+    cursor: 'pointer',
+    border: 'none',
   },
   declineButton: {
     flex: 1,

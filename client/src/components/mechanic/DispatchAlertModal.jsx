@@ -956,9 +956,9 @@ const styles = {
     color: '#CBD5E1',
   },
   lightboxReturnBtn: {
-    backgroundColor: '#16A34A',
-    color: '#FFFFFF',
-    border: 'none',
+    backgroundColor: '#FFFFFF',
+    color: '#0F172A',
+    border: '1px solid #CBD5E1',
     borderRadius: '8px',
     padding: '7px 12px',
     fontSize: '0.76rem',
@@ -1007,7 +1007,7 @@ const styles = {
   },
   acceptButton: {
     width: '100%',
-    backgroundColor: '#16A34A',
+    backgroundColor: '#0F172A',
     color: '#FFFFFF',
     border: 'none',
     borderRadius: '10px',
@@ -1018,7 +1018,8 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: '0 3px 10px rgba(22, 163, 74, 0.22)',
+    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.18)',
+    cursor: 'pointer',
     transition: 'all 0.15s ease',
   },
   declineButton: {

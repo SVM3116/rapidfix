@@ -808,17 +808,46 @@
 
 ### Day 34 — Thursday, 25 September 2026
 **Focus: Turn-by-Turn Navigation & Handshake PIN Stopwatch (Stitch Screens 11 & 12)**
-- [ ] Build `Screen 11: Mechanic Turn-by-Turn Navigation & Route Tracking` (`client/src/pages/MechanicNavigation.jsx`):
-  - [ ] Full-screen navigation HUD with turn instructions, distance remaining, and route polyline
-  - [ ] Prominent "I Have Arrived at Location" action button updating status to `arrived`
-- [ ] Build `Screen 12: Handshake PIN Verification & Active Repair Stopwatch` (`client/src/pages/ActiveRepair.jsx`):
-  - [ ] Numeric 4-digit PIN input prompt: "Ask customer for the 4-digit Handshake PIN"
-  - [ ] Verification hook calling `POST /api/requests/:id/verify-pin`
-  - [ ] Success banner: `PIN MATCHED & VERIFIED ✓`
-  - [ ] Live repair stopwatch clock (`00:14:35`) measuring active job duration
-  - [ ] Consumable parts and extra service adder modal with instant price update
-  - [ ] "Complete Job" action button prompting final invoice generation
-- [ ] Commit and push
+- [x] Build `Screen 11: Mechanic Turn-by-Turn Navigation & Route Tracking` (`client/src/pages/mechanic/NavigationPage.jsx`):
+  - [x] Full-screen navigation HUD with turn instructions, distance remaining, and route polyline
+  - [x] Ergonomic bottom action dock with "Start Navigation in Google Maps" and "I Have Arrived at Location" action button updating status to `arrived`
+  - [x] Authoritative `en_route` status transition on navigation start, broadcasting to customer tracking via Socket.IO
+  - [x] Arrival state with physical 4-digit arrival PIN keypad and customer vehicle photo/plate inspection
+  - [x] Deduplicated call/message buttons into single authoritative sticky header action
+  - [x] Structured breakdown location tile with landmark hierarchy and direct Google Maps launch
+- [x] Build `Screen 12: Handshake PIN Verification & Active Repair Stopwatch` (`client/src/pages/mechanic/ActiveRepairPage.jsx`):
+  - [x] Numeric 4-digit PIN input prompt: "Ask customer for the 4-digit Handshake PIN"
+  - [x] Verification hook calling `PATCH /api/requests/:id/status` ('in_progress') with zero bypasses
+  - [x] Success banner: `PIN MATCHED & VERIFIED ✓` (HANDSHAKE PIN VERIFIED • REPAIR IN PROGRESS)
+  - [x] Live repair stopwatch clock (`00:14:35`) measuring active job duration from `inProgressAt`
+  - [x] Consumable parts and extra service adder modal with instant price update
+  - [x] Structured Breakdown Location Tile with landmark parsing, deduplication, and MapPin badge
+  - [x] Removed developer advertisement badges and redundant stopwatch/customer badges
+  - [x] "Complete Repair & Finalize Bill" action button updating status to `completed` and prompting final invoice generation
+- [x] Customer In-Progress Experience Upgrade (`client/src/pages/customer/TrackingPage.jsx`):
+  - [x] Replaced obsolete map, PIN box, and canned quick messages with "Option 1: Live Transparent Repair HUD"
+  - [x] Live synchronized labor duration meter, parts ledger, transparent running bill tally, and roadside safety advisory
+  - [x] Automatic seamless redirection to BillPage on job completion
+- [x] **Day 34 Post-Implementation Architectural Refinements & Theme Corrections**:
+  - [x] **Real-Time Consumables & Extra Services Customer Consent Engine**:
+    - [x] Interactive parts addition modal in `ActiveRepairPage.jsx` calling `POST /api/requests/:id/parts`.
+    - [x] Live pop-up approval modal on `TrackingPage.jsx` triggered instantly via Socket.IO (`part_approval_requested`).
+    - [x] Real-time customer Approve/Decline actions (`PATCH /api/requests/:id/parts/:partId/approval`) broadcasting `part_approval_resolved` and updating MongoDB atomically.
+    - [x] Synchronized running parts ledger on both customer and mechanic screens.
+  - [x] **Customer Consent Completion Lockout & Safety Gate**:
+    - [x] Disabled "Complete Repair & Finalize Bill" with `<Lock />` icon while parts remain pending customer approval (`hasPendingParts`).
+    - [x] Added informational banner preventing mechanics from finalizing invoices without explicit customer authorization.
+  - [x] **Harmonized Dynamic Tax & Payout Calculation Engine**:
+    - [x] Unified bill formulas across `ActiveRepairPage.jsx`, `TrackingPage.jsx`, `BillPage.jsx`, and backend `requestController.js`.
+    - [x] Dynamic platform tech fee (Bike: 7%, Scooter: 8%, Car: 10%, SUV: 12%) and statutory 18% GST.
+    - [x] Transparent mechanic net take-home calculation deducting 15% platform commission.
+  - [x] **Design System Brand Palette Restoration & Theme Hygiene**:
+    - [x] Purged off-brand blues (`#2563EB`, `#EFF6FF`, `#DBEAFE`) in `TrackingPage.jsx` part approval modal; restored neutral `#F8FAFC`, border `#E2E8F0`, and muted slate eyebrow `#64748B`.
+    - [x] Enforced strict brand palette rules across all buttons and badges (Midnight Navy `#0F172A`, Emerald Green `#16A34A`, Crimson `#DC2626`).
+  - [x] **Runtime Stability & Zero-Regression Bug Fixes**:
+    - [x] Fixed `ReferenceError: partsSubtotal is not defined` in `ActiveRepairPage.jsx` by linking to `approvedPartsSubtotal`.
+    - [x] Resolved truncated bracket syntax error in `TrackingPage.jsx`.
+- [x] Commit and push (Day 34 Complete) ✅
 
 ---
 
@@ -1095,15 +1124,15 @@
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
 | Sprint 3 — React UI | Days 16–27 | 11/12 Complete |
-| Sprint 4 — Maps & Tracking | Days 28–37 | 6/10 Complete (Days 28, 29, 30, 31, 32, 33) |
+| Sprint 4 — Maps & Tracking | Days 28–37 | 7/10 Complete (Days 28, 29, 30, 31, 32, 33, 34) |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **32/61 Complete** |
+| **Total** | **61 working days** | **33/61 Complete** |
 
 ---
 
-*Last updated: 27 October 2026 — Sprint 4 (Days 32 & 33) Complete: Customer Live Tracking, Dynamic Map Lifecycle, Animated Mechanic Tool Marker, Emergency Dispatch Alert Sheet & Concurrency Protection (Screens 5 & 10)*
-*Next session: Sprint 4 / Day 34 — Turn-by-Turn Navigation & Handshake PIN Stopwatch (Stitch Screens 11 & 12)*
+*Last updated: 27 October 2026 — Sprint 4 (Day 34) Complete: Turn-by-Turn Navigation, Handshake PIN Verification, Active Repair Stopwatch Console & Customer Live Transparent Repair HUD (Screens 11 & 12)*
+*Next session: Sprint 4 / Day 35 — Itemized Bill, 5-Dimension Rating & Tax Invoice Dossier (Stitch Screen 6 & Tax Invoice)*
 
 
 

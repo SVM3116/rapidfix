@@ -55,6 +55,7 @@ export default function MobileContainer({
     alignItems: 'flex-start',
     backgroundColor: '#F1F5F9',
     boxSizing: 'border-box',
+    overflowX: 'hidden',
     fontFamily: 'var(--font-body)',
   };
 
@@ -73,6 +74,7 @@ export default function MobileContainer({
     flexDirection: 'column',
     minHeight: 'calc(100vh - 62px)',
     boxSizing: 'border-box',
+    overflowX: 'hidden',
     ...style,
   };
 

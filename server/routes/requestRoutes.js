@@ -53,6 +53,8 @@ const {
   getUserHistory,
   getMechanicHistory,
   uploadMedia,
+  addConsumablePart,
+  respondToPartApproval,
 } = require('../controllers/requestController');
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -123,6 +125,16 @@ router.patch('/:id/status', protect, statusLimiter, validateUpdateStatus, update
  * Submits multi-dimensional customer rating and review for a completed job.
  * Automatically recalculates the mechanic's lifetime trust score and badge tier.
  */
-router.post('/:id/rate', protect, validateRateRequest, rateRequest);
+/**
+ * POST /api/requests/:id/parts
+ * Adds a consumable part with pending customer approval.
+ */
+router.post('/:id/parts', protect, addConsumablePart);
+
+/**
+ * PATCH /api/requests/:id/parts/:partId/approval
+ * Customer responds (approves or declines) to an extra part added by the mechanic.
+ */
+router.patch('/:id/parts/:partId/approval', protect, respondToPartApproval);
 
 module.exports = router;

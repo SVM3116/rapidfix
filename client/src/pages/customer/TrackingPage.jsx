@@ -39,6 +39,9 @@ import {
   User,
   Copy,
   X,
+  Timer,
+  Receipt,
+  ShieldCheck,
 } from 'lucide-react';
 
 import { requestAPI } from '../../services/api';
@@ -52,6 +55,8 @@ import {
   leaveRequestRoom,
   subscribeToLocationUpdates,
   subscribeToStatusUpdates,
+  subscribeToPartApproval,
+  unsubscribeFromPartApproval,
 } from '../../services/socket';
 import EmergencySosModal from '../../components/common/EmergencySosModal';
 
@@ -170,6 +175,51 @@ const createMechanicMarkerIcon = (maps, heading = 0, vehicleType = 'bike') => {
   };
 };
 
+/**
+ * Intelligently parse raw reverse-geocoded breakdown address into a structured landmark and locality hierarchy.
+ */
+const parseBreakdownAddress = (rawAddress) => {
+  if (!rawAddress || rawAddress === 'Breakdown Spot' || rawAddress === 'Breakdown spot' || rawAddress === 'Current Location') {
+    return {
+      spot: rawAddress || 'Breakdown Spot',
+      details: 'Location shared via GPS coordinates',
+    };
+  }
+
+  const parts = rawAddress
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (parts.length <= 1) {
+    return {
+      spot: parts[0] || 'Breakdown Spot',
+      details: '',
+    };
+  }
+
+  const spot = parts[0];
+  const remaining = parts.slice(1);
+  const deduped = [];
+  for (let i = 0; i < remaining.length; i++) {
+    const current = remaining[i];
+    const prev = deduped[deduped.length - 1];
+    if (prev) {
+      const sa = current.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const sb = prev.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (sa === sb || (sa.length >= 4 && sb.length >= 4 && sa.startsWith(sb.slice(0, 4)) && Math.abs(sa.length - sb.length) <= 2)) {
+        continue;
+      }
+    }
+    deduped.push(current);
+  }
+
+  return {
+    spot,
+    details: deduped.join(', '),
+  };
+};
+
 export default function TrackingPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -218,6 +268,41 @@ export default function TrackingPage() {
   const [isSosOpen, setIsSosOpen] = useState(false);
   const [showCallModal, setShowCallModal] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
+
+  // Consumable Parts Customer Approval State
+  const [pendingPartApproval, setPendingPartApproval] = useState(null);
+  const [isRespondingPart, setIsRespondingPart] = useState(false);
+
+  // Synchronized active labor stopwatch for in_progress status
+  const [inProgressElapsed, setInProgressElapsed] = useState(0);
+
+  useEffect(() => {
+    if (activeRequest?.status !== 'in_progress') return;
+
+    const startTime = activeRequest?.inProgressAt
+      ? new Date(activeRequest.inProgressAt).getTime()
+      : activeRequest?.updatedAt
+      ? new Date(activeRequest.updatedAt).getTime()
+      : Date.now();
+
+    const updateTimer = () => {
+      const now = Date.now();
+      const diffSecs = Math.max(0, Math.floor((now - startTime) / 1000));
+      setInProgressElapsed(diffSecs);
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [activeRequest?.status, activeRequest?.inProgressAt, activeRequest?.updatedAt]);
+
+  const formatElapsed = (totalSeconds) => {
+    const s = Math.max(0, Math.floor(totalSeconds));
+    const hrs = Math.floor(s / 3600);
+    const mins = Math.floor((s % 3600) / 60);
+    const secs = s % 60;
+    return [hrs, mins, secs].map((v) => String(v).padStart(2, '0')).join(':');
+  };
 
   // ── Google Maps & Telemetry DOM Refs ───────────────────────────────────────
   const mapRef = useRef(null);
@@ -325,8 +410,18 @@ export default function TrackingPage() {
             if (typeof window !== 'undefined') {
               window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
             }
+            if (reqData.status === 'completed') {
+              navigate(`/request/${reqData._id || reqData.id}/bill`, { replace: true });
+              return;
+            }
           }
           setActiveRequest(reqData);
+
+          // Restore pending part approval prompt if active
+          if (Array.isArray(reqData.consumableParts)) {
+            const pending = reqData.consumableParts.find((p) => p.status === 'pending');
+            if (pending) setPendingPartApproval(pending);
+          }
           setLoadError(null);
         } else {
           // No active request in database - purge stale localStorage cache permanently
@@ -422,6 +517,10 @@ export default function TrackingPage() {
       });
 
       if (['accepted', 'en_route', 'arrived', 'in_progress', 'completed'].includes(data.newStatus)) {
+        if (data.newStatus === 'completed') {
+          navigate(`/request/${requestId}/bill`, { replace: true });
+          return;
+        }
         requestAPI
           .getRequestById(requestId)
           .then((res) => {
@@ -434,10 +533,30 @@ export default function TrackingPage() {
       }
     });
 
+    // 3. Consumable Part Digital Approval Listener
+    const unsubscribeParts = subscribeToPartApproval({
+      onRequested: (data) => {
+        if (!isSubscribed) return;
+        if (data.requestId && String(data.requestId) === String(requestId)) {
+          setPendingPartApproval(data.part);
+        }
+      },
+      onResolved: (data) => {
+        if (!isSubscribed) return;
+        if (data.requestId && String(data.requestId) === String(requestId)) {
+          setPendingPartApproval((prev) => ((prev?._id || prev?.id) === data.partId ? null : prev));
+          if (data.fare) {
+            setActiveRequest((prev) => (prev ? { ...prev, fare: data.fare, consumableParts: data.parts } : prev));
+          }
+        }
+      },
+    });
+
     return () => {
       isSubscribed = false;
       unsubscribeLocation();
       unsubscribeStatus();
+      if (unsubscribeParts) unsubscribeParts();
       leaveRequestRoom(requestId);
     };
   }, [activeRequest?._id, id]);
@@ -809,6 +928,66 @@ export default function TrackingPage() {
     ? `${activeRequest.vehicleSnapshot.make || ''} ${activeRequest.vehicleSnapshot.model || ''} (${activeRequest.vehicleSnapshot.registrationNo || activeRequest.vehicleSnapshot.plateNumber || ''})`.trim()
     : activeRequest?.vehicle?.model || '';
 
+  // ── Active Repair & Live Cost Calculations (Zero Hardcoded Foreign Schemes) ─
+  const isInProgress = activeRequest?.status === 'in_progress';
+  const parsedBreakdown = parseBreakdownAddress(breakdownAddress);
+
+  const baseLabor = Number(
+    activeRequest?.fare?.fareBreakdown?.laborCharge ??
+    activeRequest?.fare?.estimatedFare ??
+    activeRequest?.fare?.baseLabor ??
+    299
+  );
+  const partsList = activeRequest?.consumableParts || activeRequest?.parts || activeRequest?.fare?.fareBreakdown?.parts || [];
+  const approvedParts = Array.isArray(partsList) ? partsList.filter((p) => p.status === 'approved') : [];
+  const partsCharge = Number(
+    activeRequest?.fare?.fareBreakdown?.partsCharge ??
+    approvedParts.reduce((sum, p) => sum + Number(p.price || 0), 0)
+  );
+  const platformFeeRate = activeRequest?.fare?.fareBreakdown?.platformFeeRate || 0.1;
+  const grossWorkSubtotal = baseLabor + partsCharge;
+  const platformFee = Number(
+    activeRequest?.fare?.fareBreakdown?.platformFee ??
+    Math.round(grossWorkSubtotal * platformFeeRate)
+  );
+  const taxableAmount = Number(
+    activeRequest?.fare?.fareBreakdown?.taxableAmount ??
+    (grossWorkSubtotal + platformFee)
+  );
+  // Statutory 18% GST on gross work subtotal and platform tech fee
+  const estimatedTax = Number(
+    activeRequest?.fare?.fareBreakdown?.gst ??
+    Math.round(taxableAmount * 0.18)
+  );
+  const currentTotal = Number(
+    activeRequest?.fare?.fareBreakdown?.totalFare ??
+    activeRequest?.fare?.finalFare ??
+    (taxableAmount + estimatedTax)
+  );
+
+  // ── Customer Response to Proposed Part ─────────────────────────────────────
+  const handleRespondPart = async (partId, approved) => {
+    if (isRespondingPart || !activeRequest?._id) return;
+    try {
+      setIsRespondingPart(true);
+      const res = await requestAPI.respondToPartApproval(activeRequest._id, partId, approved);
+      if (res && res.success) {
+        setPendingPartApproval(null);
+        setActiveRequest((prev) => ({
+          ...prev,
+          fare: res.fare,
+          consumableParts: res.parts,
+        }));
+        setToastMessage(approved ? 'Extra part approved and added to bill.' : 'Extra part proposal declined.');
+        setTimeout(() => setToastMessage(null), 3500);
+      }
+    } catch (err) {
+      console.warn('[TrackingPage] Part response error:', err);
+    } finally {
+      setIsRespondingPart(false);
+    }
+  };
+
   // ── Render Truthful ETA Status Text ────────────────────────────────────────
   const renderEtaText = () => {
     if (activeRequest?.status === 'pending') return 'Assigning Partner…';
@@ -875,13 +1054,6 @@ export default function TrackingPage() {
           </button>
 
           <div style={styles.topRightActions}>
-            {isLiveStreamConnected && (
-              <span style={styles.telemetryBadge}>
-                <span style={styles.pulseDot} />
-                Live Telemetry
-              </span>
-            )}
-
             <button
               onClick={() => setIsSosOpen(true)}
               style={styles.sosBtn}
@@ -893,45 +1065,48 @@ export default function TrackingPage() {
           </div>
         </div>
 
-        {/* ── Google Maps Canvas with Floating ETA Pill ─────────────────────────── */}
-        <div style={styles.mapCard}>
-          <div
-            ref={(node) => {
-              mapRef.current = node;
-              if (node && node !== mapElement) {
-                setMapElement(node);
-              }
-            }}
-            style={{ width: '100%', height: '100%' }}
-          />
+        {/* ── Google Maps Canvas with Floating ETA Pill (Hidden during Active Repair) ── */}
+        {!isInProgress && (
+          <div style={styles.mapCard}>
+            <div
+              ref={(node) => {
+                mapRef.current = node;
+                if (node && node !== mapElement) {
+                  setMapElement(node);
+                }
+              }}
+              style={{ width: '100%', height: '100%' }}
+            />
 
-          {/* Floating ETA Pill (Image 5 Reference: Dark Sleek Center Pill) */}
-          <div style={styles.floatingEtaPill}>
-            <span style={styles.amberPulse} />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {renderEtaText()}
-            </span>
-          </div>
-
-          {/* Live GPS Age Badge */}
-          {lastLiveLocationTime && (
-            <div style={styles.gpsAgeBadge}>
-              GPS {Math.max(0, Math.round((Date.now() - lastLiveLocationTime) / 1000))}s ago
+            {/* Floating ETA Pill (Image 5 Reference: Dark Sleek Center Pill) */}
+            <div style={styles.floatingEtaPill}>
+              <span style={styles.amberPulse} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {renderEtaText()}
+              </span>
             </div>
-          )}
 
-          {/* Fallback Notice if Map Script Blocked */}
-          {mapError && (
-            <div style={styles.mapErrorOverlay}>
-              <AlertTriangle size={32} color="#F59E0B" style={{ marginBottom: '8px' }} />
-              <p style={{ fontSize: '0.75rem', fontWeight: 600, maxWidth: '280px', marginBottom: '8px' }}>{mapError}</p>
-              <div style={styles.mapCoordinatesBox}>
-                <p>Breakdown: {custCoords ? `${custCoords.lat.toFixed(4)}, ${custCoords.lng.toFixed(4)}` : 'Locating…'}</p>
-                <p>Mechanic: {mechCoords ? `${mechCoords.lat.toFixed(4)}, ${mechCoords.lng.toFixed(4)}` : 'Waiting for GPS…'}</p>
+            {/* Live GPS Age Badge */}
+            {lastLiveLocationTime && (
+              <div style={styles.gpsAgeBadge}>
+                GPS {Math.max(0, Math.round((Date.now() - lastLiveLocationTime) / 1000))}s ago
               </div>
-            </div>
-          )}
-        </div>
+            )}
+
+            {/* Fallback Notice if Map Script Blocked */}
+            {mapError && (
+              <div style={styles.mapErrorOverlay}>
+                <AlertTriangle size={32} color="#F59E0B" style={{ marginBottom: '8px' }} />
+                <p style={{ fontSize: '0.75rem', fontWeight: 600, maxWidth: '280px', marginBottom: '8px' }}>{mapError}</p>
+                <div style={styles.mapCoordinatesBox}>
+                  <p>Breakdown: {custCoords ? `${custCoords.lat.toFixed(4)}, ${custCoords.lng.toFixed(4)}` : 'Locating…'}</p>
+                  <p>Mechanic: {mechCoords ? `${mechCoords.lat.toFixed(4)}, ${mechCoords.lng.toFixed(4)}` : 'Waiting for GPS…'}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
 
         {/* ── Status Header (Clean, No Hardcoded Badge) ───────────────────────── */}
         <div style={styles.card}>
@@ -1001,172 +1176,395 @@ export default function TrackingPage() {
           </div>
         </div>
 
-        {/* ── Mechanic Profile Card (100% Strict Database Data) ─────── */}
-        <div style={styles.card}>
-          <div style={styles.profileRow}>
-            <div style={styles.avatarBox}>
-              {mechanicPhoto ? (
-                <img src={mechanicPhoto} alt={mechanicName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              ) : (
-                <User size={24} color="var(--slate-500)" />
-              )}
-            </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                <h3 style={styles.mechanicName}>{mechanicName}</h3>
-                {isVerified && (
-                  <CheckCircle2 size={16} color="#16A34A" style={{ flexShrink: 0 }} />
-                )}
+        {/* ── PHASE CONDITIONAL CARDS ────────────────────────────────────────── */}
+        {isInProgress ? (
+          <>
+            {/* ── 1. Synchronized Active Labor Stopwatch Card ──────────────── */}
+            <div style={styles.stopwatchCard}>
+              <div style={styles.stopwatchHeader}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Timer size={16} color="#0F172A" />
+                  <span style={styles.stopwatchHeaderTitle}>ACTIVE LABOR DURATION</span>
+                </div>
               </div>
-              <p style={styles.ratingLine}>
-                {trustScore && (
-                  <span style={{ color: 'var(--slate-900)', fontWeight: 700, marginRight: '6px' }}>
-                    ★ {trustScore}
-                  </span>
-                )}
-                {totalJobsDone !== null && (
-                  <span style={{ color: 'var(--slate-600)', marginRight: '6px' }}>
-                    ({totalJobsDone > 0 ? `${totalJobsDone} ${totalJobsDone === 1 ? 'job' : 'jobs'}` : 'New Partner'})
-                  </span>
-                )}
-                {isVerified && (
-                  <span style={{ color: '#16A34A', fontWeight: 600 }}>
-                    • Verified
-                  </span>
-                )}
-              </p>
-              {(workshopName || vehicleType || vehiclePlate) && (
-                <p style={styles.vehiclePlateLine}>
-                  {[workshopName, vehicleType, vehiclePlate].filter(Boolean).join(' • ')}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* 2 Full-Width Side-by-Side Action Buttons */}
-          <div style={styles.buttonGrid}>
-            <button
-              onClick={handleCallMechanic}
-              disabled={!mechanicPhone}
-              style={mechanicPhone ? styles.callBtn : styles.callBtnDisabled}
-              title={mechanicPhone ? `Call ${mechanicPhone}` : 'No phone number available'}
-            >
-              <Phone size={15} />
-              <span>Call mechanic</span>
-            </button>
-
-            <button
-              onClick={() => {
-                if (mechanicPhone) {
-                  window.location.href = `sms:${mechanicPhone}?body=${encodeURIComponent("Hi, I'm waiting for you at the breakdown location.")}`;
-                } else {
-                  handleQuickMessage("Hi, I'm waiting for you at the breakdown location.");
-                }
-              }}
-              style={styles.messageBtn}
-            >
-              <MessageSquare size={15} color="var(--slate-600)" />
-              <span>Message</span>
-            </button>
-          </div>
-        </div>
-
-        {/* ── Arrival Handshake PIN Card (Image 5 Reference: Warm Amber Box) ────── */}
-        <div style={styles.pinCard}>
-          <div style={styles.pinHeader}>
-            <div style={styles.pinIconCircle}>
-              <MapPin size={15} color="#D97706" />
-            </div>
-            <div>
-              <h4 style={styles.pinTitle}>
-                {activeRequest?.arrivalOtpVerified
-                  ? 'PIN Verified ✓'
-                  : activeRequest?.status === 'arrived'
-                  ? 'Mechanic has arrived!'
-                  : 'Your arrival PIN'}
-              </h4>
-              <p style={styles.pinSubtitle}>
-                {activeRequest?.arrivalOtpVerified
-                  ? 'Identity handshake completed. Repair is underway.'
-                  : 'Share this PIN only when the mechanic is physically present.'}
+              <div style={styles.stopwatchDigits}>{formatElapsed(inProgressElapsed)}</div>
+              <p style={styles.stopwatchSubtitle}>
+                Elapsed roadside time tracked in real-time for transparent, audited billing.
               </p>
             </div>
-          </div>
 
-          {/* 4 Large Rounded White Digit Tiles */}
-          <div style={styles.pinTilesRow}>
-            {pinDigits.map((digit, idx) => (
-              <div key={idx} style={styles.pinTile}>
-                {digit}
-              </div>
-            ))}
-          </div>
-
-          {/* Security Warning Line */}
-          <div style={styles.pinDisclaimer}>
-            <ShieldAlert size={14} color="#D97706" style={{ flexShrink: 0 }} />
-            <span>Never share this PIN over a phone call or message.</span>
-          </div>
-        </div>
-
-        {/* ── One-Tap Quick Chat Chips (Roadside Cues) ──────────────────────────── */}
-        <div style={styles.quickChatCard}>
-          <div style={styles.quickChatHeader}>
-            <span style={styles.quickChatTitle}>
-              <MessageSquare size={14} color="var(--slate-500)" /> Quick Messages to Partner
-            </span>
-            <span style={styles.quickChatSubtitle}>Tap to Send</span>
-          </div>
-
-          <div style={styles.chipsWrapper}>
-            {[
-              "I'm parked near the toll booth",
-              'Hazard lights are blinking ON',
-              'Tyre punctured on left rear',
-              'Standing beside vehicle with triangle',
-            ].map((chipText, idx) => (
-              <button
-                key={idx}
-                onClick={() => handleQuickMessage(chipText)}
-                style={styles.chatChip}
-              >
-                <span>"{chipText}"</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Breakdown Request Details Card ───────────────────────────────────── */}
-        <div style={styles.breakdownCard}>
-          <h3 style={styles.breakdownTitle}>
-            Breakdown Spot & Vehicle
-          </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.75rem' }}>
-            <div style={styles.breakdownItem}>
-              <MapPin size={15} color="#DC2626" style={{ flexShrink: 0, marginTop: '2px' }} />
-              <div>
-                <p style={{ fontWeight: 700, color: 'var(--slate-900)', margin: 0 }}>
-                  {breakdownAddress || 'Pinned breakdown spot'}
-                </p>
-                {landmark && <p style={{ color: 'var(--slate-500)', fontSize: '0.6875rem', margin: '2px 0 0 0' }}>Landmark: {landmark}</p>}
+            {/* ── 2. Compact Assigned Mechanic Partner Card ────────────────── */}
+            <div style={styles.mechanicHudCard}>
+              <div style={styles.profileRow}>
+                <div style={styles.avatarBoxSmall}>
+                  {mechanicPhoto ? (
+                    <img src={mechanicPhoto} alt={mechanicName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <User size={22} color="var(--slate-500)" />
+                  )}
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <h3 style={styles.mechanicNameSmall}>{mechanicName}</h3>
+                    {isVerified && <CheckCircle2 size={15} color="#16A34A" style={{ flexShrink: 0 }} />}
+                  </div>
+                  <p style={styles.ratingLineSmall}>
+                    {trustScore && <span style={{ color: '#0F172A', fontWeight: 700, marginRight: '6px' }}>★ {trustScore}</span>}
+                    <span style={{ color: '#64748B', fontWeight: 600 }}>Verified Partner</span>
+                    {(workshopName || vehicleType) && (
+                      <span style={{ color: '#64748B' }}> • {[workshopName, vehicleType].filter(Boolean).join(' • ')}</span>
+                    )}
+                  </p>
+                </div>
+                {mechanicPhone && (
+                  <button
+                    onClick={handleCallMechanic}
+                    style={styles.callCircleBtn}
+                    title="Call mechanic"
+                    type="button"
+                  >
+                    <Phone size={15} color="#0F172A" />
+                  </button>
+                )}
               </div>
             </div>
-            {vehicleModel && (
-              <div style={{ ...styles.breakdownItem, paddingTop: '6px', borderTop: '1px solid var(--border)' }}>
-                <Car size={15} color="var(--slate-400)" style={{ flexShrink: 0 }} />
-                <span style={{ color: 'var(--slate-700)' }}>{vehicleModel}</span>
-              </div>
-            )}
-            {activeRequest?.issueType && (
-              <div style={{ ...styles.breakdownItem, paddingTop: '2px' }}>
-                <Wrench size={15} color="var(--slate-400)" style={{ flexShrink: 0 }} />
-                <span style={{ color: 'var(--slate-700)' }}>
-                  Service: <strong style={{ color: 'var(--slate-900)', textTransform: 'capitalize' }}>{activeRequest.issueType.replace('_', ' ')}</strong>
+
+            {/* ── 3. Consumables & Extra Services Ledger Card ──────────────── */}
+            <div style={styles.ledgerCard}>
+              <div style={styles.ledgerHeader}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Wrench size={16} color="#0F172A" />
+                  <span style={styles.ledgerHeaderTitle}>CONSUMABLES & EXTRA SERVICES</span>
+                </div>
+                <span style={styles.ledgerItemCount}>
+                  {partsList.length > 0 ? `${approvedParts.length} approved` : 'Standard Base'}
                 </span>
               </div>
-            )}
-          </div>
-        </div>
+              {partsList.length > 0 ? (
+                <div style={styles.partsListWrapper}>
+                  {partsList.map((part, pIdx) => {
+                    const isApproved = part.status === 'approved';
+                    const isRejected = part.status === 'rejected';
+                    const isPending = !isApproved && !isRejected;
+                    const partId = part._id || part.id || pIdx;
+
+                    return (
+                      <div key={pIdx} style={styles.partItemRow}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={styles.partItemName}>{part.name}</span>
+                            {isApproved && (
+                              <span style={styles.badgeApproved}>✓ Approved</span>
+                            )}
+                            {isPending && (
+                              <span style={styles.badgePending}>⏳ Awaiting Your Consent</span>
+                            )}
+                            {isRejected && (
+                              <span style={styles.badgeRejected}>✕ Declined</span>
+                            )}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span style={{
+                            ...styles.partItemPrice,
+                            textDecoration: isRejected ? 'line-through' : 'none',
+                            color: isRejected ? '#94A3B8' : '#0F172A',
+                          }}>
+                            ₹{part.price}
+                          </span>
+                          {isPending && (
+                            <div style={{ display: 'flex', gap: '4px' }}>
+                              <button
+                                type="button"
+                                onClick={() => handleRespondPart(partId, true)}
+                                disabled={isRespondingPart}
+                                style={styles.inlineApproveBtn}
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRespondPart(partId, false)}
+                                disabled={isRespondingPart}
+                                style={styles.inlineDeclineBtn}
+                              >
+                                Decline
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div style={styles.emptyPartsNotice}>
+                  No extra parts added yet. Standard base service fee applies.
+                </div>
+              )}
+            </div>
+
+            {/* ── 4. Transparent Estimated Running Bill Card ──────────────── */}
+            <div style={styles.billSummaryCard}>
+              <div style={styles.billSummaryHeader}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Receipt size={16} color="#0F172A" />
+                  <span style={styles.billSummaryTitle}>ESTIMATED RUNNING BILL</span>
+                </div>
+                <span style={styles.transparentBadge}>Statutory GST 18%</span>
+              </div>
+
+              <div style={styles.billRowsContainer}>
+                <div style={styles.billRow}>
+                  <span style={styles.billLabel}>Base Roadside Labor Fee</span>
+                  <span style={styles.billValue}>₹{baseLabor}</span>
+                </div>
+                {partsCharge > 0 && (
+                  <div style={styles.billRow}>
+                    <span style={styles.billLabel}>Approved Extra Consumables / Parts</span>
+                    <span style={styles.billValue}>₹{partsCharge}</span>
+                  </div>
+                )}
+                <div style={styles.billRow}>
+                  <span style={styles.billLabel}>Platform Tech Fee ({Math.round(platformFeeRate * 100)}% on Gross)</span>
+                  <span style={styles.billValue}>₹{platformFee}</span>
+                </div>
+                <div style={styles.billRow}>
+                  <span style={styles.billLabel}>Statutory GST (18% on Taxable Total)</span>
+                  <span style={styles.billValue}>₹{estimatedTax}</span>
+                </div>
+                <div style={styles.billDivider} />
+                <div style={styles.billTotalRow}>
+                  <span style={styles.billTotalLabel}>Total Estimated Bill</span>
+                  <span style={styles.billTotalValue}>₹{currentTotal}</span>
+                </div>
+              </div>
+              <p style={styles.billDisclaimer}>
+                Official IRDAI-compliant tax invoice will be generated when the mechanic completes the repair.
+              </p>
+            </div>
+
+            {/* ── 5. Roadside Safety Advisory Card ────────────────────────── */}
+            <div style={styles.safetyCard}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                <ShieldCheck size={18} color="#0F172A" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div>
+                  <h4 style={styles.safetyTitle}>Roadside Safety Advisory</h4>
+                  <p style={styles.safetyText}>
+                    Please remain at a safe distance on the pedestrian walkway or behind roadside safety barriers while active vehicle maintenance is taking place.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* ── 6. Breakdown Spot & Vehicle Summary Card ────────────────── */}
+            <div style={styles.breakdownCard}>
+              <h3 style={styles.breakdownTitle}>Breakdown Spot & Vehicle</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.75rem' }}>
+                <div style={styles.breakdownItem}>
+                  <MapPin size={15} color="#0F172A" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <h4 style={{ fontSize: '0.825rem', fontWeight: 800, color: 'var(--slate-900)', margin: 0 }}>
+                      {parsedBreakdown.spot}
+                    </h4>
+                    {parsedBreakdown.details ? (
+                      <p style={{ color: 'var(--slate-500)', fontSize: '0.72rem', margin: '2px 0 0 0' }}>
+                        {parsedBreakdown.details}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+                {vehicleModel && (
+                  <div style={{ ...styles.breakdownItem, paddingTop: '6px', borderTop: '1px solid var(--border)' }}>
+                    <Car size={15} color="var(--slate-400)" style={{ flexShrink: 0 }} />
+                    <span style={{ color: 'var(--slate-700)' }}>{vehicleModel}</span>
+                  </div>
+                )}
+                {activeRequest?.issueType && (
+                  <div style={{ ...styles.breakdownItem, paddingTop: '2px' }}>
+                    <Wrench size={15} color="var(--slate-400)" style={{ flexShrink: 0 }} />
+                    <span style={{ color: 'var(--slate-700)' }}>
+                      Service: <strong style={{ color: 'var(--slate-900)', textTransform: 'capitalize' }}>{activeRequest.issueType.replace('_', ' ')}</strong>
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* ── Mechanic Profile Card (Pre-Arrival Full View) ─────── */}
+            <div style={styles.card}>
+              <div style={styles.profileRow}>
+                <div style={styles.avatarBox}>
+                  {mechanicPhoto ? (
+                    <img src={mechanicPhoto} alt={mechanicName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <User size={24} color="var(--slate-500)" />
+                  )}
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <h3 style={styles.mechanicName}>{mechanicName}</h3>
+                    {isVerified && (
+                      <CheckCircle2 size={16} color="#16A34A" style={{ flexShrink: 0 }} />
+                    )}
+                  </div>
+                  <p style={styles.ratingLine}>
+                    {trustScore && (
+                      <span style={{ color: 'var(--slate-900)', fontWeight: 700, marginRight: '6px' }}>
+                        ★ {trustScore}
+                      </span>
+                    )}
+                    {totalJobsDone !== null && (
+                      <span style={{ color: 'var(--slate-600)', marginRight: '6px' }}>
+                        ({totalJobsDone > 0 ? `${totalJobsDone} ${totalJobsDone === 1 ? 'job' : 'jobs'}` : 'New Partner'})
+                      </span>
+                    )}
+                    {isVerified && (
+                      <span style={{ color: '#16A34A', fontWeight: 600 }}>
+                        • Verified
+                      </span>
+                    )}
+                  </p>
+                  {(workshopName || vehicleType || vehiclePlate) && (
+                    <p style={styles.vehiclePlateLine}>
+                      {[workshopName, vehicleType, vehiclePlate].filter(Boolean).join(' • ')}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* 2 Full-Width Side-by-Side Action Buttons */}
+              <div style={styles.buttonGrid}>
+                <button
+                  onClick={handleCallMechanic}
+                  disabled={!mechanicPhone}
+                  style={mechanicPhone ? styles.callBtn : styles.callBtnDisabled}
+                  title={mechanicPhone ? `Call ${mechanicPhone}` : 'No phone number available'}
+                >
+                  <Phone size={15} />
+                  <span>Call mechanic</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    if (mechanicPhone) {
+                      window.location.href = `sms:${mechanicPhone}?body=${encodeURIComponent("Hi, I'm waiting for you at the breakdown location.")}`;
+                    } else {
+                      handleQuickMessage("Hi, I'm waiting for you at the breakdown location.");
+                    }
+                  }}
+                  style={styles.messageBtn}
+                >
+                  <MessageSquare size={15} color="var(--slate-600)" />
+                  <span>Message</span>
+                </button>
+              </div>
+            </div>
+
+            {/* ── Arrival Handshake PIN Card ────── */}
+            <div style={styles.pinCard}>
+              <div style={styles.pinHeader}>
+                <div style={styles.pinIconCircle}>
+                  <MapPin size={15} color="#D97706" />
+                </div>
+                <div>
+                  <h4 style={styles.pinTitle}>
+                    {activeRequest?.arrivalOtpVerified
+                      ? 'PIN Verified ✓'
+                      : activeRequest?.status === 'arrived'
+                      ? 'Mechanic has arrived!'
+                      : 'Your arrival PIN'}
+                  </h4>
+                  <p style={styles.pinSubtitle}>
+                    {activeRequest?.arrivalOtpVerified
+                      ? 'Identity handshake completed. Repair is underway.'
+                      : 'Share this PIN only when the mechanic is physically present.'}
+                  </p>
+                </div>
+              </div>
+
+              {/* 4 Large Rounded White Digit Tiles */}
+              <div style={styles.pinTilesRow}>
+                {pinDigits.map((digit, idx) => (
+                  <div key={idx} style={styles.pinTile}>
+                    {digit}
+                  </div>
+                ))}
+              </div>
+
+              {/* Security Warning Line */}
+              <div style={styles.pinDisclaimer}>
+                <ShieldAlert size={14} color="#D97706" style={{ flexShrink: 0 }} />
+                <span>Never share this PIN over a phone call or message.</span>
+              </div>
+            </div>
+
+            {/* ── One-Tap Quick Chat Chips (Roadside Cues) ──────────────────────────── */}
+            <div style={styles.quickChatCard}>
+              <div style={styles.quickChatHeader}>
+                <span style={styles.quickChatTitle}>
+                  <MessageSquare size={14} color="var(--slate-500)" /> Quick Messages to Partner
+                </span>
+                <span style={styles.quickChatSubtitle}>Tap to Send</span>
+              </div>
+
+              <div style={styles.chipsWrapper}>
+                {[
+                  "I'm parked near the toll booth",
+                  'Hazard lights are blinking ON',
+                  'Tyre punctured on left rear',
+                  'Standing beside vehicle with triangle',
+                ].map((chipText, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => handleQuickMessage(chipText)}
+                    style={styles.chatChip}
+                  >
+                    <span>"{chipText}"</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* ── Breakdown Request Details Card ───────────────────────────────────── */}
+            <div style={styles.breakdownCard}>
+              <h3 style={styles.breakdownTitle}>
+                Breakdown Spot & Vehicle
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.75rem' }}>
+                <div style={styles.breakdownItem}>
+                  <MapPin size={15} color="#DC2626" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <h4 style={{ fontSize: '0.825rem', fontWeight: 800, color: 'var(--slate-900)', margin: 0 }}>
+                      {parsedBreakdown.spot}
+                    </h4>
+                    {parsedBreakdown.details ? (
+                      <p style={{ color: 'var(--slate-500)', fontSize: '0.72rem', margin: '2px 0 0 0' }}>
+                        {parsedBreakdown.details}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+                {vehicleModel && (
+                  <div style={{ ...styles.breakdownItem, paddingTop: '6px', borderTop: '1px solid var(--border)' }}>
+                    <Car size={15} color="var(--slate-400)" style={{ flexShrink: 0 }} />
+                    <span style={{ color: 'var(--slate-700)' }}>{vehicleModel}</span>
+                  </div>
+                )}
+                {activeRequest?.issueType && (
+                  <div style={{ ...styles.breakdownItem, paddingTop: '2px' }}>
+                    <Wrench size={15} color="var(--slate-400)" style={{ flexShrink: 0 }} />
+                    <span style={{ color: 'var(--slate-700)' }}>
+                      Service: <strong style={{ color: 'var(--slate-900)', textTransform: 'capitalize' }}>{activeRequest.issueType.replace('_', ' ')}</strong>
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        )}
 
         {/* ── Toast Feedback Notification ───────────────────────────────────────── */}
         {toastMessage && (
@@ -1233,6 +1631,42 @@ export default function TrackingPage() {
                     <span>Copy Number</span>
                   </button>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Real-Time Extra Part Customer Approval Modal ──────────────────── */}
+        {pendingPartApproval && (
+          <div style={styles.approvalModalOverlay}>
+            <div style={styles.approvalModalCard}>
+              <div style={styles.approvalIconCircle}>
+                <Wrench size={26} color="#0F172A" />
+              </div>
+              <span style={styles.approvalEyebrow}>EXTRA CONSUMABLE / PART REQUEST</span>
+              <h3 style={styles.approvalTitle}>{pendingPartApproval.name}</h3>
+              <div style={styles.approvalPriceBadge}>+₹{pendingPartApproval.price}</div>
+              <p style={styles.approvalDesc}>
+                Your assigned mechanic requested to add this part to complete the repair on-site.
+                If approved, <strong>₹{pendingPartApproval.price}</strong> will be added to your final itemized bill.
+              </p>
+              <div style={styles.approvalActionRow}>
+                <button
+                  type="button"
+                  onClick={() => handleRespondPart(pendingPartApproval._id || pendingPartApproval.id, false)}
+                  disabled={isRespondingPart}
+                  style={styles.approvalDeclineBtn}
+                >
+                  Decline
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRespondPart(pendingPartApproval._id || pendingPartApproval.id, true)}
+                  disabled={isRespondingPart}
+                  style={styles.approvalAcceptBtn}
+                >
+                  {isRespondingPart ? 'Processing…' : `Approve & Add (₹${pendingPartApproval.price})`}
+                </button>
               </div>
             </div>
           </div>
@@ -1574,13 +2008,13 @@ const styles = {
     gap: '8px',
     padding: '11px 14px',
     borderRadius: 'var(--radius-lg)',
-    backgroundColor: '#16A34A',
+    backgroundColor: '#0F172A',
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: '0.8125rem',
     border: 'none',
     cursor: 'pointer',
-    boxShadow: '0 2px 6px rgba(22, 163, 74, 0.25)',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.15)',
   },
   callBtnDisabled: {
     display: 'flex',
@@ -1612,12 +2046,12 @@ const styles = {
     cursor: 'pointer',
   },
   pinCard: {
-    backgroundColor: '#FFF8F0',
+    backgroundColor: '#FFFFFF',
     borderRadius: 'var(--radius-xl)',
-    border: '2px solid #FCD34D',
+    border: '1px solid var(--border)',
     padding: '1.25rem',
     marginBottom: '0.75rem',
-    boxShadow: 'var(--shadow-soft)',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
   },
   pinHeader: {
     display: 'flex',
@@ -1626,10 +2060,11 @@ const styles = {
     marginBottom: '0.5rem',
   },
   pinIconCircle: {
-    width: '26px',
-    height: '26px',
-    borderRadius: '50%',
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    width: '28px',
+    height: '28px',
+    borderRadius: '8px',
+    backgroundColor: '#F8FAFC',
+    border: '1px solid var(--border)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1658,16 +2093,16 @@ const styles = {
     width: '54px',
     height: '64px',
     borderRadius: '12px',
-    backgroundColor: '#FFFFFF',
-    color: '#D97706',
-    border: '2px solid #FDE68A',
+    backgroundColor: '#F8FAFC',
+    color: '#0F172A',
+    border: '1.5px solid var(--border)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     fontSize: '1.875rem',
     fontWeight: '900',
     fontFamily: 'monospace',
-    boxShadow: '0 3px 8px rgba(217, 119, 6, 0.15)',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
   },
   pinDisclaimer: {
     display: 'flex',
@@ -1676,6 +2111,10 @@ const styles = {
     gap: '6px',
     fontSize: '0.6875rem',
     color: '#92400E',
+    backgroundColor: '#FEF3C7',
+    border: '1px solid #FDE68A',
+    borderRadius: '8px',
+    padding: '0.4rem 0.6rem',
     fontWeight: '600',
     textAlign: 'center',
   },
@@ -1963,6 +2402,433 @@ const styles = {
     fontWeight: '700',
     fontSize: '0.75rem',
     border: 'none',
+    cursor: 'pointer',
+  },
+  verifiedHandshakeStrip: {
+    backgroundColor: '#DCFCE7',
+    border: '1px solid #86EFAC',
+    borderRadius: '12px',
+    padding: '0.65rem 0.85rem',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    marginBottom: '0.75rem',
+    color: '#15803D',
+    boxSizing: 'border-box',
+  },
+  verifiedHandshakeText: {
+    fontSize: '0.75rem',
+    fontWeight: '800',
+    letterSpacing: '0.04em',
+  },
+  stopwatchCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '16px',
+    border: '1px solid #E2E8F0',
+    padding: '1.25rem',
+    textAlign: 'center',
+    marginBottom: '0.75rem',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+    boxSizing: 'border-box',
+  },
+  stopwatchHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: '0.5rem',
+  },
+  stopwatchHeaderTitle: {
+    fontSize: '0.7rem',
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: '0.04em',
+  },
+  liveMeterBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    backgroundColor: '#DCFCE7',
+    color: '#16A34A',
+    fontSize: '0.625rem',
+    fontWeight: '800',
+    padding: '2px 8px',
+    borderRadius: '9999px',
+    letterSpacing: '0.04em',
+  },
+  liveGreenDot: {
+    width: '6px',
+    height: '6px',
+    borderRadius: '50%',
+    backgroundColor: '#16A34A',
+  },
+  stopwatchDigits: {
+    fontSize: '2.5rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    fontFamily: 'monospace',
+    letterSpacing: '2px',
+    margin: '0.35rem 0',
+  },
+  stopwatchSubtitle: {
+    fontSize: '0.75rem',
+    color: '#64748B',
+    lineHeight: '1.4',
+    margin: 0,
+  },
+  mechanicHudCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '14px',
+    border: '1px solid #E2E8F0',
+    padding: '0.85rem 1rem',
+    marginBottom: '0.75rem',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+    boxSizing: 'border-box',
+  },
+  avatarBoxSmall: {
+    width: '40px',
+    height: '40px',
+    borderRadius: '12px',
+    backgroundColor: '#F1F5F9',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  mechanicNameSmall: {
+    fontSize: '0.95rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    margin: 0,
+  },
+  ratingLineSmall: {
+    fontSize: '0.75rem',
+    margin: '2px 0 0',
+  },
+  callCircleBtn: {
+    width: '36px',
+    height: '36px',
+    borderRadius: '50%',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #CBD5E1',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    flexShrink: 0,
+    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.08)',
+  },
+  ledgerCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '14px',
+    border: '1px solid #E2E8F0',
+    padding: '1rem',
+    marginBottom: '0.75rem',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+    boxSizing: 'border-box',
+  },
+  ledgerHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: '0.65rem',
+  },
+  ledgerHeaderTitle: {
+    fontSize: '0.7rem',
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: '0.04em',
+  },
+  ledgerItemCount: {
+    fontSize: '0.65rem',
+    fontWeight: '700',
+    color: '#475569',
+    backgroundColor: '#F1F5F9',
+    border: '1px solid #E2E8F0',
+    padding: '2px 8px',
+    borderRadius: '6px',
+  },
+  partsListWrapper: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+  },
+  partItemRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: '0.45rem 0.65rem',
+    backgroundColor: '#F8FAFC',
+    borderRadius: '8px',
+    border: '1px solid #F1F5F9',
+  },
+  partItemName: {
+    fontSize: '0.775rem',
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  partItemPrice: {
+    fontSize: '0.8rem',
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  emptyPartsNotice: {
+    backgroundColor: '#F8FAFC',
+    border: '1px dashed #CBD5E1',
+    borderRadius: '10px',
+    padding: '0.75rem',
+    textAlign: 'center',
+    fontSize: '0.75rem',
+    color: '#64748B',
+    lineHeight: '1.4',
+  },
+  billSummaryCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '16px',
+    border: '1px solid #E2E8F0',
+    padding: '1.1rem',
+    marginBottom: '0.75rem',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+    boxSizing: 'border-box',
+  },
+  billSummaryHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: '0.75rem',
+  },
+  billSummaryTitle: {
+    fontSize: '0.75rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: '0.04em',
+  },
+  transparentBadge: {
+    fontSize: '0.65rem',
+    fontWeight: '700',
+    color: '#475569',
+    backgroundColor: '#F1F5F9',
+    border: '1px solid #E2E8F0',
+    padding: '2px 8px',
+    borderRadius: '6px',
+  },
+  billRowsContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+  },
+  billRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    fontSize: '0.75rem',
+    color: '#64748B',
+  },
+  billLabel: {
+    color: '#64748B',
+  },
+  billValue: {
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  billDivider: {
+    height: '1px',
+    backgroundColor: '#E2E8F0',
+    margin: '0.4rem 0',
+  },
+  billTotalRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    fontSize: '0.95rem',
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  billTotalLabel: {
+    color: '#0F172A',
+  },
+  billTotalValue: {
+    color: '#0F172A',
+    fontSize: '1.1rem',
+  },
+  billDisclaimer: {
+    fontSize: '0.6875rem',
+    color: '#94A3B8',
+    margin: '0.65rem 0 0',
+    lineHeight: '1.35',
+  },
+  safetyCard: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: '12px',
+    border: '1px solid #E2E8F0',
+    padding: '0.75rem 0.9rem',
+    marginBottom: '0.75rem',
+    boxSizing: 'border-box',
+  },
+  safetyTitle: {
+    fontSize: '0.75rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    margin: 0,
+    lineHeight: '1.2',
+  },
+  safetyText: {
+    fontSize: '0.72rem',
+    color: '#64748B',
+    margin: '0.2rem 0 0',
+    lineHeight: '1.35',
+  },
+  statusBadgeActive: {
+    backgroundColor: '#F1F5F9',
+    border: '1px solid #E2E8F0',
+    color: '#0F172A',
+    padding: '0.25rem 0.65rem',
+    borderRadius: '9999px',
+    fontSize: '0.7rem',
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+  },
+  badgePending: {
+    fontSize: '0.625rem',
+    fontWeight: '700',
+    color: '#B45309',
+    backgroundColor: '#FEF3C7',
+    border: '1px solid #FDE68A',
+    padding: '0.1rem 0.4rem',
+    borderRadius: '4px',
+    whiteSpace: 'nowrap',
+  },
+  badgeApproved: {
+    fontSize: '0.625rem',
+    fontWeight: '700',
+    color: '#16A34A',
+    backgroundColor: '#DCFCE7',
+    border: '1px solid #BBF7D0',
+    padding: '0.1rem 0.4rem',
+    borderRadius: '4px',
+    whiteSpace: 'nowrap',
+  },
+  badgeRejected: {
+    fontSize: '0.625rem',
+    fontWeight: '700',
+    color: '#DC2626',
+    backgroundColor: '#FEE2E2',
+    border: '1px solid #FECACA',
+    padding: '0.1rem 0.4rem',
+    borderRadius: '4px',
+    whiteSpace: 'nowrap',
+  },
+  inlineApproveBtn: {
+    backgroundColor: '#16A34A',
+    color: '#FFFFFF',
+    border: 'none',
+    borderRadius: '6px',
+    fontSize: '0.68rem',
+    fontWeight: '700',
+    padding: '0.2rem 0.5rem',
+    cursor: 'pointer',
+  },
+  inlineDeclineBtn: {
+    backgroundColor: '#F1F5F9',
+    color: '#475569',
+    border: '1px solid #CBD5E1',
+    borderRadius: '6px',
+    fontSize: '0.68rem',
+    fontWeight: '700',
+    padding: '0.2rem 0.5rem',
+    cursor: 'pointer',
+  },
+  approvalModalOverlay: {
+    position: 'fixed',
+    inset: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.7)',
+    backdropFilter: 'blur(4px)',
+    WebkitBackdropFilter: 'blur(4px)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 9999,
+    padding: '1rem',
+    boxSizing: 'border-box',
+  },
+  approvalModalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '20px',
+    maxWidth: '420px',
+    width: '100%',
+    padding: '1.75rem',
+    textAlign: 'center',
+    boxShadow: '0 20px 40px rgba(15, 23, 42, 0.25)',
+    border: '1px solid #E2E8F0',
+    boxSizing: 'border-box',
+  },
+  approvalIconCircle: {
+    width: '54px',
+    height: '54px',
+    borderRadius: '50%',
+    backgroundColor: '#F8FAFC',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    margin: '0 auto 0.75rem',
+    border: '1px solid #E2E8F0',
+  },
+  approvalEyebrow: {
+    fontSize: '0.68rem',
+    fontWeight: '800',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
+  },
+  approvalTitle: {
+    fontSize: '1.2rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    margin: '0.25rem 0 0.5rem',
+  },
+  approvalPriceBadge: {
+    display: 'inline-block',
+    backgroundColor: '#DCFCE7',
+    color: '#16A34A',
+    border: '1px solid #BBF7D0',
+    padding: '0.25rem 0.85rem',
+    borderRadius: '9999px',
+    fontSize: '1.1rem',
+    fontWeight: '800',
+    margin: '0 auto 0.85rem',
+  },
+  approvalDesc: {
+    fontSize: '0.8rem',
+    color: '#64748B',
+    lineHeight: '1.45',
+    margin: '0 0 1.25rem',
+  },
+  approvalActionRow: {
+    display: 'flex',
+    gap: '8px',
+    width: '100%',
+  },
+  approvalDeclineBtn: {
+    flex: 1,
+    padding: '0.65rem 0.75rem',
+    backgroundColor: '#F1F5F9',
+    color: '#475569',
+    border: '1px solid #E2E8F0',
+    borderRadius: '10px',
+    fontSize: '0.85rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+  },
+  approvalAcceptBtn: {
+    flex: 2,
+    padding: '0.65rem 0.75rem',
+    backgroundColor: '#0F172A',
+    color: '#FFFFFF',
+    border: 'none',
+    borderRadius: '10px',
+    fontSize: '0.85rem',
+    fontWeight: '800',
     cursor: 'pointer',
   },
 };

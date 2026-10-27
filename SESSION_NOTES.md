@@ -4443,3 +4443,63 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
   - Verified atomic claim concurrency: 1 mechanic wins, competing partner receives HTTP 409 Conflict.
   - Verified frontend production build: `npm run build` compiled cleanly in 535ms with 0 errors.
   - Live server health: HTTP 200 OK.
+
+### 9. Day 34 Implementation — Turn-by-Turn Navigation, Physical Handshake PIN Stopwatch Console & Customer Live Transparent Repair HUD (Screens 11 & 12):
+- **Overview & Objective**: Deliver high-precision roadside mechanic route guidance, physical geofence arrival verification, zero-trust arrival PIN verification, real-time labor stopwatch meter, and a transparent customer active-repair dashboard.
+- **Architectural & Design Deliverables**:
+  1. **Route Guidance & Telemetry HUD (`client/src/pages/mechanic/NavigationPage.jsx` - Screen 11)**:
+     - Real-time GPS telemetry listener broadcasting mechanic coordinates every 3-5 seconds to customer room via Socket.IO.
+     - Dynamic heading calculation with smooth motorcycle marker rotation.
+     - Ergonomic Bottom Action Dock: Relocated "Start Navigation in Google Maps" directly above "I Have Arrived at Location", removing the dark top banner for distraction-free roadside navigation.
+     - Authoritative Navigation Start: Tapping "Start Navigation" triggers authoritative `PATCH /api/requests/:id/status` transitioning status to `en_route` (broadcasting to customer tracking via Socket.IO) and launches external Google Maps with turn-by-turn navigation coordinates.
+     - Arrival & Geofence Verification: "I Have Arrived at Location" validates mechanic proximity against breakdown coordinates (with roadside manual override), updates status to `arrived`, unmounts the navigation button, and activates the physical arrival PIN handshake keypad and customer vehicle photo/plate inspection card.
+     - Call Button Deduplication: Eliminated duplicate call buttons across vehicle card and PIN keypad, preserving a single authoritative green call button in the sticky header.
+     - Professional Breakdown Location Tile: Hierarchical parsing of breakdown address (`Sharavathi Hostel` bold primary landmark separated from secondary locality), deduplication of reverse-geocoded tokens (`Machhe, Machche` -> `Machhe`), MapPin badge, and Google Maps direct launch link.
+  2. **Active Repair Console & Live Meter (`client/src/pages/mechanic/ActiveRepairPage.jsx` - Screen 12)**:
+     - Zero-Trust Arrival PIN Keypad: 4-digit numeric keypad validating against authoritative MongoDB document with zero bypasses (`PATCH /api/requests/:id/status` -> `'in_progress'`).
+     - Fixed `Uncaught ReferenceError: ArrowLeft is not defined` import bug.
+     - Cleaned developer advertisement badges (`Stitch Screen 12 • Day 34`) and removed redundant stopwatch/customer owner badges.
+     - Live Synchronized Repair Stopwatch: Real-time digital stopwatch (`HH:MM:SS`) tracking elapsed labor time from `inProgressAt` timestamp.
+     - Consumable Parts & Extra Services Adder: Interactive modal allowing mechanics to append roadside parts (puncture strips, coolant, blade fuses, custom parts) with instant price calculations.
+     - Professional Breakdown Location Tile: Transformed raw geocoded address (`Sharavathi Hostel, Visvesvaraya Technological University, Machhe, Machche, Karnataka 590018, India`) into a structured location block with primary landmark, deduplicated locality, crimson pin badge, and `Open Maps` pill button.
+     - Finalize & Complete Job: Authoritative "Complete Repair & Finalize Bill" action transitioning request to `completed`.
+  3. **Customer Live Tracking Evolution — Option 1: Live Transparent Repair HUD (`client/src/pages/customer/TrackingPage.jsx`)**:
+     - Problem Identified: When the mechanic arrived and verified the physical PIN, the customer tracking screen remained stuck on the en-route navigation view—showing two overlapping pins on Google Maps, a redundant 4-digit PIN code card (already verified), and canned quick chat chips (*"I'm parked near the toll booth"*), which was completely obsolete and cluttered.
+     - Solution Implemented: Dynamically unmounts the Google Map, the PIN card, and the canned quick messages when `status === 'in_progress'`.
+     - Replaces them with the **Live Transparent Repair HUD** strictly adhering to `index.css` design system tokens (Deep Midnight Slate `#0F172A`, Clean White `#FFFFFF`, Slate Border `#E2E8F0`, Soft Blue `#EFF6FF`, Emerald Green `#16A34A`, Alert `#DC2626`, zero neon glows):
+       1. **Verified Handshake Notice Strip**: Green notice banner: `HANDSHAKE PIN VERIFIED • REPAIR UNDERWAY`.
+       2. **Synchronized Active Labor Duration Card**: Real-time digital stopwatch (`HH:MM:SS`) ticking every second from `inProgressAt`, identical to the mechanic's console for 100% audited labor transparency.
+       3. **Compact Verified Mechanic Partner Card**: High-trust profile with verified partner badge and discrete call action.
+       4. **Consumables & Extra Services Ledger Card**: Displays live parts added by the mechanic or clean baseline message (*"No extra parts added yet. Standard base service fee applies"*).
+       5. **Transparent Estimated Running Bill Card**: Itemized tally (Base Fee + Consumables + Platform Fee & GST) with bold running total.
+       6. **Roadside Safety Advisory Card**: High-contrast safety banner reminding the customer to stay on pedestrian walkways away from active traffic.
+       7. **Structured Breakdown Spot & Vehicle Summary**: Parsed landmark hierarchy matching mechanic console standards.
+     - **Seamless Completion Handoff**: When the mechanic clicks "Complete Repair & Finalize Bill", the Socket.IO listener automatically redirects the customer directly to `/request/:id/bill` (`BillPage.jsx`) for instant review and settlement.
+  4. **Interactive Real-Time Consumables & Extra Services Customer Consent Protocol**:
+     - **Mechanic Dispatch**: Mechanic proposes extra roadside parts (puncture strips, coolant, valves, fuses) via modal in `ActiveRepairPage.jsx` (`POST /api/requests/:id/parts`).
+     - **Real-Time Customer Alert**: Backend saves part as `pending` and broadcasts `part_approval_requested` via Socket.IO room.
+     - **High-Trust Modal**: Customer's active tracking screen (`TrackingPage.jsx`) displays a high-visibility consent card with part name, price tag, and explicit "Approve & Add" or "Decline" actions.
+     - **Bidirectional Ledger Sync**: Customer selection invokes `PATCH /api/requests/:id/parts/:partId/approval`. On approval, the part updates to `approved`, triggers `part_approval_resolved` broadcast, and instantly recalculates the gross total on both customer and mechanic ledger cards. On decline, the part is marked `declined` with zero charge.
+  5. **Customer Consent Completion Lockout & Safety Gate (`ActiveRepairPage.jsx`)**:
+     - Prevents billing disputes: If any consumable part is in `pending` status (`hasPendingParts`), the mechanic's "Complete Repair & Finalize Bill" action button is automatically disabled.
+     - Renders `<Lock />` icon with an explanatory advisory banner: *"Customer Consent Required: N extra part awaiting customer approval. Customer must Approve or Decline before you can complete the repair."*
+  6. **Harmonized Dynamic Tax & Payout Calculation Engine**:
+     - Standardized the mathematical formulas across `ActiveRepairPage.jsx`, `TrackingPage.jsx`, `BillPage.jsx`, and backend `requestController.js`:
+       - **Gross Work Subtotal** = `Base Labor + Approved Consumables`.
+       - **Platform Fee** = `Gross Subtotal × Vehicle Tier Rate` (7% Two-Wheeler, 8% Scooter, 10% Car, 12% SUV).
+       - **Taxable Total** = `Gross Subtotal + Platform Fee`.
+       - **Statutory GST** = `18% of Taxable Total`.
+       - **Total Customer Bill** = `Taxable Total + GST`.
+       - **Mechanic Partner Payout** = `Gross Work Subtotal - (15% RapidFix Platform Commission)`.
+  7. **Design System Brand Palette Restoration & Theme Hygiene**:
+     - Purged off-brand light blues (`#EFF6FF`, `#DBEAFE`) and saturated blues (`#2563EB`) from the customer part approval modal.
+     - Restored neutral card surfaces (`#F8FAFC`, border `#E2E8F0`), muted slate typography (`#64748B`), and brand navy CTAs (`#0F172A`).
+     - Standardized button semantics: Primary actions in Midnight Navy Slate (`#0F172A`), confirmed success in Emerald Green (`#16A34A`), and emergency/cancellation in Crimson (`#DC2626`).
+  8. **Zero-Regression Bug Resolution & Runtime Stabilization**:
+     - Fixed `ReferenceError: partsSubtotal is not defined` at `handleCompleteJob` in `ActiveRepairPage.jsx` by properly referencing `approvedPartsSubtotal`.
+     - Resolved syntax/bracket truncation issue in `TrackingPage.jsx`.
+- **Verification & Build Validation**:
+  - Production build: `npm run build` compiled 2027 modules cleanly in 421ms with 0 errors.
+  - Server health: Both backend (`http://localhost:5000/api/health`) and frontend (`http://localhost:8080`) returning HTTP 200 OK.
+  - Strict scope boundary maintained: Day 35 remains untouched and pending.
+

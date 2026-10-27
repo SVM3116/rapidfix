@@ -569,6 +569,17 @@ const updateRequestStatus = async (req, res, next) => {
       });
     }
 
+    // Authorization: Verify that mechanic caller is the assigned mechanic for this request
+    if (userRole === 'mechanic' && status !== 'accepted') {
+      const assignedId = serviceRequest.mechanicId ? serviceRequest.mechanicId.toString() : null;
+      if (assignedId && assignedId !== currentUserId.toString()) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied — you are not the assigned mechanic for this service request.',
+        });
+      }
+    }
+
     // ── Step 2: Handle State Transition Logic ─────────────────────────────
     switch (status) {
       // ── Transition A: 'accepted' ──────────────────────────────────────────
@@ -1413,6 +1424,154 @@ const uploadMedia = async (req, res, next) => {
   }
 };
 
+/**
+ * POST /api/requests/:id/parts
+ * Adds a consumable part/material to the service request with 'pending' customer approval.
+ * Emits real-time Socket.IO notification to the customer.
+ */
+const addConsumablePart = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, price } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: 'Part description is required.' });
+    }
+
+    const priceNum = Math.max(0, parseFloat(price) || 0);
+    if (priceNum <= 0) {
+      return res.status(400).json({ success: false, message: 'Part price must be greater than zero.' });
+    }
+
+    const serviceRequest = await ServiceRequest.findById(id);
+    if (!serviceRequest) {
+      return res.status(404).json({ success: false, message: 'Service request not found.' });
+    }
+
+    if (!['in_progress', 'arrived'].includes(serviceRequest.status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot add parts unless the repair is active or arrived on spot.',
+      });
+    }
+
+    const newPart = {
+      name: name.trim(),
+      price: priceNum,
+      status: 'pending',
+      requestedAt: new Date(),
+    };
+
+    if (!Array.isArray(serviceRequest.consumableParts)) {
+      serviceRequest.consumableParts = [];
+    }
+
+    serviceRequest.consumableParts.push(newPart);
+    await serviceRequest.save();
+
+    const createdPart = serviceRequest.consumableParts[serviceRequest.consumableParts.length - 1];
+
+    const io = req.io || req.app.get('io');
+    if (io) {
+      io.to(`request_${id}`).emit('part_approval_requested', {
+        requestId: id,
+        part: createdPart,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Part added. Awaiting customer in-app approval.',
+      parts: serviceRequest.consumableParts,
+      createdPart,
+    });
+  } catch (err) {
+    console.error('[requestController] addConsumablePart error:', err);
+    return res.status(500).json({ success: false, message: 'Server error adding consumable part.' });
+  }
+};
+
+/**
+ * PATCH /api/requests/:id/parts/:partId/approval
+ * Customer digital consent endpoint to approve or decline a proposed consumable part.
+ * Recalculates vehicle-tier platform fee on gross subtotal, statutory GST 18%, and updates total live bill.
+ */
+const respondToPartApproval = async (req, res) => {
+  try {
+    const { id, partId } = req.params;
+    const { approved } = req.body;
+
+    const serviceRequest = await ServiceRequest.findById(id);
+    if (!serviceRequest) {
+      return res.status(404).json({ success: false, message: 'Service request not found.' });
+    }
+
+    const part = serviceRequest.consumableParts?.id(partId);
+    if (!part) {
+      return res.status(404).json({ success: false, message: 'Part not found in request ledger.' });
+    }
+
+    part.status = approved ? 'approved' : 'rejected';
+    part.respondedAt = new Date();
+
+    // Recalculate billing based on gross subtotal (Base Labor + Approved Consumables)
+    const approvedPartsCharge = serviceRequest.consumableParts
+      .filter((p) => p.status === 'approved')
+      .reduce((sum, p) => sum + Number(p.price || 0), 0);
+
+    serviceRequest.fare.fareBreakdown.partsCharge = approvedPartsCharge;
+
+    const labor = Number(
+      serviceRequest.fare.fareBreakdown.laborCharge ||
+      serviceRequest.fare.estimatedFare ||
+      299
+    );
+
+    // 1. Gross Work Subtotal = Base Labor + Approved Extra Consumables
+    const grossSubtotal = labor + approvedPartsCharge;
+
+    // 2. Vehicle Tier Platform Fee applied to Gross Subtotal
+    const rate = Number(serviceRequest.fare.fareBreakdown.platformFeeRate || 0.10);
+    const dynamicPlatformFee = Math.round(grossSubtotal * rate);
+
+    serviceRequest.fare.fareBreakdown.platformFee = dynamicPlatformFee;
+    serviceRequest.fare.fareBreakdown.convenienceFee = dynamicPlatformFee;
+
+    // 3. Taxable Amount = Gross Subtotal + Platform Fee
+    const taxable = grossSubtotal + dynamicPlatformFee;
+
+    // 4. Statutory 18% GST applied to total taxable amount
+    const gstAmount = Math.round(taxable * 0.18);
+    serviceRequest.fare.fareBreakdown.gst = gstAmount;
+
+    // 5. Total Customer Final Bill = Taxable + GST
+    serviceRequest.fare.finalFare = taxable + gstAmount;
+
+    await serviceRequest.save();
+
+    const io = req.io || req.app.get('io');
+    if (io) {
+      io.to(`request_${id}`).emit('part_approval_resolved', {
+        requestId: id,
+        partId,
+        approved: Boolean(approved),
+        parts: serviceRequest.consumableParts,
+        fare: serviceRequest.fare,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: approved ? 'Part approved and added to invoice.' : 'Part proposal declined.',
+      parts: serviceRequest.consumableParts,
+      fare: serviceRequest.fare,
+    });
+  } catch (err) {
+    console.error('[requestController] respondToPartApproval error:', err);
+    return res.status(500).json({ success: false, message: 'Server error updating part approval.' });
+  }
+};
+
 module.exports = {
   createRequest,
   getRequestById,
@@ -1424,4 +1583,6 @@ module.exports = {
   getUserHistory,
   getMechanicHistory,
   uploadMedia,
+  addConsumablePart,
+  respondToPartApproval,
 };

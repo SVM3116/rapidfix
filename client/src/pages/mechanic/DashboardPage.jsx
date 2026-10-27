@@ -20,7 +20,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { 
   Radio, 
   Check, 
@@ -36,13 +36,10 @@ import {
   Plus,
   Minus,
   Crosshair,
-  LayoutDashboard,
-  Truck,
-  Wallet,
-  UserCheck
+  LayoutDashboard
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { mechanicAPI } from '../../services/api';
+import { mechanicAPI, requestAPI } from '../../services/api';
 import { 
   getDeviceCoordinates, 
   reverseGeocode, 
@@ -154,8 +151,7 @@ const createBreakdownPinIcon = (maps) => {
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const { user, updateUser } = useAuth();
+  const { user } = useAuth();
 
   // ───────────────────────────────────────────────────────────────────────────
   // 1. DASHBOARD TELEMETRY STATE (100% REAL BACKEND DATA)
@@ -173,6 +169,11 @@ export default function DashboardPage() {
   // 1B. INCOMING DISPATCH ALERT STATE (DAY 33 - STITCH SCREEN 10)
   // ───────────────────────────────────────────────────────────────────────────
   const [incomingDispatch, setIncomingDispatch] = useState(null);
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // 1C. ACTIVE ONGOING JOB STATE (DAY 34 - LIVE RESUME NAVIGATION / REPAIR)
+  // ───────────────────────────────────────────────────────────────────────────
+  const [activeJob, setActiveJob] = useState(null);
 
   // ───────────────────────────────────────────────────────────────────────────
   // 2. LIVE COMPULSORY GEOLOCATION STATE
@@ -206,6 +207,18 @@ export default function DashboardPage() {
         if (typeof res.data.mechanic?.isOnline === 'boolean') {
           setIsOnline(res.data.mechanic.isOnline);
         }
+      }
+
+      // Check for any active ongoing breakdown assignment (Day 34)
+      try {
+        const activeRes = await requestAPI.getActiveRequest();
+        if (activeRes && activeRes.success && activeRes.hasActiveRequest && activeRes.request) {
+          setActiveJob(activeRes.request);
+        } else {
+          setActiveJob(null);
+        }
+      } catch (activeErr) {
+        console.warn('Active request check fallback:', activeErr);
       }
     } catch (err) {
       console.warn('Dashboard fetch fallback:', err);
@@ -771,6 +784,63 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {/* ─── 0. ACTIVE ONGOING JOB ALERT BANNER (Day 34) ────────────────────── */}
+        {activeJob && ['accepted', 'en_route', 'arrived', 'in_progress'].includes(activeJob.status) && (
+          <section style={styles.activeJobBanner}>
+            <div style={styles.activeJobBannerHeader}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <span style={styles.activeJobPulseDot} />
+                <span style={styles.activeJobBannerTag}>
+                  {activeJob.status === 'in_progress' ? 'REPAIR IN PROGRESS' :
+                   activeJob.status === 'arrived' ? 'ARRIVED • AWAITING PIN' :
+                   'ACTIVE ASSIGNED DISPATCH'}
+                </span>
+              </div>
+              <span style={styles.activeJobIdBadge}>
+                #{String(activeJob._id).slice(-6).toUpperCase()}
+              </span>
+            </div>
+
+            <div style={styles.activeJobBannerBody}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <h3 style={styles.activeJobIssueTitle}>
+                  {activeJob.serviceTitle || (typeof activeJob.issueType === 'string' ? activeJob.issueType.replace(/_/g, ' ').toUpperCase() : 'Breakdown Assistance')}
+                </h3>
+                <div style={styles.activeJobAddressRow}>
+                  <MapPin size={13} color="#94A3B8" style={{ flexShrink: 0 }} />
+                  <span style={styles.activeJobAddressText}>
+                    {activeJob.address || activeJob.location?.address || 'Customer Location'}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (['accepted', 'en_route'].includes(activeJob.status)) {
+                    navigate(`/mechanic/nav/${activeJob._id}`);
+                  } else {
+                    navigate(`/mechanic/job/${activeJob._id}`);
+                  }
+                }}
+                style={styles.resumeJobBtn}
+              >
+                {['accepted', 'en_route'].includes(activeJob.status) ? (
+                  <>
+                    <Navigation size={15} color="#FFFFFF" />
+                    <span>Resume Nav</span>
+                  </>
+                ) : (
+                  <>
+                    <Wrench size={15} color="#FFFFFF" />
+                    <span>Resume Job</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* ─── 1. DUTY STATUS & SLIDING TOGGLE CARD (Hidden during active dispatch) ─ */}
         {!incomingDispatch && (
           <section style={styles.dutyCard}>
@@ -1103,6 +1173,88 @@ const styles = {
     margin: 0,
     lineHeight: 1.4,
     fontWeight: '500',
+  },
+
+  // Active Job Banner (Day 34)
+  activeJobBanner: {
+    backgroundColor: '#0F172A',
+    borderRadius: '16px',
+    padding: '1rem',
+    border: '1.5px solid #F59E0B',
+    boxShadow: '0 4px 16px rgba(15, 23, 42, 0.25)',
+    marginBottom: '1rem',
+  },
+  activeJobBannerHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: '0.6rem',
+    borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+    paddingBottom: '0.45rem',
+  },
+  activeJobPulseDot: {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    backgroundColor: '#10B981',
+    boxShadow: '0 0 0 3px rgba(16, 185, 129, 0.35)',
+    animation: 'rfPulse 2s infinite',
+  },
+  activeJobBannerTag: {
+    fontSize: '0.68rem',
+    fontWeight: '800',
+    letterSpacing: '0.08em',
+    color: '#F59E0B',
+    textTransform: 'uppercase',
+  },
+  activeJobIdBadge: {
+    fontSize: '0.72rem',
+    fontFamily: 'monospace',
+    fontWeight: '700',
+    color: '#94A3B8',
+  },
+  activeJobBannerBody: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '0.75rem',
+  },
+  activeJobIssueTitle: {
+    margin: '0 0 0.25rem 0',
+    fontSize: '0.92rem',
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textTransform: 'capitalize',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  activeJobAddressRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.35rem',
+  },
+  activeJobAddressText: {
+    fontSize: '0.75rem',
+    color: '#94A3B8',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  resumeJobBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    backgroundColor: '#F59E0B',
+    color: '#0F172A',
+    fontWeight: '800',
+    fontSize: '0.8rem',
+    padding: '0.55rem 0.85rem',
+    borderRadius: '10px',
+    border: 'none',
+    cursor: 'pointer',
+    flexShrink: 0,
+    boxShadow: '0 2px 8px rgba(245, 158, 11, 0.35)',
   },
 
   // 1. Duty Card

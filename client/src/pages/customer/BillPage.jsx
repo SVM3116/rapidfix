@@ -1,18 +1,72 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Receipt, Star, HeartHandshake, ArrowRight, Download } from 'lucide-react';
+import { Receipt, Star, HeartHandshake, ArrowRight, Download, CheckCircle2 } from 'lucide-react';
+import { requestAPI } from '../../services/api';
 
 export default function BillPage() {
   const { id } = useParams();
+  const [request, setRequest] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!id || id === 'test-req-1') {
+      setLoading(false);
+      return;
+    }
+    requestAPI
+      .getRequestById(id)
+      .then((res) => {
+        if (res && res.request) {
+          setRequest(res.request);
+        }
+      })
+      .catch((err) => console.warn('[BillPage] Load error:', err))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  const baseLabor = Number(
+    request?.fare?.fareBreakdown?.laborCharge ??
+    request?.fare?.estimatedFare ??
+    request?.fare?.baseLabor ??
+    250
+  );
+
+  const approvedParts = request?.consumableParts?.filter((p) => p.status === 'approved') || [];
+  const partsCharge = Number(
+    request?.fare?.fareBreakdown?.partsCharge ??
+    (approvedParts.length > 0 ? approvedParts.reduce((sum, p) => sum + Number(p.price || 0), 0) : 100)
+  );
+
+  const platformFeeRate = request?.fare?.fareBreakdown?.platformFeeRate || 0.1;
+  const grossSubtotal = baseLabor + partsCharge;
+  const platformFee = Number(
+    request?.fare?.fareBreakdown?.platformFee ??
+    Math.round(grossSubtotal * platformFeeRate)
+  );
+
+  const taxable = Number(
+    request?.fare?.fareBreakdown?.taxableAmount ??
+    (grossSubtotal + platformFee)
+  );
+  const gst = Number(
+    request?.fare?.fareBreakdown?.gst ??
+    Math.round(taxable * 0.18)
+  );
+
+  const totalPaid = Number(
+    request?.fare?.finalFare ??
+    request?.fare?.fareBreakdown?.totalFare ??
+    (taxable + gst)
+  );
 
   return (
     <div className="responsive-page-centered">
       <div className="responsive-card" style={styles.card}>
         <div style={styles.header}>
           <div style={styles.iconCircle}>
-            <Receipt size={32} color="#059669" />
+            <Receipt size={32} color="#16A34A" />
           </div>
-          <span style={styles.screenBadge}>Stitch Screen 6 • Day 35</span>
+          <span style={styles.screenBadge}>TAX INVOICE & SETTLEMENT</span>
           <h1 style={styles.title}>Itemized Bill & 5D Trust Rating</h1>
           <p style={styles.subtitle}>
             Transparent statutory breakdown, tip selection, and 5-dimension mechanic performance review.
@@ -24,25 +78,34 @@ export default function BillPage() {
           {/* Bill Itemization Box */}
           <div style={styles.billBox}>
             <div style={styles.billRow}>
-              <span>Base Roadside Diagnostic (Flat Tyre)</span>
-              <span style={styles.billPrice}>₹250.00</span>
+              <span>Base Roadside Diagnostic & Labor</span>
+              <span style={styles.billPrice}>₹{baseLabor}.00</span>
             </div>
+            {approvedParts.length > 0 ? (
+              approvedParts.map((part, pIdx) => (
+                <div key={pIdx} style={styles.billRow}>
+                  <span>Consumables ({part.name})</span>
+                  <span style={styles.billPrice}>₹{part.price}.00</span>
+                </div>
+              ))
+            ) : (
+              <div style={styles.billRow}>
+                <span>Consumables & Extra Services</span>
+                <span style={styles.billPrice}>₹{partsCharge}.00</span>
+              </div>
+            )}
             <div style={styles.billRow}>
-              <span>Consumables (2x Puncture Strips)</span>
-              <span style={styles.billPrice}>₹100.00</span>
-            </div>
-            <div style={styles.billRow}>
-              <span>RapidFix Tech & Safety Fee (10% Platform Tier)</span>
-              <span style={styles.billPrice}>₹25.00</span>
+              <span>RapidFix Tech & Safety Fee ({Math.round(platformFeeRate * 100)}% Vehicle Tier)</span>
+              <span style={styles.billPrice}>₹{platformFee}.00</span>
             </div>
             <div style={styles.billRow}>
               <span>Statutory GST (18%)</span>
-              <span style={styles.billPrice}>₹49.50</span>
+              <span style={styles.billPrice}>₹{gst}.00</span>
             </div>
             <div style={styles.billDivider} />
             <div style={styles.billTotalRow}>
               <span>Total Paid via UPI</span>
-              <span style={styles.billTotalPrice}>₹424.50</span>
+              <span style={styles.billTotalPrice}>₹{totalPaid}.00</span>
             </div>
           </div>
 

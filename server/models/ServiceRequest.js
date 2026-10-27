@@ -558,6 +558,21 @@ const ServiceRequestSchema = new mongoose.Schema(
     // ── SECTION 7: FARE & PAYMENT ───────────────────────────────────────────────
     fare: FareSchema, // See FareSchema above for full explanation
 
+    // Consumable Parts & Extra Materials (with Customer Digital Approval)
+    consumableParts: [
+      {
+        name: { type: String, required: true },
+        price: { type: Number, required: true },
+        status: {
+          type: String,
+          enum: ['pending', 'approved', 'rejected'],
+          default: 'pending',
+        },
+        requestedAt: { type: Date, default: Date.now },
+        respondedAt: { type: Date },
+      },
+    ],
+
     // ── SECTION 8: ALL TIMESTAMPS ──────────────────────────────────────────────
     /**
      * We record WHEN each status change happened.
