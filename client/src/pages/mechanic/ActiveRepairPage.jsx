@@ -76,7 +76,7 @@ export default function ActiveRepairPage() {
               <input 
                 type="text" 
                 maxLength="4" 
-                placeholder="4829" 
+                placeholder="••••" 
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
                 style={styles.pinInput}

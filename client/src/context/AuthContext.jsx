@@ -57,7 +57,7 @@
  * ============================================================================
  */
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authAPI } from '../services/api';
 import { connectSocket, disconnectSocket } from '../services/socket';
 
@@ -201,13 +201,13 @@ export const AuthProvider = ({ children }) => {
    *
    * @param {Object} partialData - Key-value pairs to merge into existing user state
    */
-  const updateUser = (partialData) => {
+  const updateUser = useCallback((partialData) => {
     setUser((prev) => {
       const updated = { ...prev, ...partialData };
       localStorage.setItem('rapidfix_user', JSON.stringify(updated));
       return updated;
     });
-  };
+  }, []);
 
   /**
    * Persists profile updates to MongoDB via PATCH /api/auth/profile

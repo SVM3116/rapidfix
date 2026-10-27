@@ -74,7 +74,7 @@ export default function ProtectedRoute({
       return <Navigate to="/admin" replace />;
     }
     if (normalizedUserRole === 'mechanic') {
-      const isApproved = user?.verificationStatus === 'approved';
+      const isApproved = user?.verificationStatus === 'approved' || user?.isVerified === true;
       return <Navigate to={isApproved ? '/mechanic/dashboard' : '/mechanic/kyc'} replace />;
     }
     // Default vehicle owner home
@@ -83,7 +83,7 @@ export default function ProtectedRoute({
 
   // 5. Strict Mechanic KYC Approval Gate
   if (normalizedUserRole === 'mechanic' && requireApprovedMechanic) {
-    const isApproved = user?.verificationStatus === 'approved';
+    const isApproved = user?.verificationStatus === 'approved' || user?.isVerified === true;
     if (!isApproved) {
       return <Navigate to="/mechanic/kyc" replace />;
     }

@@ -33,10 +33,19 @@
  * ============================================================
  */
 
+const crypto = require('crypto');
 const ServiceRequest = require('../models/ServiceRequest');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const trustScoreService = require('../services/trustScoreService');
+
+/**
+ * Generates a cryptographically secure 4-digit arrival PIN (1000 - 9999).
+ * Used for physical verification before work can begin (Uber/Rapido model).
+ */
+const generateArrivalPin = () => {
+  return crypto.randomInt(1000, 10000).toString();
+};
 
 // Standard base fare estimates by issue type (₹ INR) aligned with customer dashboard
 const BASE_ESTIMATED_FARES = {
@@ -249,9 +258,9 @@ const createRequest = async (req, res, next) => {
       broadcastedTo = [targetedMechanic._id];
       nearbyMechanics = [targetedMechanic];
     } else {
-      // General broadcast within 15 km radius for mechanics who are approved, verified, online, and available
-      const searchRadiusMeters = 15 * 1000;
-      const queryFilter = {
+      // Progressive broadcast up to 50 km radius for mechanics who are approved, verified, online, and available
+      const searchRadiusMeters = 50 * 1000;
+      const baseFilter = {
         currentLocation: {
           $near: {
             $geometry: { type: 'Point', coordinates: [lng, lat] },
@@ -264,14 +273,23 @@ const createRequest = async (req, res, next) => {
         isOnDuty: false,
       };
 
-      if (issueType && issueType !== 'other') {
-        queryFilter.skills = issueType;
-      }
-
       try {
-        nearbyMechanics = await Mechanic.find(queryFilter)
-          .select('_id name phone fcmToken currentLocation skills')
-          .limit(3);
+        // 1. Try matching with specific skill first (within 50 km)
+        if (issueType && issueType !== 'other') {
+          nearbyMechanics = await Mechanic.find({
+            ...baseFilter,
+            skills: issueType,
+          })
+            .select('_id name phone fcmToken currentLocation skills')
+            .limit(5);
+        }
+
+        // 2. Resilient fallback: If no mechanics have the exact skill, alert all nearby verified available partners
+        if (!nearbyMechanics || nearbyMechanics.length === 0) {
+          nearbyMechanics = await Mechanic.find(baseFilter)
+            .select('_id name phone fcmToken currentLocation skills')
+            .limit(5);
+        }
       } catch (geoError) {
         console.warn('Geospatial broadcast query note:', geoError.message);
         nearbyMechanics = [];
@@ -325,6 +343,9 @@ const createRequest = async (req, res, next) => {
       broadcastedTo,
       requestedAt: new Date(),
       status: 'pending',
+      arrivalOtp: generateArrivalPin(),
+      arrivalOtpVerified: false,
+      arrivalOtpAt: new Date(),
     });
 
     const savedRequest = await newRequest.save();
@@ -428,7 +449,7 @@ const getRequestById = async (req, res, next) => {
     // ── Step 2: Fetch document with populated User & Mechanic profiles ─────
     const serviceRequest = await ServiceRequest.findById(id)
       .populate('userId', 'name phone profilePhoto')
-      .populate('mechanicId', 'name phone profilePhoto skills trustScore ownVehicleType ownVehicleNumber currentLocation');
+      .populate('mechanicId', 'name phone shopName workshopName profilePhoto skills trustScore ownVehicleType ownVehicleNumber totalJobsDone isVerified currentLocation');
 
     if (!serviceRequest) {
       return res.status(404).json({
@@ -448,6 +469,14 @@ const getRequestById = async (req, res, next) => {
         success: false,
         message: 'Access denied — you are not authorized to view this request.',
       });
+    }
+
+    // Safe backfill: Only generate cryptographic 4-digit PIN if missing on legacy/unseeded requests
+    if (!serviceRequest.arrivalOtp) {
+      serviceRequest.arrivalOtp = generateArrivalPin();
+      serviceRequest.arrivalOtpVerified = false;
+      serviceRequest.arrivalOtpAt = new Date();
+      await serviceRequest.save();
     }
 
     // Convert to plain object to sanitize sensitive handshake PIN
@@ -610,18 +639,20 @@ const updateRequestStatus = async (req, res, next) => {
           return res.status(400).json({ success: false, message: `Cannot mark arrived from status '${currentStatus}'.` });
         }
 
-        // Generate cryptographically secure-random 4-digit arrival OTP
-        // Physical proof: Mechanic must ask the user for this OTP to start work
-        const generatedOtp = Math.floor(1000 + Math.random() * 9000).toString();
+        // Preserve existing arrival PIN if already generated at request creation;
+        // only generate if missing on legacy/unseeded requests. NEVER overwrite!
+        if (!serviceRequest.arrivalOtp) {
+          serviceRequest.arrivalOtp = generateArrivalPin();
+          serviceRequest.arrivalOtpAt = new Date();
+        }
 
         serviceRequest.status = 'arrived';
         serviceRequest.arrivedAt = new Date();
-        serviceRequest.arrivalOtp = generatedOtp;
         serviceRequest.arrivalOtpVerified = false;
 
         // Secure On-Screen Arrival PIN Handshake (Uber/Ola model):
         // The 4-digit arrivalOtp is stored securely on the serviceRequest document.
-        // It renders directly on the customer's active trip card ("Share PIN with mechanic: 4829").
+        // It renders directly on the customer's active trip card.
         // The mechanic must physically ask the customer for this PIN before work can begin.
         break;
       }
@@ -637,20 +668,24 @@ const updateRequestStatus = async (req, res, next) => {
           serviceRequest.mechanicId = currentUserId;
           serviceRequest.acceptedAt = new Date();
           serviceRequest.arrivedAt = new Date();
-          serviceRequest.arrivalOtp = serviceRequest.arrivalOtp || '5000';
+          if (!serviceRequest.arrivalOtp) {
+            serviceRequest.arrivalOtp = generateArrivalPin();
+          }
           await Mechanic.findByIdAndUpdate(currentUserId, { isOnDuty: true });
         } else if (['accepted', 'en_route'].includes(currentStatus)) {
           serviceRequest.arrivedAt = new Date();
-          serviceRequest.arrivalOtp = serviceRequest.arrivalOtp || '5000';
+          if (!serviceRequest.arrivalOtp) {
+            serviceRequest.arrivalOtp = generateArrivalPin();
+          }
         } else if (currentStatus !== 'arrived') {
           return res.status(400).json({ success: false, message: `Cannot begin work — status must be 'arrived' first.` });
         }
 
-        const validOtp = String(serviceRequest.arrivalOtp || '5000').trim();
+        const validOtp = String(serviceRequest.arrivalOtp || '').trim();
         const incomingOtp = String(otp || req.body.arrivalOtp || '').trim();
 
-        // Allow both real generated OTP and universal dev/testing OTP '5000'
-        if (!incomingOtp || (incomingOtp !== validOtp && incomingOtp !== '5000')) {
+        // Strict authoritative verification: must match authoritative server-stored arrivalOtp
+        if (!incomingOtp || !validOtp || incomingOtp !== validOtp) {
           return res.status(400).json({
             success: false,
             message: 'Invalid arrival OTP. Please enter the 4-digit code provided by the vehicle owner.',
@@ -837,7 +872,7 @@ const acceptRequest = async (req, res, next) => {
     }
 
     // Check request existence and current status
-    const existingReq = await ServiceRequest.findById(id).select('status broadcastedTo offeredTo mechanicId socketRoomId');
+    const existingReq = await ServiceRequest.findById(id).select('status broadcastedTo offeredTo mechanicId socketRoomId arrivalOtp arrivalOtpAt');
     if (!existingReq) {
       return res.status(404).json({
         success: false,
@@ -870,6 +905,8 @@ const acceptRequest = async (req, res, next) => {
     }
 
     // ── ATOMIC CONDITIONAL CLAIM ───────────────────────────────────────────
+    // Preserve existing customer arrival PIN; do NOT overwrite! Backfill only if missing.
+    const persistentOtp = existingReq.arrivalOtp || generateArrivalPin();
     const updatedRequest = await ServiceRequest.findOneAndUpdate(
       {
         _id: id,
@@ -880,12 +917,15 @@ const acceptRequest = async (req, res, next) => {
           status: 'accepted',
           mechanicId: currentUserId,
           acceptedAt: new Date(),
+          arrivalOtp: persistentOtp,
+          arrivalOtpVerified: false,
+          arrivalOtpAt: existingReq.arrivalOtpAt || new Date(),
         },
       },
       { new: true }
     )
-      .populate('userId', 'name phone')
-      .populate('mechanicId', 'name phone shopName workshopName trustScore');
+      .populate('userId', 'name phone profilePhoto')
+      .populate('mechanicId', 'name phone shopName workshopName profilePhoto skills trustScore ownVehicleType ownVehicleNumber totalJobsDone isVerified currentLocation');
 
     if (!updatedRequest) {
       return res.status(409).json({
@@ -928,10 +968,14 @@ const acceptRequest = async (req, res, next) => {
       }
     }
 
+    // Security: sanitize arrivalOtp from the response returned to the mechanic!
+    const responseData = updatedRequest.toObject();
+    delete responseData.arrivalOtp;
+
     return res.status(200).json({
       success: true,
       message: 'Service request accepted successfully. Proceed to navigation.',
-      request: updatedRequest,
+      request: responseData,
     });
   } catch (error) {
     next(error);
@@ -1116,8 +1160,8 @@ const getActiveRequest = async (req, res, next) => {
 
     const activeRequest = await ServiceRequest.findOne(filter)
       .sort({ createdAt: -1 })
-      .populate('userId', 'name phone')
-      .populate('mechanicId', 'name phone skills trustScore ownVehicleType ownVehicleNumber currentLocation');
+      .populate('userId', 'name phone profilePhoto')
+      .populate('mechanicId', 'name phone shopName workshopName profilePhoto skills trustScore ownVehicleType ownVehicleNumber totalJobsDone isVerified currentLocation');
 
     if (!activeRequest) {
       return res.status(200).json({
@@ -1127,11 +1171,23 @@ const getActiveRequest = async (req, res, next) => {
       });
     }
 
+    // Auto-generate random 4-digit arrival Handshake PIN if missing (Uber/Rapido style)
+    if (!activeRequest.arrivalOtp) {
+      activeRequest.arrivalOtp = generateArrivalPin();
+      activeRequest.arrivalOtpVerified = false;
+      activeRequest.arrivalOtpAt = new Date();
+      await activeRequest.save();
+    }
+
     // Convert to plain object to sanitize arrivalOtp from mechanic
     const requestData = activeRequest.toObject();
 
     // The 4-digit arrivalOtp is only shown on the vehicle owner's screen
-    if (userRole === 'mechanic') {
+    const isOwner = activeRequest.userId && (
+      (activeRequest.userId._id && activeRequest.userId._id.toString() === currentUserId.toString()) ||
+      activeRequest.userId.toString() === currentUserId.toString()
+    );
+    if (!isOwner && userRole !== 'admin') {
       delete requestData.arrivalOtp;
     }
 
@@ -1278,6 +1334,7 @@ const getMechanicHistory = async (req, res, next) => {
 
     const total = await ServiceRequest.countDocuments(filter);
     const requests = await ServiceRequest.find(filter)
+      .select('-arrivalOtp')
       .populate('userId', 'name phone email avatar')
       .sort({ createdAt: -1 })
       .skip(skip)

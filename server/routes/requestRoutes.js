@@ -33,7 +33,7 @@ const router = express.Router();
 
 // Auth middleware — verifies JWT before allowing access
 const { protect } = require('../middleware/authMiddleware');
-const { requestLimiter } = require('../middleware/rateLimitMiddleware');
+const { requestLimiter, statusLimiter } = require('../middleware/rateLimitMiddleware');
 const { uploadRequestMedia } = require('../middleware/uploadMiddleware');
 const {
   validateCreateRequest,
@@ -103,20 +103,20 @@ router.get('/:id', protect, getRequestById);
  * PATCH /api/requests/:id/accept (Day 33)
  * Atomically claims a pending service request for the authenticated mechanic partner.
  */
-router.patch('/:id/accept', protect, acceptRequest);
+router.patch('/:id/accept', protect, statusLimiter, acceptRequest);
 
 /**
  * POST /api/requests/:id/decline (Day 33)
  * Declines an incoming dispatch and reassigns to the next eligible nearby mechanic.
  */
-router.post('/:id/decline', protect, declineRequest);
+router.post('/:id/decline', protect, statusLimiter, declineRequest);
 
 /**
  * PATCH /api/requests/:id/status
  * Transitions request status (accepted, en_route, arrived, in_progress, completed, cancelled)
  * and validates the 4-digit physical arrival OTP.
  */
-router.patch('/:id/status', protect, validateUpdateStatus, updateRequestStatus);
+router.patch('/:id/status', protect, statusLimiter, validateUpdateStatus, updateRequestStatus);
 
 /**
  * POST /api/requests/:id/rate (Day 10)

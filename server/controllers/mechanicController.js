@@ -652,6 +652,14 @@ const updateStatus = async (req, res, next) => {
     }
 
     mechanic.isOnline = targetOnline;
+
+    // Self-healing: reconcile isOnDuty with actual database state
+    const activeJobExists = await ServiceRequest.exists({
+      mechanicId: mechanic._id,
+      status: { $in: ['accepted', 'en_route', 'arrived', 'in_progress'] }
+    });
+    mechanic.isOnDuty = Boolean(activeJobExists);
+
     await mechanic.save();
 
     // Broadcast status change via Socket.IO if available
@@ -712,6 +720,14 @@ const getMechanicDashboard = async (req, res, next) => {
     const allJobs = await ServiceRequest.find(filter)
       .populate('userId', 'name phone email')
       .sort({ createdAt: -1 });
+
+    // Self-healing: verify whether mechanic truly has an ongoing active breakdown job in database
+    const activeJob = allJobs.find((j) => ['accepted', 'en_route', 'arrived', 'in_progress'].includes(j.status));
+    const shouldBeOnDuty = Boolean(activeJob);
+    if (mechanic.isOnDuty !== shouldBeOnDuty) {
+      mechanic.isOnDuty = shouldBeOnDuty;
+      await Mechanic.findByIdAndUpdate(mechanic._id, { isOnDuty: shouldBeOnDuty });
+    }
 
     const completedJobsAll = allJobs.filter((j) => j.status === 'completed');
 

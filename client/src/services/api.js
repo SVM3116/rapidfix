@@ -113,7 +113,34 @@ api.interceptors.response.use(
        */
       localStorage.removeItem('rapidfix_token');
       localStorage.removeItem('rapidfix_user');
+      localStorage.removeItem('rapidfix_active_booking');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+      }
       console.warn('RapidFix session expired (HTTP 401). Stored credentials cleared.');
+    } else if (error.response && error.response.status === 404) {
+      // If a request was deleted in database, purge stale active booking from localStorage
+      const url = error.config?.url || '';
+      if (url.includes('/requests/')) {
+        const cached = localStorage.getItem('rapidfix_active_booking');
+        if (cached) {
+          try {
+            const parsed = JSON.parse(cached);
+            const cachedId = String(parsed._id || parsed.id || parsed.requestId || '');
+            if (!cachedId || url.includes(cachedId) || url.includes('/active')) {
+              localStorage.removeItem('rapidfix_active_booking');
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+              }
+            }
+          } catch {
+            localStorage.removeItem('rapidfix_active_booking');
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+            }
+          }
+        }
+      }
     }
 
     return Promise.reject(error);

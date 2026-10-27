@@ -46,14 +46,15 @@ import {
   CheckCircle2,
   X,
   Wrench,
-  Loader2,
   AlertCircle,
   Car,
-  Bike
+  Bike,
+  Loader2,
 } from 'lucide-react';
 import { useLocation as useLocationContext } from '../../context/LocationContext';
 import { mechanicAPI, requestAPI, authAPI } from '../../services/api';
 import { loadGoogleMaps, calculateDistanceKm, getDrivingRouteEta } from '../../services/locationService';
+import { joinRequestRoom, leaveRequestRoom, subscribeToStatusUpdates } from '../../services/socket';
 
 /**
  * Trust Score color and badge evaluation
@@ -169,6 +170,135 @@ export default function RadarPage() {
   const radarOverlayRef = useRef(null);
   const [overlayPortalContainer, setOverlayPortalContainer] = useState(null);
 
+  // ── Step 0: Auto-Transition to Live Tracking when Mechanic Accepts ─────────
+  useEffect(() => {
+    let isMounted = true;
+    let pollInterval = null;
+
+    // Retrieve active request ID from incoming route state or localStorage
+    const targetRequestId = incomingState.requestId || (() => {
+      try {
+        const cached = localStorage.getItem('rapidfix_active_booking');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          return parsed.requestId || parsed._id || null;
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    })();
+
+    const handleJobAccepted = (reqId, acceptedStatus = 'accepted', mechanicData = null) => {
+      if (!isMounted) return;
+      if (pollInterval) clearInterval(pollInterval);
+
+      setBookingSuccess({
+        message: 'Mechanic partner assigned & accepted!',
+        requestId: reqId,
+      });
+
+      // Update cached active booking so all pages know status is accepted
+      try {
+        const cached = localStorage.getItem('rapidfix_active_booking');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          parsed.status = acceptedStatus;
+          if (mechanicData) parsed.assignedMechanic = mechanicData;
+          localStorage.setItem('rapidfix_active_booking', JSON.stringify(parsed));
+        }
+      } catch {}
+
+      // Immediately navigate to Live Tracking Screen (Day 32)
+      setTimeout(() => {
+        if (isMounted) {
+          navigate(`/tracking/${reqId}`, {
+            state: {
+              requestId: reqId,
+              status: acceptedStatus,
+              mechanic: mechanicData,
+            },
+          });
+        }
+      }, 800);
+    };
+
+    if (targetRequestId) {
+      // 1. Join Request Room via Socket.IO
+      joinRequestRoom(targetRequestId).then((res) => {
+        if (isMounted && res?.status && ['accepted', 'en_route', 'arrived', 'in_progress'].includes(res.status)) {
+          handleJobAccepted(targetRequestId, res.status);
+        }
+      });
+
+      // 2. Real-time status transition listener
+      const unsubscribeStatus = subscribeToStatusUpdates((data) => {
+        if (!isMounted) return;
+        if (data.requestId && String(data.requestId) !== String(targetRequestId)) return;
+
+        if (['accepted', 'en_route', 'arrived', 'in_progress'].includes(data.newStatus)) {
+          handleJobAccepted(targetRequestId, data.newStatus, data.mechanic);
+        }
+      });
+
+      // 3. 3-Second Heartbeat Polling Fallback (100% guarantee across mobile networks)
+      pollInterval = setInterval(async () => {
+        if (!isMounted) return;
+        try {
+          const res = await requestAPI.getRequestById(targetRequestId);
+          const reqDoc = res.request || res.data?.request || res.data;
+          if (reqDoc && ['accepted', 'en_route', 'arrived', 'in_progress'].includes(reqDoc.status)) {
+            handleJobAccepted(targetRequestId, reqDoc.status, reqDoc.mechanicId);
+          }
+        } catch (err) {
+          // If request was deleted in database (404), cancel polling and clear stale cache immediately
+          if (err.response?.status === 404) {
+            if (pollInterval) clearInterval(pollInterval);
+            localStorage.removeItem('rapidfix_active_booking');
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+            }
+          }
+        }
+      }, 3000);
+
+      return () => {
+        isMounted = false;
+        if (pollInterval) clearInterval(pollInterval);
+        unsubscribeStatus();
+        leaveRequestRoom(targetRequestId);
+      };
+    } else {
+      // If no requestId in state or localStorage, check active ongoing request from backend
+      requestAPI.getActiveRequest()
+        .then((res) => {
+          if (!isMounted) return;
+          const active = res.request || res.data?.request || res.data;
+          if (active && ['accepted', 'en_route', 'arrived', 'in_progress'].includes(active.status)) {
+            handleJobAccepted(active._id || active.id, active.status, active.mechanicId);
+          } else {
+            localStorage.removeItem('rapidfix_active_booking');
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+            }
+          }
+        })
+        .catch((err) => {
+          if (err.response?.status === 404 || err.response?.status === 400) {
+            localStorage.removeItem('rapidfix_active_booking');
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+            }
+          }
+        });
+    }
+
+    return () => {
+      isMounted = false;
+      if (pollInterval) clearInterval(pollInterval);
+    };
+  }, [incomingState.requestId, navigate]);
+
   // ── Step 1: Initialize GPS Location ───────────────────────────────────────
   const obtainCustomerLocation = useCallback(async () => {
     setIsLocating(true);
@@ -227,9 +357,22 @@ export default function RadarPage() {
         const activeRes = await requestAPI.getActiveRequest();
         if (isMounted && activeRes?.success && activeRes?.hasActiveRequest && activeRes?.request) {
           setActiveDatabaseRequest(activeRes.request);
+        } else if (isMounted) {
+          setActiveDatabaseRequest(null);
+          localStorage.removeItem('rapidfix_active_booking');
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+          }
         }
       } catch (err) {
         console.warn('[RadarPage] Active database request load note:', err);
+        if (err.response?.status === 404 && isMounted) {
+          setActiveDatabaseRequest(null);
+          localStorage.removeItem('rapidfix_active_booking');
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+          }
+        }
       }
     };
 
@@ -237,13 +380,13 @@ export default function RadarPage() {
     return () => { isMounted = false; };
   }, [incomingState.requestId]);
 
-  // ── Step 2: Fetch Real Nearby Mechanics (5 km Radius) ────────────────────
+  // ── Step 2: Fetch Real Nearby Mechanics (Up to 50 km Radius) ────────────
   const fetchNearbyMechanics = useCallback(async (targetLat, targetLng) => {
     if (!targetLat || !targetLng) return;
     setIsScanning(true);
     const startTime = Date.now();
     try {
-      const res = await mechanicAPI.getNearbyMechanics(targetLat, targetLng, 5);
+      const res = await mechanicAPI.getNearbyMechanics(targetLat, targetLng, 50);
       if (res && res.success && Array.isArray(res.mechanics)) {
         setMechanics(res.mechanics);
       } else {
@@ -698,6 +841,9 @@ export default function RadarPage() {
     } finally {
       setIsScanning(false);
       localStorage.removeItem('rapidfix_active_booking');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+      }
       sessionStorage.removeItem('rapidfix_breakdown_draft');
       setIsCancelling(false);
       navigate('/services');

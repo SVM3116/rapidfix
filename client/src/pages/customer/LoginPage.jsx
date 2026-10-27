@@ -100,7 +100,7 @@ export default function LoginPage() {
       if (role === 'admin') {
         navigate('/admin');
       } else if (role === 'mechanic') {
-        const isApproved = user.verificationStatus === 'approved';
+        const isApproved = user.verificationStatus === 'approved' || user.isVerified === true;
         navigate(isApproved ? '/mechanic/dashboard' : '/mechanic/kyc');
       } else {
         navigate('/services');
@@ -316,7 +316,7 @@ export default function LoginPage() {
    */
   const redirectToRoleHome = (role, userObj) => {
     if (role === 'mechanic') {
-      const isApproved = userObj?.verificationStatus === 'approved';
+      const isApproved = userObj?.verificationStatus === 'approved' || userObj?.isVerified === true;
       if (isApproved) {
         navigate('/mechanic/dashboard');
       } else {

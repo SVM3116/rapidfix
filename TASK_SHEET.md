@@ -771,14 +771,20 @@
 
 ### Day 32 — Tuesday, 23 September 2026
 **Focus: Customer Live Tracking & In-App Handshake PIN (Stitch Screen 5 + Quick Chat)**
-- [ ] Build `Screen 5: Customer Live Tracking & Handshake PIN Display` (`client/src/pages/RequestTracking.jsx`):
-  - [ ] Live moving mechanic marker along route polyline with real-time ETA countdown
-  - [ ] 5-stage milestone progress bar: `Assigned` → `En Route` → `Arrived` → `In Progress` → `Completed`
-  - [ ] **In-App Dynamic PIN Handshake**: Prominent 4-digit code display `[ 4 ] [ 8 ] [ 2 ] [ 9 ]` with instruction: "Share this PIN with mechanic only upon physical arrival to start repair"
-  - [ ] Mechanic profile card: Name, workshop name, verified trust badge, phone call action
-  - [ ] Emergency SOS trigger button
-  - [ ] **Enhancement Integrated**: One-Tap Quick Chat Chips ("I'm parked near the toll booth", "Hazard lights blinking", "Call me when at landmark")
-- [ ] Commit and push
+- [x] Build `Screen 5: Customer Live Tracking & Handshake PIN Display` (`client/src/pages/customer/TrackingPage.jsx`):
+  - [x] Real Google Maps canvas with live moving mechanic marker along road route polyline and real-time ETA countdown (>100m refresh threshold).
+  - [x] 5-stage milestone progress bar: `Assigned` → `En Route` → `Arrived` → `In Progress` → `Completed`.
+  - [x] **In-App Dynamic PIN Handshake**: Server-generated random 4-digit PIN generated securely at request creation/acceptance, visible strictly on customer device, and verified physically upon mechanic arrival (zero hardcoding of 4829).
+  - [x] **100% Real Database Mechanic Profile**: All details (mechanic name, shop name, verified status, true ratings/trustScore, real total jobs count, registered vehicle & plate) populated strictly from MongoDB with zero fake fallbacks.
+  - [x] **Universal Call Action & Dial Modal**: Works seamlessly on all devices (mobile, tablet, desktop responsive mode) with direct phone dialer launch and an in-app Call Partner modal with one-tap dial and phone copy.
+  - [x] **Clean Interface Layout**: Permanently removed "Need help?" and "Cancel request" footer links, and removed hardcoded "RF-4829" badge from the header.
+  - [x] Emergency SOS trigger button integrated with `EmergencySosModal`.
+  - [x] **Automatic Screen Transition**: `RadarPage.jsx` joins Socket.IO room `request_${requestId}`, listens for `request_status_updated`, and auto-navigates customer to `/tracking/:id` upon mechanic acceptance with 3-second heartbeat polling fallback.
+  - [x] **Dynamic Map Mount & Lifecycle Resilience**: Resolved blank canvas bug using reactive callback ref (`mapElement`) and state-driven `mapInstance`, eliminating manual browser refresh dependency. Pre-seeded active booking from cache/route state for instant loading without unmounting.
+  - [x] **Animated Mechanic-Themed Service Marker**: Replaced generic black navigation triangle with an animated crossed combination wrench & screwdriver tool badge, dual expanding SVG SMIL telemetry radar rings, and dynamic vehicle heading indicator.
+  - [x] **Operational Rate Limiting Architecture**: Segregated operational and real-time telemetry routes from IP throttling (`server/middleware/rateLimitMiddleware.js`) with full localhost multi-tab developer bypass.
+  - [x] **Elimination of Dashboard Burst Traffic**: Resolved 20 req/s loop in `DashboardPage.jsx` by decoupling `updateUser` context updates and stabilizing lifecycle hooks.
+- [x] Commit and push (Verified & pushed to GitHub main)
 
 ---
 
@@ -1089,15 +1095,15 @@
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
 | Sprint 3 — React UI | Days 16–27 | 11/12 Complete |
-| Sprint 4 — Maps & Tracking | Days 28–37 | 5/10 Complete (Days 28, 29, 30, 31, 33) |
+| Sprint 4 — Maps & Tracking | Days 28–37 | 6/10 Complete (Days 28, 29, 30, 31, 32, 33) |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **31/61 Complete** |
+| **Total** | **61 working days** | **32/61 Complete** |
 
 ---
 
-*Last updated: 26 October 2026 — Sprint 4 (Day 33) Complete: Emergency Dispatch Alert Sheet, Live Route Map, Auto-Expanding Breakdown Services & Concurrency Protection (Screen 10)*
-*Next session: Sprint 4 / Day 32 — Customer Live Tracking, Milestone Progress Bar & In-App Handshake PIN (Screen 5)*
+*Last updated: 27 October 2026 — Sprint 4 (Days 32 & 33) Complete: Customer Live Tracking, Dynamic Map Lifecycle, Animated Mechanic Tool Marker, Emergency Dispatch Alert Sheet & Concurrency Protection (Screens 5 & 10)*
+*Next session: Sprint 4 / Day 34 — Turn-by-Turn Navigation & Handshake PIN Stopwatch (Stitch Screens 11 & 12)*
 
 
 

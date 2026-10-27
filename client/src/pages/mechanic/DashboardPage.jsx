@@ -100,10 +100,62 @@ const createMechanicMarkerIcon = (maps, online) => {
   };
 };
 
+/**
+ * Creates an animated SVG Breakdown Pin for the Customer's emergency location:
+ * - Concentric emergency red pulse halo waves
+ * - Solid dark slate (#0F172A) badge with emergency red (#DC2626) core
+ * - Warning hazard exclamation triangle
+ * - Label pill beneath with "Breakdown Spot"
+ */
+const createBreakdownPinIcon = (maps) => {
+  const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="74" viewBox="0 0 108 74">
+  <defs>
+    <filter id="bdShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- 1. Concentric Animated Distress Radar Waves (Red Highway Alert) -->
+  <circle cx="54" cy="24" r="16" fill="none" stroke="#DC2626" stroke-width="2.5" opacity="0.8">
+    <animate attributeName="r" values="16;28;16" dur="1.8s" repeatCount="indefinite" />
+    <animate attributeName="opacity" values="0.8;0;0.8" dur="1.8s" repeatCount="indefinite" />
+  </circle>
+  <circle cx="54" cy="24" r="15" fill="#DC2626" opacity="0.2">
+    <animate attributeName="r" values="14;24;14" dur="1.8s" begin="0.4s" repeatCount="indefinite" />
+    <animate attributeName="opacity" values="0.25;0;0.25" dur="1.8s" begin="0.4s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- 2. Solid Outer Border & Base Disc -->
+  <circle cx="54" cy="24" r="16" fill="#0F172A" stroke="#FFFFFF" stroke-width="2.2" filter="url(#bdShadow)"/>
+  <circle cx="54" cy="24" r="13" fill="#DC2626"/>
+
+  <!-- 3. Roadside Warning Hazard Triangle -->
+  <path d="M54 15.5 L62.5 29.5 H45.5 Z" fill="#FFFFFF"/>
+  <rect x="53.1" y="20" width="1.8" height="5" rx="0.9" fill="#DC2626"/>
+  <circle cx="54" cy="27.2" r="1" fill="#DC2626"/>
+
+  <!-- 4. Label Pill Underneath -->
+  <g filter="url(#bdShadow)">
+    <rect x="10" y="49" width="88" height="18" rx="5" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="54" y="62" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#DC2626">
+      Breakdown Spot
+    </text>
+  </g>
+</svg>
+`;
+
+  return {
+    url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg.trim()),
+    scaledSize: new maps.Size(108, 74),
+    anchor: new maps.Point(54, 24),
+  };
+};
+
 export default function DashboardPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
 
   // ───────────────────────────────────────────────────────────────────────────
   // 1. DASHBOARD TELEMETRY STATE (100% REAL BACKEND DATA)
@@ -207,7 +259,8 @@ export default function DashboardPage() {
   useEffect(() => {
     loadDashboardData();
     detectLiveLocation();
-  }, [loadDashboardData, detectLiveLocation]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ───────────────────────────────────────────────────────────────────────────
   // Real-Time Incoming Dispatch Listener (Day 33)
@@ -424,11 +477,12 @@ export default function DashboardPage() {
         const origin = new maps.LatLng(coords.latitude, coords.longitude);
         const destination = new maps.LatLng(custLat, custLng);
 
-        // 1. Initialize Directions Renderer if not yet created
+        // 1. Initialize Directions Renderer if not yet created (suppress default A & B markers)
         if (!directionsRendererRef.current) {
           directionsRendererRef.current = new maps.DirectionsRenderer({
             map: mapInstanceRef.current,
-            suppressMarkers: false,
+            suppressMarkers: true, // Eliminates ugly default red "A" and "B" letter circles
+            preserveViewport: true,
             polylineOptions: {
               strokeColor: '#2563EB', // Google Maps navigation blue
               strokeWeight: 5,
@@ -437,6 +491,7 @@ export default function DashboardPage() {
           });
         } else {
           directionsRendererRef.current.setMap(mapInstanceRef.current);
+          directionsRendererRef.current.setOptions({ suppressMarkers: true });
         }
 
         // 2. Request driving directions from Google Maps DirectionsService
@@ -452,6 +507,21 @@ export default function DashboardPage() {
 
             if (status === maps.DirectionsStatus.OK && result) {
               directionsRendererRef.current.setDirections(result);
+
+              // Render custom animated Breakdown Spot marker at destination (replaces red "B" pin)
+              if (!customerMarkerRef.current) {
+                customerMarkerRef.current = new maps.Marker({
+                  position: destination,
+                  map: mapInstanceRef.current,
+                  title: 'Customer Breakdown Spot',
+                  icon: createBreakdownPinIcon(maps),
+                  zIndex: 110,
+                });
+              } else {
+                customerMarkerRef.current.setMap(mapInstanceRef.current);
+                customerMarkerRef.current.setPosition(destination);
+                customerMarkerRef.current.setIcon(createBreakdownPinIcon(maps));
+              }
 
               // Extract route distance and ETA duration
               const leg = result.routes?.[0]?.legs?.[0];
@@ -488,8 +558,14 @@ export default function DashboardPage() {
                 customerMarkerRef.current = new maps.Marker({
                   position: destination,
                   map: mapInstanceRef.current,
-                  title: 'Customer Breakdown Location',
+                  title: 'Customer Breakdown Spot',
+                  icon: createBreakdownPinIcon(maps),
+                  zIndex: 110,
                 });
+              } else {
+                customerMarkerRef.current.setMap(mapInstanceRef.current);
+                customerMarkerRef.current.setPosition(destination);
+                customerMarkerRef.current.setIcon(createBreakdownPinIcon(maps));
               }
             }
           }
@@ -558,8 +634,13 @@ export default function DashboardPage() {
     const previousOnline = isOnline;
     const targetOnline = !previousOnline;
     const currentVerification = dashboardData?.mechanic?.verificationStatus || user?.verificationStatus || 'pending';
+    const isApprovedMechanic = 
+      dashboardData?.mechanic?.verificationStatus === 'approved' ||
+      dashboardData?.mechanic?.isVerified === true ||
+      user?.verificationStatus === 'approved' ||
+      user?.isVerified === true;
 
-    if (targetOnline && currentVerification !== 'approved') {
+    if (targetOnline && !isApprovedMechanic) {
       setToggleError(`Cannot go online. Profile verification status is '${currentVerification}'. Administrator KYC approval is required before accepting dispatches.`);
       return;
     }
@@ -603,23 +684,27 @@ export default function DashboardPage() {
     ? `${totalRatings} rating${totalRatings > 1 ? 's' : ''}` 
     : 'No jobs serviced yet';
 
-  const verificationStatus = dashboardData?.mechanic?.verificationStatus || user?.verificationStatus || 'pending';
+  const isMechanicApproved = 
+    dashboardData?.mechanic?.verificationStatus === 'approved' ||
+    dashboardData?.mechanic?.isVerified === true ||
+    user?.verificationStatus === 'approved' ||
+    user?.isVerified === true;
 
   // ───────────────────────────────────────────────────────────────────────────
   // STRICT COMPLIANCE GATE: Unapproved or pending partners never leak dashboard
   // ───────────────────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!isLoading && verificationStatus !== 'approved') {
+    if (!isLoading && !isMechanicApproved) {
       navigate('/mechanic/kyc', { replace: true });
     }
-  }, [isLoading, verificationStatus, navigate]);
+  }, [isLoading, isMechanicApproved, navigate]);
 
-  if (isLoading || verificationStatus !== 'approved') {
+  if (isLoading || !isMechanicApproved) {
     return (
       <div style={styles.gateLoadingWrapper}>
         <Loader2 size={36} color="var(--primary)" style={{ animation: 'rfSpin 1s linear infinite' }} />
         <p style={styles.gateLoadingText}>
-          {verificationStatus !== 'approved'
+          {!isMechanicApproved
             ? 'Access Restricted: Routing to Partner KYC Verification...'
             : 'Connecting to Live Shift Telemetry...'}
         </p>

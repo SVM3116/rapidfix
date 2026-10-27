@@ -46,12 +46,22 @@ export default function BottomNav() {
   const [isAccountOpen, setIsAccountOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('rapidfix_active_booking');
-      setHasActiveBooking(!!saved);
-    } catch {
-      setHasActiveBooking(false);
-    }
+    const checkBooking = () => {
+      try {
+        const saved = localStorage.getItem('rapidfix_active_booking');
+        setHasActiveBooking(!!saved);
+      } catch {
+        setHasActiveBooking(false);
+      }
+    };
+
+    checkBooking();
+    window.addEventListener('rapidfix-active-booking-cleared', checkBooking);
+    window.addEventListener('storage', checkBooking);
+    return () => {
+      window.removeEventListener('rapidfix-active-booking-cleared', checkBooking);
+      window.removeEventListener('storage', checkBooking);
+    };
   }, [location.pathname]);
 
   // Only show for authenticated users
@@ -71,12 +81,13 @@ export default function BottomNav() {
     return null;
   }
 
-  // Dedicated transactional / booking / dispatch flows where bottom tabs MUST be hidden
+  // Dedicated transactional / booking / dispatch / onboarding flows where bottom tabs MUST be hidden
   // Prevents bottom navigation from blocking primary CTAs (Next, Confirm, Book, Accept, Handshake PIN)
   const fullScreenFlowRoutes = [
     '/book-mechanic',
     '/request/confirm',
     '/mechanic/alert',
+    '/mechanic/kyc',
   ];
 
   if (
@@ -84,6 +95,7 @@ export default function BottomNav() {
     location.pathname.startsWith('/tracking') ||
     location.pathname.startsWith('/mechanic/nav') ||
     location.pathname.startsWith('/mechanic/job') ||
+    location.pathname.startsWith('/mechanic/kyc') ||
     location.pathname.startsWith('/invoice') ||
     location.pathname.includes('/bill')
   ) {
@@ -287,14 +299,14 @@ export default function BottomNav() {
                   <span style={{
                     ...styles.roleBadge,
                     backgroundColor: normalizedRole === 'mechanic'
-                      ? (user?.verificationStatus === 'approved' ? '#DCFCE7' : '#FEF3C7')
+                      ? ((user?.verificationStatus === 'approved' || user?.isVerified === true) ? '#DCFCE7' : '#FEF3C7')
                       : 'var(--primary-soft)',
                     color: normalizedRole === 'mechanic'
-                      ? (user?.verificationStatus === 'approved' ? '#16A34A' : '#D97706')
+                      ? ((user?.verificationStatus === 'approved' || user?.isVerified === true) ? '#16A34A' : '#D97706')
                       : 'var(--primary)',
                   }}>
                     {normalizedRole === 'mechanic'
-                      ? (user?.verificationStatus === 'approved' ? 'VERIFIED PARTNER ✓' : 'KYC PENDING')
+                      ? ((user?.verificationStatus === 'approved' || user?.isVerified === true) ? 'VERIFIED PARTNER ✓' : 'KYC PENDING')
                       : 'VERIFIED CUSTOMER'}
                   </span>
                 </div>

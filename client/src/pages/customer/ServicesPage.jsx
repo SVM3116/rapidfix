@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { useLocation } from '../../context/LocationContext';
 import { useAuth } from '../../context/AuthContext';
+import { requestAPI } from '../../services/api';
 import ProfileGateModal from '../../components/auth/ProfileGateModal';
 import FuelOrderModal from '../../components/common/FuelOrderModal';
 
@@ -62,8 +63,28 @@ export default function ServicesPage() {
     }
   });
 
-  // Keep active booking strictly in sync with authenticated user
+  // Keep active booking strictly in sync with authenticated user and backend database
   useEffect(() => {
+    let isMounted = true;
+
+    // Listen for global booking clear events from Axios interceptor or other tabs
+    const handleBookingCleared = () => {
+      if (isMounted) setActiveBooking(null);
+    };
+    window.addEventListener('rapidfix-active-booking-cleared', handleBookingCleared);
+    window.addEventListener('storage', handleBookingCleared);
+
+    if (!user) {
+      localStorage.removeItem('rapidfix_active_booking');
+      setActiveBooking(null);
+      return () => {
+        isMounted = false;
+        window.removeEventListener('rapidfix-active-booking-cleared', handleBookingCleared);
+        window.removeEventListener('storage', handleBookingCleared);
+      };
+    }
+
+    // Check user phone mismatch first
     try {
       const saved = localStorage.getItem('rapidfix_active_booking');
       if (saved) {
@@ -71,11 +92,53 @@ export default function ServicesPage() {
         if (parsed.customerPhone && user?.phone && parsed.customerPhone !== user.phone) {
           localStorage.removeItem('rapidfix_active_booking');
           setActiveBooking(null);
+          return () => {
+            isMounted = false;
+            window.removeEventListener('rapidfix-active-booking-cleared', handleBookingCleared);
+            window.removeEventListener('storage', handleBookingCleared);
+          };
         }
       }
     } catch {
+      localStorage.removeItem('rapidfix_active_booking');
       setActiveBooking(null);
+      return () => {
+        isMounted = false;
+        window.removeEventListener('rapidfix-active-booking-cleared', handleBookingCleared);
+        window.removeEventListener('storage', handleBookingCleared);
+      };
     }
+
+    // Authoritative check against MongoDB database
+    requestAPI
+      .getActiveRequest()
+      .then((res) => {
+        if (!isMounted) return;
+        const active = res.request || res.data?.request || res.data;
+        if (active && (active._id || active.id) && ['pending', 'accepted', 'en_route', 'arrived', 'in_progress'].includes(active.status)) {
+          setActiveBooking(active);
+          localStorage.setItem('rapidfix_active_booking', JSON.stringify(active));
+        } else {
+          // No active booking found in DB -> purge stale cache permanently
+          localStorage.removeItem('rapidfix_active_booking');
+          window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+          setActiveBooking(null);
+        }
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        if (err.response?.status === 404 || err.response?.status === 400 || err.response?.status === 401) {
+          localStorage.removeItem('rapidfix_active_booking');
+          window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+          setActiveBooking(null);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener('rapidfix-active-booking-cleared', handleBookingCleared);
+      window.removeEventListener('storage', handleBookingCleared);
+    };
   }, [user]);
 
   // Post-login automatic Location prompt: If user has no coordinates, ask first!
@@ -115,7 +178,14 @@ export default function ServicesPage() {
         {activeBooking && (
           <div 
             style={styles.activeOrderBanner}
-            onClick={() => navigate('/request/radar')}
+            onClick={() => {
+              const reqId = activeBooking._id || activeBooking.requestId || activeBooking.id;
+              if (reqId && activeBooking.status && ['accepted', 'en_route', 'arrived', 'in_progress'].includes(activeBooking.status)) {
+                navigate(`/tracking/${reqId}`);
+              } else {
+                navigate('/request/radar');
+              }
+            }}
             title="Click to view live mechanic dispatch status"
           >
             <div style={styles.activeOrderLeft}>

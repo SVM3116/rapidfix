@@ -47,6 +47,10 @@ export const loadGoogleMaps = () => {
     // Check if script element already exists in DOM
     const existingScript = document.getElementById('rapidfix-google-maps-script');
     if (existingScript) {
+      if (window.google && window.google.maps) {
+        resolve(window.google.maps);
+        return;
+      }
       existingScript.addEventListener('load', () => resolve(window.google.maps));
       existingScript.addEventListener('error', (e) => reject(e));
       return;
@@ -369,6 +373,24 @@ export const normalizeCoordinates = (coord) => {
 
   // Object forms
   if (typeof coord === 'object') {
+    // Nested GeoJSON objects (e.g. ServiceRequest.userLocation or Mechanic.currentLocation)
+    if (coord.userLocation) {
+      const nested = normalizeCoordinates(coord.userLocation);
+      if (nested) return nested;
+    }
+    if (coord.location) {
+      const nested = normalizeCoordinates(coord.location);
+      if (nested) return nested;
+    }
+    if (coord.currentLocation) {
+      const nested = normalizeCoordinates(coord.currentLocation);
+      if (nested) return nested;
+    }
+    if (coord.userCoordinates) {
+      const nested = normalizeCoordinates(coord.userCoordinates);
+      if (nested) return nested;
+    }
+
     if (Array.isArray(coord.coordinates) && coord.coordinates.length >= 2) {
       const lng = Number(coord.coordinates[0]);
       const lat = Number(coord.coordinates[1]);

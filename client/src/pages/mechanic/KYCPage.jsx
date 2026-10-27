@@ -258,6 +258,9 @@ export default function KYCPage() {
       if (res && res.success && res.user) {
         const u = res.user;
         setProfileData(u);
+        if (updateUser) {
+          updateUser(u);
+        }
 
         // Normalize multiple vehicle types
         let initialVehicles = ['bike'];
@@ -324,6 +327,20 @@ export default function KYCPage() {
   const handleRefreshStatus = async () => {
     setIsRefreshingStatus(true);
     await loadProfile(true);
+  };
+
+  /**
+   * Launch Shift Dashboard with synchronized live partner verification state
+   */
+  const handleLaunchDashboard = () => {
+    if (profileData && updateUser) {
+      updateUser({
+        ...profileData,
+        verificationStatus: profileData.verificationStatus || 'approved',
+        isVerified: true,
+      });
+    }
+    navigate('/mechanic/dashboard');
   };
 
   /**
@@ -1008,10 +1025,10 @@ export default function KYCPage() {
   // 2. AUTHORITATIVE STATUS VIEW (NO REDUNDANT LOGOUT BUTTON, CLEAN SYMMETRY)
   // ───────────────────────────────────────────────────────────────────────────
   if (viewMode === 'status') {
-    const status = profileData?.verificationStatus || 'pending';
-    const isApproved = status === 'approved';
+    const status = profileData?.verificationStatus || (user?.verificationStatus) || 'pending';
+    const isApproved = status === 'approved' || profileData?.isVerified === true || user?.isVerified === true;
     const isRejected = status === 'rejected';
-    const isPending = status === 'pending';
+    const isPending = !isApproved && !isRejected;
 
     // Format selected vehicles display
     const selectedVehiclesDisplay = Array.isArray(profileData?.ownVehicleTypes) && profileData.ownVehicleTypes.length > 0
@@ -1058,7 +1075,8 @@ export default function KYCPage() {
                 </p>
 
                 <button
-                  onClick={() => navigate('/mechanic/dashboard')}
+                  id="launch-shift-dashboard-btn"
+                  onClick={handleLaunchDashboard}
                   style={styles.launchDashboardBtn}
                 >
                   <span>Launch Shift Dashboard</span>
@@ -1961,6 +1979,7 @@ export default function KYCPage() {
 
           {currentStep < 4 ? (
             <button
+              id="kyc-next-btn"
               type="button"
               onClick={handleNextStep}
               style={styles.trayNextBtn}
@@ -2354,13 +2373,13 @@ const styles = {
     right: 0,
     backgroundColor: '#FFFFFF',
     borderTop: '1px solid #E2E8F0',
-    padding: '12px 16px',
+    padding: '14px 16px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '12px',
-    boxShadow: '0 -4px 12px rgba(15, 23, 42, 0.05)',
-    zIndex: 20,
+    boxShadow: '0 -4px 16px rgba(15, 23, 42, 0.08)',
+    zIndex: 100,
   },
   trayBackBtn: {
     display: 'inline-flex',
@@ -2378,16 +2397,17 @@ const styles = {
   trayNextBtn: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '6px',
-    backgroundColor: '#0F172A',
+    justifyContent: 'center',
+    gap: '8px',
+    backgroundColor: 'var(--primary, #1D4ED8)',
     color: '#FFFFFF',
     border: 'none',
-    padding: '11px 22px',
+    padding: '12px 24px',
     borderRadius: '12px',
-    fontSize: '13px',
+    fontSize: '14px',
     fontWeight: 700,
     cursor: 'pointer',
-    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.15)',
+    boxShadow: '0 4px 14px rgba(29, 78, 216, 0.3)',
     marginLeft: 'auto',
   },
   traySubmitBtn: {
