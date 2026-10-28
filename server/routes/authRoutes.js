@@ -82,9 +82,12 @@ router.post('/verify-otp', authLimiter, validateVerifyOtp, verifyOtp);
  *
  * Development and Postman automation endpoint.
  * Returns an authentic JWT token for testing without phone OTP.
+ * Restricted strictly to non-production environments with explicit ENABLE_DEV_TOKEN=true.
  * Body: { role: 'user' | 'mechanic' | 'admin' }
  */
-router.post('/dev-token', getDevToken);
+if (process.env.NODE_ENV !== 'production' && process.env.ENABLE_DEV_TOKEN === 'true') {
+  router.post('/dev-token', getDevToken);
+}
 
 /**
  * POST /api/auth/admin-login

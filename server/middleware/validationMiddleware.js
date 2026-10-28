@@ -232,8 +232,8 @@ const validateUpdateStatus = [
     .trim()
     .notEmpty()
     .withMessage('Status is required')
-    .isIn(['accepted', 'en_route', 'arrived', 'in_progress', 'completed', 'cancelled'])
-    .withMessage("Status must be one of: 'accepted', 'en_route', 'arrived', 'in_progress', 'completed', 'cancelled'"),
+    .isIn(['accepted', 'en_route', 'arrived', 'in_progress', 'payment_pending', 'completed', 'cancelled'])
+    .withMessage("Status must be one of: 'accepted', 'en_route', 'arrived', 'in_progress', 'payment_pending', 'completed', 'cancelled'"),
   body('otp')
     .optional()
     .isString()
@@ -277,6 +277,10 @@ const validateRateRequest = [
     .trim()
     .isLength({ max: 500 })
     .withMessage('Review comment cannot exceed 500 characters'),
+  body('tip')
+    .optional()
+    .isFloat({ min: 0 })
+    .withMessage('Tip must be a non-negative number'),
   validate,
 ];
 
@@ -351,6 +355,19 @@ const validateMechanicStatus = [
   validate,
 ];
 
+const validateConfirmPayment = [
+  param('id')
+    .isMongoId()
+    .withMessage('Invalid service request ID format'),
+  body('paymentMethod')
+    .trim()
+    .notEmpty()
+    .withMessage('Payment method is required')
+    .isIn(['cash', 'upi'])
+    .withMessage("Payment method must be 'cash' or 'upi'"),
+  validate,
+];
+
 module.exports = {
   validate,
   validateVerifyOtp,
@@ -359,6 +376,7 @@ module.exports = {
   validateMechanicRegister,
   validateCreateRequest,
   validateUpdateStatus,
+  validateConfirmPayment,
   validateRateRequest,
   validateVerifyMechanic,
   validateMechanicLocation,

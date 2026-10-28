@@ -609,9 +609,19 @@ const getFinancialLedger = async (req, res, next) => {
           $group: {
             _id: null,
             totalGMV: { $sum: '$fare.finalFare' },
-            totalPlatformFees: { $sum: '$fare.platformFee' },
-            totalGst: { $sum: '$fare.gst' },
+            totalPlatformFees: { $sum: '$fare.fareBreakdown.platformFee' },
+            totalGst: { $sum: '$fare.fareBreakdown.gst' },
+            totalCgst: { $sum: '$fare.fareBreakdown.cgst' },
+            totalSgst: { $sum: '$fare.fareBreakdown.sgst' },
             totalLabor: { $sum: '$fare.fareBreakdown.laborCharge' },
+            totalParts: { $sum: '$fare.fareBreakdown.partsCharge' },
+            totalMechanicCommission: { $sum: '$fare.fareBreakdown.mechanicCommission' },
+            totalNetPartnerPayout: { $sum: '$fare.fareBreakdown.netMechanicPayout' },
+            totalTips: { $sum: '$fare.fareBreakdown.tip' },
+            totalCashCollected: { $sum: '$fare.cashCollected' },
+            totalPlatformSettlementObligation: { $sum: '$fare.platformSettlementObligation' },
+            totalAmountRemitted: { $sum: '$fare.amountRemitted' },
+            totalAmountVerified: { $sum: '$fare.amountVerified' },
             completedJobsCount: { $sum: 1 },
           },
         },
@@ -634,23 +644,150 @@ const getFinancialLedger = async (req, res, next) => {
       totalGMV: 0,
       totalPlatformFees: 0,
       totalGst: 0,
+      totalCgst: 0,
+      totalSgst: 0,
       totalLabor: 0,
+      totalParts: 0,
+      totalMechanicCommission: 0,
+      totalNetPartnerPayout: 0,
+      totalTips: 0,
+      totalCashCollected: 0,
+      totalPlatformSettlementObligation: 0,
+      totalAmountRemitted: 0,
+      totalAmountVerified: 0,
       completedJobsCount: 0,
     };
+
+    const totalGMV = Math.round((summary.totalGMV || 0) * 100) / 100;
+    const totalPlatformFees = Math.round((summary.totalPlatformFees || 0) * 100) / 100;
+    const totalGst = Math.round((summary.totalGst || 0) * 100) / 100;
+    const totalCgst = Math.round((summary.totalCgst || 0) * 100) / 100;
+    const totalSgst = Math.round((summary.totalSgst || 0) * 100) / 100;
+    const totalLabor = Math.round((summary.totalLabor || 0) * 100) / 100;
+    const totalParts = Math.round((summary.totalParts || 0) * 100) / 100;
+    const totalMechanicCommission = Math.round((summary.totalMechanicCommission || 0) * 100) / 100;
+    const totalTips = Math.round((summary.totalTips || 0) * 100) / 100;
+    const netPartnerPayout = summary.totalNetPartnerPayout
+      ? Math.round(summary.totalNetPartnerPayout * 100) / 100
+      : Math.round(((totalLabor - totalMechanicCommission) + totalParts + totalTips) * 100) / 100;
+
+    const totalCashCollected = Math.round((summary.totalCashCollected || 0) * 100) / 100;
+    const totalPlatformSettlementObligation = Math.round((summary.totalPlatformSettlementObligation || 0) * 100) / 100;
+    const totalAmountRemitted = Math.round((summary.totalAmountRemitted || 0) * 100) / 100;
+    const totalAmountVerified = Math.round((summary.totalAmountVerified || 0) * 100) / 100;
+    const pendingSettlement = Math.max(0, Math.round((totalPlatformSettlementObligation - totalAmountVerified) * 100) / 100);
 
     res.status(200).json({
       success: true,
       ledger: {
         summary: {
-          totalGMV: Math.round((summary.totalGMV || 0) * 100) / 100,
-          totalPlatformFees: Math.round((summary.totalPlatformFees || 0) * 100) / 100,
-          totalGst: Math.round((summary.totalGst || 0) * 100) / 100,
-          totalLabor: Math.round((summary.totalLabor || 0) * 100) / 100,
-          netPartnerPayout: Math.round(((summary.totalGMV || 0) - (summary.totalPlatformFees || 0) - (summary.totalGst || 0)) * 100) / 100,
+          totalGMV,
+          totalPlatformFees,
+          totalGst,
+          totalCgst,
+          totalSgst,
+          totalLabor,
+          totalParts,
+          totalMechanicCommission,
+          mechanicCommissionRate: 0.15,
+          totalTips,
+          netPartnerPayout,
           completedJobsCount: summary.completedJobsCount || 0,
-          averageTicket: summary.completedJobsCount > 0 ? Math.round((summary.totalGMV / summary.completedJobsCount) * 100) / 100 : 0,
+          averageTicket: summary.completedJobsCount > 0 ? Math.round((totalGMV / summary.completedJobsCount) * 100) / 100 : 0,
+          cashSettlement: {
+            totalCashCollected,
+            platformSettlementObligation: totalPlatformSettlementObligation,
+            amountRemitted: totalAmountRemitted,
+            amountVerified: totalAmountVerified,
+            pendingSettlement,
+          },
         },
         recentTransactions,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * PATCH /api/admin/requests/:id/settlement
+ * Records partner cash remittance and administrative reconciliation.
+ * Updates settlementStatus ('collected' -> 'partially_settled' -> 'settled').
+ */
+const recordSettlementRemittance = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { amount, method, reference, notes, isVerified = true } = req.body;
+
+    const remittanceAmount = Number(amount);
+    if (isNaN(remittanceAmount) || remittanceAmount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid positive remittance amount is required.',
+      });
+    }
+
+    const serviceRequest = await ServiceRequest.findById(id);
+    if (!serviceRequest) {
+      return res.status(404).json({ success: false, message: 'Service request not found.' });
+    }
+
+    if (!serviceRequest.fare) {
+      serviceRequest.fare = {};
+    }
+
+    const currentRemitted = Number(serviceRequest.fare.amountRemitted || 0);
+    const currentVerified = Number(serviceRequest.fare.amountVerified || 0);
+    const obligation = Number(serviceRequest.fare.platformSettlementObligation || 0);
+
+    const newRemitted = Math.round((currentRemitted + remittanceAmount) * 100) / 100;
+    const newVerified = isVerified ? Math.round((currentVerified + remittanceAmount) * 100) / 100 : currentVerified;
+
+    serviceRequest.fare.amountRemitted = newRemitted;
+    serviceRequest.fare.amountVerified = newVerified;
+
+    if (newVerified >= obligation && obligation > 0) {
+      serviceRequest.fare.settlementStatus = 'settled';
+      if (newVerified > obligation) {
+        serviceRequest.fare.unappliedCredit = Math.round((newVerified - obligation) * 100) / 100;
+      }
+    } else if (newVerified > 0) {
+      serviceRequest.fare.settlementStatus = 'partially_settled';
+    } else if (serviceRequest.fare.cashCollected > 0) {
+      serviceRequest.fare.settlementStatus = 'collected';
+    }
+
+    const entry = {
+      entryId: `REM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      amount: remittanceAmount,
+      remittedAt: new Date(),
+      remittedBy: serviceRequest.mechanicId,
+      method: method || 'cash_deposit',
+      reference: reference || '',
+      notes: notes || '',
+      isVerified: Boolean(isVerified),
+      verifiedBy: req.user?._id || null,
+      verifiedAt: isVerified ? new Date() : null,
+    };
+
+    if (!Array.isArray(serviceRequest.fare.settlementLedger)) {
+      serviceRequest.fare.settlementLedger = [];
+    }
+    serviceRequest.fare.settlementLedger.push(entry);
+
+    await serviceRequest.save();
+
+    res.status(200).json({
+      success: true,
+      message: `Settlement remittance of ₹${remittanceAmount} recorded successfully. Status: ${serviceRequest.fare.settlementStatus}`,
+      data: {
+        settlementStatus: serviceRequest.fare.settlementStatus,
+        platformSettlementObligation: serviceRequest.fare.platformSettlementObligation,
+        amountRemitted: serviceRequest.fare.amountRemitted,
+        amountVerified: serviceRequest.fare.amountVerified,
+        unappliedCredit: serviceRequest.fare.unappliedCredit || 0,
+        settlementLedger: serviceRequest.fare.settlementLedger,
       },
     });
   } catch (error) {
@@ -666,4 +803,5 @@ module.exports = {
   getAllMechanics,
   toggleMechanicSuspension,
   getFinancialLedger,
+  recordSettlementRemittance,
 };

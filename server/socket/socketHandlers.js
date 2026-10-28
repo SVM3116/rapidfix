@@ -143,8 +143,8 @@ const setupSocketHandlers = (io) => {
           return ack({ success: false, message: 'Unauthorized: You are not assigned to this service request' });
         }
 
-        // Validate active tracking status
-        const trackableStatuses = ['pending', 'accepted', 'en_route', 'arrived', 'in_progress'];
+        // Validate active tracking and settlement status
+        const trackableStatuses = ['pending', 'accepted', 'en_route', 'arrived', 'in_progress', 'payment_pending', 'completed'];
         if (!trackableStatuses.includes(request.status)) {
           return ack({
             success: false,
@@ -276,6 +276,33 @@ const setupSocketHandlers = (io) => {
       } catch (err) {
         logger.error(`[Socket.IO] Error processing mechanic location update: ${err.message}`);
         return ack({ success: false, message: 'Server error processing location update' });
+      }
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // EVENT 3b: customer_select_payment_mode (Option B Handshake)
+    // ─────────────────────────────────────────────────────────────────────────
+    socket.on('customer_select_payment_mode', async (data) => {
+      try {
+        const { requestId, paymentMethod } = data || {};
+        if (!requestId || !paymentMethod) return;
+
+        const request = await ServiceRequest.findById(requestId);
+        if (!request) return;
+
+        if (request.fare) {
+          request.fare.paymentMethod = paymentMethod;
+          await request.save();
+        }
+
+        const roomName = request.socketRoomId || `request_${requestId}`;
+        io.to(roomName).emit('payment_mode_selected', {
+          requestId: String(requestId),
+          paymentMethod,
+          finalFare: request.fare?.finalFare || 0,
+        });
+      } catch (err) {
+        logger.error(`[Socket.IO] Error processing customer_select_payment_mode: ${err.message}`);
       }
     });
 

@@ -818,12 +818,14 @@ export default function RadarPage() {
   ).toLowerCase();
 
   // Fare: resolved strictly from MongoDB request fare or breakdown calculation
-  const resolvedEstimatedFare = activeDatabaseRequest?.fare?.estimatedFare ??
-    activeDatabaseRequest?.fare?.finalFare ??
-    activeDatabaseRequest?.fare?.basePrice ??
-    incomingState.totalFare ??
-    incomingState.basePrice ??
-    null;
+  const resolvedEstimatedFare = (activeDatabaseRequest?.fare?.estimatedFare && Number(activeDatabaseRequest.fare.estimatedFare) > 0)
+    ? activeDatabaseRequest.fare.estimatedFare
+    : (activeDatabaseRequest?.fare?.finalFare && Number(activeDatabaseRequest.fare.finalFare) > 0)
+      ? activeDatabaseRequest.fare.finalFare
+      : activeDatabaseRequest?.fare?.basePrice ||
+        incomingState.totalFare ||
+        incomingState.basePrice ||
+        null;
 
   // Status: resolved from MongoDB serviceRequest
   const resolvedRequestStatus = activeDatabaseRequest?.status || 'pending';

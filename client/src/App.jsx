@@ -86,7 +86,6 @@ import AdminLoginPage from './pages/admin/AdminLoginPage';
 // ─────────────────────────────────────────────────────────────────────────────
 // 4. COMMON & STATUTORY PAGE IMPORTS
 // ─────────────────────────────────────────────────────────────────────────────
-import TaxInvoicePage from './pages/common/TaxInvoicePage';
 import NotFoundPage from './pages/common/NotFoundPage';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import MobileContainer from './components/ui/MobileContainer';
@@ -178,6 +177,16 @@ export default function App() {
               />
               <Route
                 path="/request/:id/bill"
+                element={
+                  <ProtectedRoute allowedRoles={['customer', 'user']}>
+                    <MobileLayout>
+                      <BillPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/bill/:id"
                 element={
                   <ProtectedRoute allowedRoles={['customer', 'user']}>
                     <MobileLayout>
@@ -295,8 +304,8 @@ export default function App() {
                 }
               />
 
-              {/* ─── Statutory Insurance Tax Invoice Dossier ─────────────────── */}
-              <Route path="/invoice/:id" element={<TaxInvoicePage />} />
+              {/* ─── Historical Invoice Redirect ─────────────────────────────── */}
+              <Route path="/invoice/:id" element={<Navigate to="/history" replace />} />
 
               {/* ─── Wildcard 404 Fallback ──────────────────────────────────── */}
               <Route path="*" element={<NotFoundPage />} />

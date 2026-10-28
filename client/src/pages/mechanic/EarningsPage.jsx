@@ -1,20 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  Wallet, 
-  TrendingUp, 
-  Clock, 
-  CheckCircle2, 
-  Calendar, 
-  Download, 
-  FileText, 
-  AlertCircle, 
-  ArrowLeft, 
-  RefreshCw, 
-  Wrench, 
-  DollarSign, 
-  ShieldCheck, 
-  Printer, 
+import {
+  Wallet,
+  TrendingUp,
+  Clock,
+  CheckCircle2,
+  Calendar,
+  Download,
+  FileText,
+  AlertCircle,
+  ArrowLeft,
+  RefreshCw,
+  Wrench,
+  DollarSign,
+  ShieldCheck,
+  Printer,
   X,
   CreditCard
 } from 'lucide-react';
@@ -23,7 +23,7 @@ import { useAuth } from '../../context/AuthContext';
 
 export default function EarningsPage() {
   const { user } = useAuth();
-  
+
   const [ledgerData, setLedgerData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -58,13 +58,21 @@ export default function EarningsPage() {
     grossGMV: 0,
     baseLaborEarnings: 0,
     partsRevenue: 0,
+    customerPlatformFees: 0,
     platformCommission: 0,
+    mechanicCommission: 0,
     statutoryGst: 0,
     customerTips: 0,
     netPayout: 0,
     paidOut: 0,
     pendingPayout: 0,
     totalCompletedJobs: 0,
+    cashCollection: {
+      totalCashCollected: 0,
+      platformSettlementObligation: 0,
+      amountSettledToPlatform: 0,
+      netCashRetainedByMechanic: 0,
+    },
   };
   const weeklySettlements = ledgerData?.weeklySettlements || [];
 
@@ -258,24 +266,69 @@ export default function EarningsPage() {
               <span style={styles.breakdownValPositive}>₹{performance.baseLaborEarnings.toLocaleString('en-IN')}</span>
             </div>
             <div style={styles.breakdownItem}>
-              <span style={styles.breakdownLabel}>Replacement Parts Revenue</span>
-              <span style={styles.breakdownValPositive}>₹{performance.partsRevenue.toLocaleString('en-IN')}</span>
+              <span style={styles.breakdownLabel}>RapidFix Commission (15% on Labor)</span>
+              <span style={styles.breakdownValDeduct}>-₹{(performance.mechanicCommission || 0).toLocaleString('en-IN')}</span>
+            </div>
+            <div style={styles.breakdownItem}>
+              <span style={styles.breakdownLabel}>Replacement Parts (100% Pass-Through)</span>
+              <span style={styles.breakdownValPositive}>+₹{performance.partsRevenue.toLocaleString('en-IN')}</span>
             </div>
             <div style={styles.breakdownItem}>
               <span style={styles.breakdownLabel}>Customer Tips (100% Retained)</span>
-              <span style={styles.breakdownValPositive}>₹{performance.customerTips.toLocaleString('en-IN')}</span>
+              <span style={styles.breakdownValPositive}>+₹{performance.customerTips.toLocaleString('en-IN')}</span>
             </div>
             <div style={styles.breakdownItem}>
-              <span style={styles.breakdownLabel}>RapidFix Platform Fee (15%)</span>
-              <span style={styles.breakdownValDeduct}>-₹{performance.platformCommission.toLocaleString('en-IN')}</span>
+              <span style={styles.breakdownLabel}>Customer Platform Tech Fee</span>
+              <span style={styles.breakdownVal}>₹{(performance.customerPlatformFees || performance.platformCommission || 0).toLocaleString('en-IN')}</span>
             </div>
             <div style={styles.breakdownItem}>
-              <span style={styles.breakdownLabel}>Statutory GST (18%)</span>
-              <span style={styles.breakdownValDeduct}>-₹{performance.statutoryGst.toLocaleString('en-IN')}</span>
+              <span style={styles.breakdownLabel}>Statutory GST 18% (Tax Liability)</span>
+              <span style={styles.breakdownVal}>₹{performance.statutoryGst.toLocaleString('en-IN')}</span>
             </div>
             <div style={{ ...styles.breakdownItem, ...styles.breakdownItemTotal }}>
               <span style={styles.breakdownTotalLabel}>Net Take-Home Earnings</span>
               <span style={styles.breakdownTotalVal}>₹{performance.netPayout.toLocaleString('en-IN')}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 3.5 CASH SETTLEMENT & REMITTANCE STATUS CARD (Decision 2) */}
+        <div style={styles.sectionCard}>
+          <div style={styles.sectionCardHeader}>
+            <div>
+              <h2 style={styles.sectionTitle}>
+                <CreditCard size={20} color="#0F172A" /> Cash Collection & Platform Remittance Ledger
+              </h2>
+              <p style={styles.sectionSub}>
+                Real-time tracking of cash collected from motorists vs. platform fees and statutory tax remittances owed.
+              </p>
+            </div>
+          </div>
+
+          <div style={styles.breakdownGrid}>
+            <div style={styles.breakdownItem}>
+              <span style={styles.breakdownLabel}>Total Cash Collected from Motorists</span>
+              <span style={styles.breakdownValPositive}>
+                ₹{(performance.cashCollection?.totalCashCollected || 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div style={styles.breakdownItem}>
+              <span style={styles.breakdownLabel}>Platform Settlement Obligation (Tech Fee + 15% Labor Comm + GST)</span>
+              <span style={styles.breakdownValDeduct}>
+                -₹{(performance.cashCollection?.platformSettlementObligation || 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div style={styles.breakdownItem}>
+              <span style={styles.breakdownLabel}>Settled / Remitted to RapidFix</span>
+              <span style={styles.breakdownValPositive}>
+                ₹{(performance.cashCollection?.amountSettledToPlatform || 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div style={{ ...styles.breakdownItem, ...styles.breakdownItemTotal }}>
+              <span style={styles.breakdownTotalLabel}>Net Cash Retained by Partner</span>
+              <span style={styles.breakdownTotalVal}>
+                ₹{(performance.cashCollection?.netCashRetainedByMechanic || 0).toLocaleString('en-IN')}
+              </span>
             </div>
           </div>
         </div>
@@ -460,8 +513,8 @@ export default function EarningsPage() {
                   <span>₹{selectedSettlement.grossEarnings.toFixed(2)}</span>
                 </div>
                 <div style={styles.receiptRow}>
-                  <span>Platform Fee (15%):</span>
-                  <span style={{ color: '#DC2626' }}>-₹{selectedSettlement.platformDeductions.toFixed(2)}</span>
+                  <span>Partner Commission (15% on Labor):</span>
+                  <span style={{ color: '#DC2626' }}>-₹{(selectedSettlement.mechanicCommission || 0).toFixed(2)}</span>
                 </div>
                 <div style={{ ...styles.receiptRow, ...styles.receiptGrandRow }}>
                   <span>Net Payout Amount:</span>

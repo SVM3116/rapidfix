@@ -379,6 +379,18 @@ export const requestAPI = {
   },
 
   /**
+   * Customer confirms simulated payment method (Cash or UPI) for a payment_pending request.
+   *
+   * @param {string} id - Request ID
+   * @param {'cash' | 'upi'} paymentMethod - Chosen payment method
+   * @returns {Promise<{success: boolean, message: string, request: Object}>}
+   */
+  confirmPayment: async (id, paymentMethod) => {
+    const res = await api.patch(`/requests/${id}/confirm-payment`, { paymentMethod });
+    return res.data;
+  },
+
+  /**
    * Atomically accepts a pending breakdown request for the mechanic partner (Day 33).
    *
    * @param {string} id - Request ID
@@ -439,6 +451,19 @@ export const requestAPI = {
    */
   respondToPartApproval: async (id, partId, approved) => {
     const res = await api.patch(`/requests/${id}/parts/${partId}/approval`, { approved });
+    return res.data;
+  },
+
+  /**
+   * Submits multi-dimensional customer rating, review, and optional tip for a completed job (Day 35).
+   * Automatically updates the mechanic's lifetime trust score and badge tier.
+   *
+   * @param {string} id - Request ID
+   * @param {Object} ratingData - { overallRating, punctuality, workQuality, professionalism, fairPricing, comment, tip }
+   * @returns {Promise<{success: boolean, message: string, rating: Object, mechanicTrustSummary: Object}>}
+   */
+  rateRequest: async (id, ratingData) => {
+    const res = await api.post(`/requests/${id}/rate`, ratingData);
     return res.data;
   }
 };
@@ -685,6 +710,18 @@ export const adminAPI = {
    */
   getFinancials: async () => {
     const res = await api.get('/admin/financials');
+    return res.data;
+  },
+
+  /**
+   * Records cash settlement remittance and administrative reconciliation.
+   *
+   * @param {string} requestId - ServiceRequest ID
+   * @param {Object} data - { amount, method, reference, notes, isVerified }
+   * @returns {Promise<{success: boolean, message: string, data: Object}>}
+   */
+  recordSettlement: async (requestId, data) => {
+    const res = await api.patch(`/admin/requests/${requestId}/settlement`, data);
     return res.data;
   }
 };

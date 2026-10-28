@@ -40,8 +40,10 @@ import {
   Unlock,
   X,
   TrendingUp,
-  CreditCard
+  CreditCard,
+  Download,
 } from 'lucide-react';
+import { downloadInvoicePdf } from '../../utils/generateInvoicePdf';
 
 export default function AdminOverviewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1478,16 +1480,15 @@ export default function AdminOverviewPage() {
                               </strong>
                             </td>
                             <td style={styles.tdAction}>
-                              <Link
-                                to={`/invoice/${tx._id}`}
+                              <button
+                                type="button"
+                                onClick={() => downloadInvoicePdf(tx._id)}
                                 style={styles.invoiceLinkBtn}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Open statutory IRDAI Tax Invoice"
+                                title="Download statutory IRDAI Tax Invoice (PDF)"
                               >
-                                <ExternalLink size={13} />
-                                <span>Tax Bill</span>
-                              </Link>
+                                <Download size={13} />
+                                <span>Tax Bill (PDF)</span>
+                              </button>
                             </td>
                           </tr>
                         );
@@ -1554,15 +1555,15 @@ export default function AdminOverviewPage() {
 
                         <div style={styles.mobileCardFooter}>
                           <span style={{ fontSize: '0.72rem', color: '#64748B' }}>Status: Settled</span>
-                          <Link
-                            to={`/invoice/${tx._id}`}
+                          <button
+                            type="button"
+                            onClick={() => downloadInvoicePdf(tx._id)}
                             style={styles.invoiceLinkBtn}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                            title="Download statutory IRDAI Tax Invoice (PDF)"
                           >
-                            <ExternalLink size={13} />
-                            <span>Tax Bill</span>
-                          </Link>
+                            <Download size={13} />
+                            <span>Tax Bill (PDF)</span>
+                          </button>
                         </div>
                       </div>
                     );
@@ -1765,15 +1766,15 @@ export default function AdminOverviewPage() {
             </div>
 
             <div style={styles.modalFooter}>
-              <Link
-                to={`/invoice/${selectedIncident._id}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => downloadInvoicePdf(selectedIncident)}
                 style={styles.invoiceModalBtn}
+                title="Download statutory IRDAI Tax Invoice (PDF)"
               >
-                <ExternalLink size={14} />
-                <span>Open Tax Invoice Dossier</span>
-              </Link>
+                <Download size={14} />
+                <span>Download Tax Invoice (PDF)</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setSelectedIncident(null)}
@@ -2415,6 +2416,7 @@ const styles = {
     fontSize: '0.72rem',
     fontWeight: '700',
     color: '#1D4ED8',
+    cursor: 'pointer',
     textDecoration: 'none',
   },
   ledgerCountBadge: {
@@ -2591,6 +2593,7 @@ const styles = {
     borderRadius: '8px',
     fontSize: '0.8rem',
     fontWeight: '700',
+    cursor: 'pointer',
     textDecoration: 'none',
   },
   modalTextarea: {

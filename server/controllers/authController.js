@@ -450,10 +450,18 @@ const logout = async (req, res, next) => {
  *
  * Generates an authentic RapidFix JWT for testing without requiring real SMS OTP.
  * Perfect for Postman Collection Runner, local development, and college project demos.
+ * Restricted strictly to non-production environments with explicit ENABLE_DEV_TOKEN=true.
  *
  * Body: { role: "user" | "mechanic" | "admin" }
  */
 const getDevToken = async (req, res, next) => {
+  if (process.env.NODE_ENV === 'production' || process.env.ENABLE_DEV_TOKEN !== 'true') {
+    return res.status(404).json({
+      success: false,
+      message: 'Resource not found',
+    });
+  }
+
   try {
     const { role = 'user' } = req.body;
     let account;

@@ -124,6 +124,26 @@ const VehicleSnapshotSchema = new mongoose.Schema({
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// SUB-SCHEMA 2.5: Cash Remittance Entry Schema (Auditable Remittance Ledger)
+// ─────────────────────────────────────────────────────────────────────────────
+const RemittanceEntrySchema = new mongoose.Schema({
+  entryId: { type: String, required: true },
+  amount: { type: Number, required: true, min: 0 },
+  remittedAt: { type: Date, default: Date.now },
+  remittedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Mechanic' },
+  method: {
+    type: String,
+    enum: ['cash_deposit', 'bank_transfer', 'admin_adjustment'],
+    default: 'cash_deposit',
+  },
+  reference: { type: String, default: '' },
+  notes: { type: String, default: '' },
+  isVerified: { type: Boolean, default: false },
+  verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  verifiedAt: { type: Date, default: null },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // SUB-SCHEMA 3: Fare / Payment
 // ─────────────────────────────────────────────────────────────────────────────
 /**
@@ -134,11 +154,6 @@ const VehicleSnapshotSchema = new mongoose.Schema({
  *    (may be higher if extra parts were needed)
  * 3. User pays via their preferred method
  * 4. RapidFix takes a small platform fee, mechanic gets the rest
- *
- * COMPARISON WITH UBER:
- * Uber: Fixed fare calculated upfront, no change after trip
- * RapidFix: Estimate upfront, final after job (like a workshop bill)
- * REASON: Can't know the exact repair cost until mechanic inspects the vehicle
  *
  * BREAKDOWN EXAMPLE:
  * Labor charge:    ₹200 (mechanic's time)
@@ -179,11 +194,46 @@ const FareSchema = new mongoose.Schema({
     platformFeeRate: { type: Number, default: 0.10 },
     // Vehicle-tier fee multiplier (0.07 for Bike, 0.08 for Scooter, 0.10 for Car, 0.12 for SUV)
 
+    taxableAmount: { type: Number, default: 0 },
+    // Taxable service supply = gross work subtotal + platform fee
+
     gst: { type: Number, default: 0 },
     // Statutory GST 18%
 
+    cgst: { type: Number, default: 0 },
+    // Central GST 9%
+
+    sgst: { type: Number, default: 0 },
+    // State GST 9%
+
     discount: { type: Number, default: 0 },
     // Promotional discount applied (coupon, first-time user, etc.)
+
+    tip: { type: Number, default: 0 },
+    // Optional partner gratuity / tip added by customer (100% pass-through)
+
+    // RF-FIN-01 Decision 1: Mechanic Commission & Net Take-Home (Labor Only)
+    mechanicCommission: { type: Number, default: 0 },
+    mechanicCommissionRate: { type: Number, default: 0.15 },
+    netMechanicPayout: { type: Number, default: 0 },
+  },
+
+  // RF-FIN-01 Decision 2: Cash Collection & Auditable Remittance Ledger
+  cashCollected: { type: Number, default: 0 },
+  platformRevenueObligation: { type: Number, default: 0 }, // Platform tech fee + 15% labor commission
+  taxRemittanceObligation: { type: Number, default: 0 },    // Statutory GST liability
+  platformSettlementObligation: { type: Number, default: 0 }, // Total cash remittance due to platform
+  amountRemitted: { type: Number, default: 0 },             // Amount remitted by partner
+  amountVerified: { type: Number, default: 0 },             // Amount verified by admin
+  unappliedCredit: { type: Number, default: 0 },            // Over-remittance credit
+  settlementStatus: {
+    type: String,
+    enum: ['not_recorded', 'collected', 'partially_settled', 'settled'],
+    default: 'not_recorded',
+  },
+  settlementLedger: {
+    type: [RemittanceEntrySchema],
+    default: [],
   },
 
   paymentMethod: {
@@ -208,6 +258,18 @@ const FareSchema = new mongoose.Schema({
   paymentCollectedAt: {
     type: Date,
     // Timestamp when payment was confirmed
+  },
+
+  isSimulatedPayment: {
+    type: Boolean,
+    default: false,
+    // Academic demo simulation flag
+  },
+
+  paymentSimulationNote: {
+    type: String,
+    default: '',
+    // E.g. 'Academic Demo Simulation'
   },
 });
 
@@ -401,6 +463,7 @@ const ServiceRequestSchema = new mongoose.Schema(
         'en_route',
         'arrived',
         'in_progress',
+        'payment_pending',
         'completed',
         'cancelled',
         'expired',

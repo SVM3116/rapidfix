@@ -737,15 +737,21 @@ const getMechanicDashboard = async (req, res, next) => {
       return compDate >= startOfToday;
     });
 
-    const todayEarnings = todayCompletedJobs.reduce((sum, j) => {
-      const amount = (j.fare && (j.fare.finalFare !== undefined ? j.fare.finalFare : (j.fare.totalFare !== undefined ? j.fare.totalFare : j.fare.baseLabor))) || 0;
-      return sum + Number(amount);
-    }, 0);
+    // Helper to calculate partner net earnings for a job (RF-FIN-01 Decision 1: Labor Only Commission)
+    const getJobNetEarnings = (j) => {
+      const breakdown = j.fare?.fareBreakdown;
+      if (breakdown?.netMechanicPayout !== undefined && breakdown?.netMechanicPayout !== null) {
+        return Number(breakdown.netMechanicPayout);
+      }
+      const labor = Number(breakdown?.laborCharge ?? j.fare?.baseLabor ?? 0);
+      const parts = Number(breakdown?.partsCharge ?? 0);
+      const tip = Number(breakdown?.tip ?? 0);
+      const commission = Math.round(labor * 0.15 * 100) / 100;
+      return Math.round(((labor - commission) + parts + tip) * 100) / 100;
+    };
 
-    const lifetimeEarnings = completedJobsAll.reduce((sum, j) => {
-      const amount = (j.fare && (j.fare.finalFare !== undefined ? j.fare.finalFare : (j.fare.totalFare !== undefined ? j.fare.totalFare : j.fare.baseLabor))) || 0;
-      return sum + Number(amount);
-    }, 0);
+    const todayEarnings = todayCompletedJobs.reduce((sum, j) => sum + getJobNetEarnings(j), 0);
+    const lifetimeEarnings = completedJobsAll.reduce((sum, j) => sum + getJobNetEarnings(j), 0);
 
     // Recent 5 jobs summary
     const recentJobs = allJobs.slice(0, 5).map((j) => ({
@@ -873,9 +879,15 @@ const getMechanicEarningsLedger = async (req, res, next) => {
       }, 0);
 
       const dayNet = dayJobs.reduce((sum, j) => {
-        const labor = (j.fare && j.fare.fareBreakdown && j.fare.fareBreakdown.laborCharge) || 0;
-        const parts = (j.fare && j.fare.fareBreakdown && j.fare.fareBreakdown.partsCharge) || 0;
-        return sum + (labor + parts);
+        const breakdown = j.fare?.fareBreakdown;
+        if (breakdown?.netMechanicPayout !== undefined && breakdown?.netMechanicPayout !== null) {
+          return sum + Number(breakdown.netMechanicPayout);
+        }
+        const labor = Number(breakdown?.laborCharge || 0);
+        const parts = Number(breakdown?.partsCharge || 0);
+        const tip = Number(breakdown?.tip || 0);
+        const commission = Math.round(labor * 0.15 * 100) / 100;
+        return sum + Math.round(((labor - commission) + parts + tip) * 100) / 100;
       }, 0);
 
       sevenDayData.push({
@@ -889,40 +901,63 @@ const getMechanicEarningsLedger = async (req, res, next) => {
       });
     }
 
-    // 2. Aggregate lifetime financial breakdown
+    // 2. Aggregate lifetime financial breakdown (RF-FIN-01 Decisions 1 & 2)
     let totalGrossGMV = 0;
     let totalBaseLabor = 0;
     let totalParts = 0;
-    let totalPlatformFees = 0;
+    let totalCustomerPlatformFees = 0;
+    let totalMechanicCommission = 0;
     let totalGst = 0;
     let totalTips = 0;
+    let totalNetPayout = 0;
     let totalSettled = 0;
     let totalPendingPayout = 0;
 
+    // Cash accounting aggregations
+    let totalCashCollected = 0;
+    let totalPlatformSettlementObligation = 0;
+    let totalAmountSettledToPlatform = 0;
+
     completedJobs.forEach((job) => {
       const gross = (job.fare && (job.fare.finalFare ?? job.fare.totalFare ?? job.fare.estimatedFare)) || 0;
-      const labor = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.laborCharge) || 0;
-      const parts = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.partsCharge) || 0;
-      const fee = (job.fare && job.fare.fareBreakdown && (job.fare.fareBreakdown.platformFee || job.fare.fareBreakdown.convenienceFee)) || 0;
-      const gst = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.gst) || 0;
-      const tip = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.tip) || 0;
+      const breakdown = job.fare?.fareBreakdown || {};
+      const labor = Number(breakdown.laborCharge || 0);
+      const parts = Number(breakdown.partsCharge || 0);
+      const fee = Number(breakdown.platformFee || breakdown.convenienceFee || 0);
+      const gst = Number(breakdown.gst || 0);
+      const tip = Number(breakdown.tip || 0);
+
+      // Decision 1: 15% commission applies to labor ONLY
+      const commission = breakdown.mechanicCommission !== undefined && breakdown.mechanicCommission !== null
+        ? Number(breakdown.mechanicCommission)
+        : Math.round(labor * 0.15 * 100) / 100;
+
+      const netJob = breakdown.netMechanicPayout !== undefined && breakdown.netMechanicPayout !== null
+        ? Number(breakdown.netMechanicPayout)
+        : Math.round(((labor - commission) + parts + tip) * 100) / 100;
 
       totalGrossGMV += Number(gross);
-      totalBaseLabor += Number(labor);
-      totalParts += Number(parts);
-      totalPlatformFees += Number(fee);
-      totalGst += Number(gst);
-      totalTips += Number(tip);
+      totalBaseLabor += labor;
+      totalParts += parts;
+      totalCustomerPlatformFees += fee;
+      totalMechanicCommission += commission;
+      totalGst += gst;
+      totalTips += tip;
+      totalNetPayout += netJob;
 
-      const netJob = labor + parts + tip;
-      if (job.fare && job.fare.paymentStatus === 'paid') {
+      if (job.fare && (job.fare.settlementStatus === 'settled' || job.fare.paymentStatus === 'paid')) {
         totalSettled += netJob;
       } else {
         totalPendingPayout += netJob;
       }
-    });
 
-    const netPartnerEarnings = totalBaseLabor + totalParts + totalTips;
+      // Decision 2: Cash collections and settlement obligations
+      if (job.fare?.paymentMethod === 'cash') {
+        totalCashCollected += Number(job.fare.cashCollected || gross);
+        totalPlatformSettlementObligation += Number(job.fare.platformSettlementObligation || (fee + commission + gst));
+        totalAmountSettledToPlatform += Number(job.fare.amountVerified || job.fare.amountRemitted || 0);
+      }
+    });
 
     // 3. Weekly settlement cycle history
     // Group completed jobs by calendar week starting on Monday
@@ -949,6 +984,7 @@ const getMechanicEarningsLedger = async (req, res, next) => {
           weekEnd: sunday,
           grossEarnings: 0,
           platformDeductions: 0,
+          mechanicCommission: 0,
           netPayout: 0,
           jobsCount: 0,
           status: 'PENDING_CYCLE',
@@ -957,13 +993,22 @@ const getMechanicEarningsLedger = async (req, res, next) => {
       }
 
       const gross = (job.fare && (job.fare.finalFare ?? job.fare.totalFare ?? job.fare.estimatedFare)) || 0;
-      const fee = (job.fare && job.fare.fareBreakdown && (job.fare.fareBreakdown.platformFee || job.fare.fareBreakdown.convenienceFee)) || 0;
-      const labor = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.laborCharge) || 0;
-      const parts = (job.fare && job.fare.fareBreakdown && job.fare.fareBreakdown.partsCharge) || 0;
+      const breakdown = job.fare?.fareBreakdown || {};
+      const fee = Number(breakdown.platformFee || breakdown.convenienceFee || 0);
+      const labor = Number(breakdown.laborCharge || 0);
+      const parts = Number(breakdown.partsCharge || 0);
+      const tip = Number(breakdown.tip || 0);
+      const commission = breakdown.mechanicCommission !== undefined && breakdown.mechanicCommission !== null
+        ? Number(breakdown.mechanicCommission)
+        : Math.round(labor * 0.15 * 100) / 100;
+      const net = breakdown.netMechanicPayout !== undefined && breakdown.netMechanicPayout !== null
+        ? Number(breakdown.netMechanicPayout)
+        : Math.round(((labor - commission) + parts + tip) * 100) / 100;
 
       settlementsByWeek[weekKey].grossEarnings += Number(gross);
       settlementsByWeek[weekKey].platformDeductions += Number(fee);
-      settlementsByWeek[weekKey].netPayout += (labor + parts);
+      settlementsByWeek[weekKey].mechanicCommission += commission;
+      settlementsByWeek[weekKey].netPayout += net;
       settlementsByWeek[weekKey].jobsCount += 1;
     });
 
@@ -983,13 +1028,22 @@ const getMechanicEarningsLedger = async (req, res, next) => {
           grossGMV: Math.round(totalGrossGMV * 100) / 100,
           baseLaborEarnings: Math.round(totalBaseLabor * 100) / 100,
           partsRevenue: Math.round(totalParts * 100) / 100,
-          platformCommission: Math.round(totalPlatformFees * 100) / 100,
+          customerPlatformFees: Math.round(totalCustomerPlatformFees * 100) / 100,
+          platformCommission: Math.round(totalCustomerPlatformFees * 100) / 100,
+          mechanicCommission: Math.round(totalMechanicCommission * 100) / 100,
+          mechanicCommissionRate: 0.15,
           statutoryGst: Math.round(totalGst * 100) / 100,
           customerTips: Math.round(totalTips * 100) / 100,
-          netPayout: Math.round(netPartnerEarnings * 100) / 100,
+          netPayout: Math.round(totalNetPayout * 100) / 100,
           paidOut: Math.round(totalSettled * 100) / 100,
           pendingPayout: Math.round(totalPendingPayout * 100) / 100,
           totalCompletedJobs: completedJobs.length,
+          cashCollection: {
+            totalCashCollected: Math.round(totalCashCollected * 100) / 100,
+            platformSettlementObligation: Math.round(totalPlatformSettlementObligation * 100) / 100,
+            amountSettledToPlatform: Math.round(totalAmountSettledToPlatform * 100) / 100,
+            netCashRetainedByMechanic: Math.round((totalCashCollected - totalPlatformSettlementObligation) * 100) / 100,
+          },
         },
         weeklySettlements,
       },

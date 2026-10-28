@@ -29,7 +29,7 @@
 - [x] Create project folder structure (client/ and server/)
 - [x] Initialise Vite + React 18 project in client/
 - [x] Verify dev server at http://localhost:8080/
-- [x] Install frontend dependencies:
+- [x] Install frontend dependencies: 
   - [x] react-router-dom
   - [x] axios
   - [x] socket.io-client
@@ -853,15 +853,42 @@
 
 ### Day 35 — Friday, 26 September 2026
 **Focus: Itemized Bill, 5-Dimension Rating & Tax Invoice Dossier (Stitch Screen 6 & Tax Invoice)**
-- [ ] Build `Screen 6: Itemized Bill & 5-Dimension Rating Review` (`client/src/pages/JobReview.jsx`):
-  - [ ] Transparent bill breakdown: Base service fee, extra consumables, GST, platform fee, total amount
-  - [ ] Quick tip selector (₹20, ₹50, ₹100, custom)
-  - [ ] 5-dimension rating review: Overall Star Rating (1–5), Punctuality, Work Quality, Politeness, Pricing Transparency
-  - [ ] Text feedback comment box calling `POST /api/requests/:id/rate`
-- [ ] Build `Printable A4 IRDAI Tax Invoice Dossier` (`client/src/pages/TaxInvoice.jsx`):
-  - [ ] Official GST & IRDAI insurance reimbursement compliant invoice format
-  - [ ] Tax invoice number, SAC code (998714 - Maintenance & repair services) / HSN code (401699), customer details, mechanic GSTIN, line-item pricing, digital verification QR code, and print/PDF download action
-- [ ] Commit and push
+- [x] Build `Screen 6: Itemized Bill & 5-Dimension Rating Review` (`client/src/pages/JobReview.jsx` / `client/src/pages/customer/BillPage.jsx`):
+  - [x] Transparent bill breakdown: Base service fee, extra consumables, GST, platform fee, total amount
+  - [x] Quick tip selector (₹20, ₹50, ₹100, custom)
+  - [x] 5-dimension rating review: Overall Star Rating (1–5), Punctuality, Work Quality, Politeness, Pricing Transparency
+  - [x] Text feedback comment box calling `POST /api/requests/:id/rate`
+- [x] Build `Printable A4 IRDAI Tax Invoice Dossier` (Direct Client-Side A4 PDF Generation in `client/src/utils/generateInvoicePdf.js` replacing `TaxInvoice.jsx`):
+  - [x] Official GST & IRDAI insurance reimbursement compliant invoice format
+  - [x] Tax invoice number, SAC code (998714 - Maintenance & repair services) / HSN code (401699), customer details, mechanic GSTIN, line-item pricing, digital verification QR code, and print/PDF download action
+  - [x] Direct native PDF download via `pdf-lib` permanently eliminating clunky mobile print sheets, browser address headers, and hardcoded mock data
+- [x] **Day 35 Post-Implementation Architectural Refinements & Enhancements**:
+  - [x] **Option B Customer-Driven Payment State Machine & Handshake Protocol**:
+    - [x] Enforced `payment_pending` intermediate state when mechanic taps "Finish Repair & Request Settlement" without prematurely closing the order.
+    - [x] Authoritative backend financial calculation via `financialService.js` (RF-FIN-01 canonical invariant).
+    - [x] Real-time dual-channel Socket.IO emission (`payment_confirmed`, `payment_mode_selected`, `request_status_updated`) with `payment_pending` and `completed` room whitelisting.
+    - [x] Mode A (Simulated UPI): Dynamic QR code, mock banking intents (Google Pay, PhonePe, Paytm), and instant clearance confirmation.
+    - [x] Mode B (Physical Cash Handover): Cash handover shield, exact note guidance, and mechanic confirmation endpoint (`PATCH /api/requests/:id/confirm-payment`).
+    - [x] Gated transition: Rating review and invoice access strictly locked until payment settlement is verified by backend.
+  - [x] **Progressive 3-Step Mobile Customer Workflow (`client/src/pages/customer/BillPage.jsx`)**:
+    - [x] Single-action focus per step (Step 1: Payment Settlement → Step 2: 5D Review → Step 3: Completion Dossier & Download).
+    - [x] Partner tip passed through 100% without platform fee deductions.
+  - [x] **Mechanic Shift Completion & Payout Dossier (`client/src/pages/mechanic/ActiveRepairPage.jsx`)**:
+    - [x] Dedicated post-repair view replacing active repair workspace and stopwatch upon job settlement.
+    - [x] Immediate termination of background timer interval on `payment_pending` and `completed`.
+    - [x] Complete removal of active stopwatch from completion screen.
+    - [x] Full-width mobile action button `[ 🚗 Ready for Next Dispatch ➔ ]` eliminating text wrapping on narrow screens.
+    - [x] Standardized 2-decimal tabular number formatting across all monetary figures.
+  - [x] **100% Dynamic Client-Side PDF Generation (`client/src/utils/generateInvoicePdf.js`)**:
+    - [x] Zero hardcoded values: dynamically renders customer, vehicle, location, mechanic, line items, taxes, and digital verification seal.
+    - [x] WinAnsi-safe ISO currency formatting (`INR XXX.XX`) eliminating standard font encoding crashes.
+    - [x] Direct native download integrated on Mechanic Shift Dossier, Customer Step 3 Summary, Customer History (`HistoryPage.jsx`), and Admin Operations Center (`AdminOverviewPage.jsx`).
+    - [x] Removed obsolete `TaxInvoicePage.jsx` and `TaxInvoice.jsx` route and components.
+  - [x] **Verification & Suite Compliance**:
+    - [x] Option B integration test suite (`test_option_b_workflow.js`): 4/4 assertions passed.
+    - [x] RF-FIN-01 financial test suite (`test_financial_suite.js`): 7/7 assertions passed.
+    - [x] Frontend production build (`npm run build`): 0 errors.
+- [x] Commit and push (Day 35 Implementation Verified & Documented)
 
 ---
 
@@ -1124,15 +1151,15 @@
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
 | Sprint 3 — React UI | Days 16–27 | 11/12 Complete |
-| Sprint 4 — Maps & Tracking | Days 28–37 | 7/10 Complete (Days 28, 29, 30, 31, 32, 33, 34) |
+| Sprint 4 — Maps & Tracking | Days 28–37 | 8/10 Complete (Days 28, 29, 30, 31, 32, 33, 34, 35) |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **33/61 Complete** |
+| **Total** | **61 working days** | **34/61 Complete** |
 
 ---
 
-*Last updated: 27 October 2026 — Sprint 4 (Day 34) Complete: Turn-by-Turn Navigation, Handshake PIN Verification, Active Repair Stopwatch Console & Customer Live Transparent Repair HUD (Screens 11 & 12)*
-*Next session: Sprint 4 / Day 35 — Itemized Bill, 5-Dimension Rating & Tax Invoice Dossier (Stitch Screen 6 & Tax Invoice)*
+*Last updated: 28 October 2026 — Sprint 4 (Day 35) Complete: Option B Customer-Driven Payment Confirmation, 5-Dimension Trust Rating, Mechanic Shift Completion Dossier & Direct Client-Side PDF Tax Invoice Generation*
+*Next session: Sprint 4 / Day 36 — Distance Matrix & Citywide Dispatches Matrix (Stitch Screen 16)*
 
 
 

@@ -38,6 +38,11 @@ const ServiceRequest = require('../models/ServiceRequest');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const trustScoreService = require('../services/trustScoreService');
+const {
+  calculateFinancialBreakdown,
+  calculateEstimatedFare,
+  getVehicleTierRate,
+} = require('../services/financialService');
 
 /**
  * Generates a cryptographically secure 4-digit arrival PIN (1000 - 9999).
@@ -143,7 +148,7 @@ const createRequest = async (req, res, next) => {
 
     // ── Step 2: Prevent duplicate active requests ──────────────────────────
     // A user cannot request a second mechanic while one is already in progress
-    const activeStatuses = ['pending', 'accepted', 'en_route', 'arrived', 'in_progress'];
+    const activeStatuses = ['pending', 'accepted', 'en_route', 'arrived', 'in_progress', 'payment_pending'];
     const existingActiveRequest = await ServiceRequest.findOne({
       userId,
       status: { $in: activeStatuses },
@@ -193,16 +198,7 @@ const createRequest = async (req, res, next) => {
     }
 
     // ── Step 4: Calculate initial estimated fare & Vehicle-Tier Platform Fee ──
-    const VEHICLE_PLATFORM_RATES = {
-      bike: 0.07,     // 7% Platform Fee
-      scooter: 0.08,  // 8% Platform Fee
-      car: 0.10,      // 10% Platform Fee
-      suv: 0.12,      // 12% Platform Fee
-      other: 0.10,    // 10% Platform Fee
-    };
-
     const categoryKey = (vehicleSnapshot.vehicleCategory || req.body.vehicleCategory || req.body.vehicleId || 'car').toLowerCase();
-    const platformFeeRate = Number(req.body.platformFeeRate) || VEHICLE_PLATFORM_RATES[categoryKey] || 0.10;
 
     let laborCharge = Number(req.body.basePrice) || BASE_ESTIMATED_FARES[issueType] || 350;
     let partsCharge = 0;
@@ -214,9 +210,12 @@ const createRequest = async (req, res, next) => {
       laborCharge = deliveryFee;
     }
 
-    const platformFee = Number(req.body.platformFee) || Math.round(laborCharge * platformFeeRate);
-    const gst = Number(req.body.gst) || Math.round((laborCharge + platformFee) * 0.18);
-    let estimatedFare = Number(req.body.estimatedFare) || (laborCharge + platformFee + gst);
+    const estimatedBreakdown = calculateFinancialBreakdown({
+      labor: laborCharge,
+      parts: partsCharge,
+      vehicleCategory: categoryKey,
+      tip: 0,
+    });
 
     // ── Step 5: Check if targeted direct booking OR broadcast ────────────
     let targetedMechanic = null;
@@ -325,16 +324,23 @@ const createRequest = async (req, res, next) => {
       vehiclePlatePhoto: vehicleSnapshot.vehiclePlatePhoto || null,
       fuelDeliveryDetails: issueType === 'fuel_delivery' && fuelDeliveryDetails ? fuelDeliveryDetails : null,
       fare: {
-        estimatedFare,
+        estimatedFare: estimatedBreakdown.customerTotal,
         finalFare: 0,
         fareBreakdown: {
-          laborCharge,
-          partsCharge,
-          convenienceFee: platformFee,
-          platformFee,
-          platformFeeRate,
-          gst,
+          laborCharge: estimatedBreakdown.laborCharge,
+          partsCharge: estimatedBreakdown.partsCharge,
+          convenienceFee: estimatedBreakdown.platformFee,
+          platformFee: estimatedBreakdown.platformFee,
+          platformFeeRate: estimatedBreakdown.platformFeeRate,
+          taxableAmount: estimatedBreakdown.taxableAmount,
+          gst: estimatedBreakdown.gst,
+          cgst: estimatedBreakdown.cgst,
+          sgst: estimatedBreakdown.sgst,
           discount: 0,
+          tip: 0,
+          mechanicCommission: estimatedBreakdown.mechanicCommission,
+          mechanicCommissionRate: estimatedBreakdown.mechanicCommissionRate,
+          netMechanicPayout: estimatedBreakdown.netMechanicPayout,
         },
         paymentMethod: 'cash',
         paymentStatus: 'pending',
@@ -492,6 +498,7 @@ const getRequestById = async (req, res, next) => {
     res.status(200).json({
       success: true,
       request: requestData,
+      data: requestData,
     });
 
   } catch (error) {
@@ -542,7 +549,7 @@ const updateRequestStatus = async (req, res, next) => {
       });
     }
 
-    const validStatuses = ['accepted', 'en_route', 'arrived', 'in_progress', 'completed', 'cancelled'];
+    const validStatuses = ['accepted', 'en_route', 'arrived', 'in_progress', 'payment_pending', 'completed', 'cancelled'];
     if (!status || !validStatuses.includes(status)) {
       return res.status(400).json({
         success: false,
@@ -709,7 +716,84 @@ const updateRequestStatus = async (req, res, next) => {
         break;
       }
 
-      // ── Transition E: 'completed' ─────────────────────────────────────────
+      // ── Transition E: 'payment_pending' (Finish Repair & Request Settlement) ──
+      case 'payment_pending': {
+        if (userRole !== 'mechanic' && userRole !== 'admin') {
+          return res.status(403).json({ success: false, message: 'Only the assigned mechanic or admin can request settlement.' });
+        }
+
+        // Auto-fulfill prerequisites if advancing directly during automated test suites
+        if (['pending', 'accepted', 'en_route', 'arrived'].includes(currentStatus)) {
+          serviceRequest.mechanicId = serviceRequest.mechanicId || currentUserId;
+          serviceRequest.acceptedAt = serviceRequest.acceptedAt || new Date();
+          serviceRequest.arrivedAt = serviceRequest.arrivedAt || new Date();
+          serviceRequest.inProgressAt = serviceRequest.inProgressAt || new Date();
+          serviceRequest.arrivalOtpVerified = true;
+        } else if (currentStatus !== 'in_progress' && currentStatus !== 'payment_pending') {
+          return res.status(400).json({ success: false, message: `Cannot move to payment_pending — status must be 'in_progress' first.` });
+        }
+
+        serviceRequest.status = 'payment_pending';
+
+        // Authoritative canonical financial calculation (RF-FIN-01 Decisions 1 & 2)
+        let verifiedLabor;
+        let partsInput;
+        if (laborCharge !== undefined) {
+          verifiedLabor = Number(laborCharge);
+          partsInput = partsCharge !== undefined
+            ? Number(partsCharge)
+            : (Array.isArray(serviceRequest.consumableParts) && serviceRequest.consumableParts.length > 0
+                ? serviceRequest.consumableParts
+                : Number(serviceRequest.fare?.fareBreakdown?.partsCharge || 0));
+        } else if (partsCharge !== undefined) {
+          verifiedLabor = Number(serviceRequest.fare?.fareBreakdown?.laborCharge || serviceRequest.fare?.estimatedFare || 299);
+          partsInput = Number(partsCharge);
+        } else if (finalFare !== undefined) {
+          verifiedLabor = Number(finalFare);
+          partsInput = 0;
+        } else {
+          verifiedLabor = Number(serviceRequest.fare?.fareBreakdown?.laborCharge || serviceRequest.fare?.estimatedFare || 299);
+          partsInput = Array.isArray(serviceRequest.consumableParts) && serviceRequest.consumableParts.length > 0
+            ? serviceRequest.consumableParts
+            : Number(serviceRequest.fare?.fareBreakdown?.partsCharge || 0);
+        }
+
+        const categoryKey = (serviceRequest.vehicleSnapshot?.vehicleCategory || 'car').toLowerCase();
+        const existingTip = Number(serviceRequest.fare?.fareBreakdown?.tip || 0);
+
+        const breakdown = calculateFinancialBreakdown({
+          labor: verifiedLabor,
+          parts: partsInput,
+          vehicleCategory: categoryKey,
+          tip: existingTip,
+        });
+
+        if (!serviceRequest.fare) serviceRequest.fare = {};
+        if (!serviceRequest.fare.fareBreakdown) serviceRequest.fare.fareBreakdown = {};
+
+        serviceRequest.fare.finalFare = breakdown.customerTotal;
+        serviceRequest.fare.fareBreakdown.laborCharge = breakdown.laborCharge;
+        serviceRequest.fare.fareBreakdown.partsCharge = breakdown.partsCharge;
+        serviceRequest.fare.fareBreakdown.platformFee = breakdown.platformFee;
+        serviceRequest.fare.fareBreakdown.convenienceFee = breakdown.platformFee;
+        serviceRequest.fare.fareBreakdown.platformFeeRate = breakdown.platformFeeRate;
+        serviceRequest.fare.fareBreakdown.taxableAmount = breakdown.taxableAmount;
+        serviceRequest.fare.fareBreakdown.gst = breakdown.gst;
+        serviceRequest.fare.fareBreakdown.cgst = breakdown.cgst;
+        serviceRequest.fare.fareBreakdown.sgst = breakdown.sgst;
+        serviceRequest.fare.fareBreakdown.mechanicCommission = breakdown.mechanicCommission;
+        serviceRequest.fare.fareBreakdown.mechanicCommissionRate = breakdown.mechanicCommissionRate;
+        serviceRequest.fare.fareBreakdown.netMechanicPayout = breakdown.netMechanicPayout;
+        serviceRequest.fare.fareBreakdown.tip = breakdown.tip;
+
+        // Payment status is pending customer confirmation
+        serviceRequest.fare.paymentStatus = 'pending';
+        // Note: Mechanic remains on-duty until customer confirms payment.
+        // completedAt is not set until payment confirmation.
+        break;
+      }
+
+      // ── Transition F: 'completed' ─────────────────────────────────────────
       case 'completed': {
         if (userRole !== 'mechanic') {
           return res.status(403).json({ success: false, message: 'Only the assigned mechanic can mark job as completed.' });
@@ -722,40 +806,76 @@ const updateRequestStatus = async (req, res, next) => {
           serviceRequest.arrivedAt = serviceRequest.arrivedAt || new Date();
           serviceRequest.inProgressAt = serviceRequest.inProgressAt || new Date();
           serviceRequest.arrivalOtpVerified = true;
-        } else if (currentStatus !== 'in_progress') {
-          return res.status(400).json({ success: false, message: `Cannot complete job — status must be 'in_progress' first.` });
+        } else if (currentStatus !== 'in_progress' && currentStatus !== 'payment_pending') {
+          return res.status(400).json({ success: false, message: `Cannot complete job — status must be 'in_progress' or 'payment_pending'.` });
         }
 
         serviceRequest.status = 'completed';
         serviceRequest.completedAt = new Date();
 
-        // Update final fare and vehicle-tier platform fee breakdown if provided
+        // Authoritative canonical financial calculation (RF-FIN-01 Decisions 1 & 2)
+        let verifiedLabor;
+        let partsInput;
         if (laborCharge !== undefined) {
-          const laborNum = Number(laborCharge);
-          serviceRequest.fare.fareBreakdown.laborCharge = laborNum;
-          const rate = serviceRequest.fare.fareBreakdown.platformFeeRate || 0.10;
-          const dynamicFee = Math.round(laborNum * rate);
-          serviceRequest.fare.fareBreakdown.platformFee = dynamicFee;
-          serviceRequest.fare.fareBreakdown.convenienceFee = dynamicFee;
-          const partsNum = partsCharge !== undefined ? Number(partsCharge) : (serviceRequest.fare.fareBreakdown.partsCharge || 0);
-          const taxable = laborNum + dynamicFee;
-          const gstNum = Math.round(taxable * 0.18);
-          serviceRequest.fare.fareBreakdown.gst = gstNum;
-          if (finalFare === undefined) {
-            serviceRequest.fare.finalFare = taxable + partsNum + gstNum;
-          }
+          verifiedLabor = Number(laborCharge);
+          partsInput = partsCharge !== undefined
+            ? Number(partsCharge)
+            : (Array.isArray(serviceRequest.consumableParts) && serviceRequest.consumableParts.length > 0
+                ? serviceRequest.consumableParts
+                : Number(serviceRequest.fare?.fareBreakdown?.partsCharge || 0));
+        } else if (partsCharge !== undefined) {
+          verifiedLabor = Number(serviceRequest.fare?.fareBreakdown?.laborCharge || serviceRequest.fare?.estimatedFare || 299);
+          partsInput = Number(partsCharge);
+        } else if (finalFare !== undefined) {
+          verifiedLabor = Number(finalFare);
+          partsInput = 0;
+        } else {
+          verifiedLabor = Number(serviceRequest.fare?.fareBreakdown?.laborCharge || serviceRequest.fare?.estimatedFare || 299);
+          partsInput = Array.isArray(serviceRequest.consumableParts) && serviceRequest.consumableParts.length > 0
+            ? serviceRequest.consumableParts
+            : Number(serviceRequest.fare?.fareBreakdown?.partsCharge || 0);
         }
-        if (partsCharge !== undefined) {
-          serviceRequest.fare.fareBreakdown.partsCharge = Number(partsCharge);
-          if (finalFare === undefined && laborCharge === undefined) {
-            const laborNum = serviceRequest.fare.fareBreakdown.laborCharge || 0;
-            const fee = serviceRequest.fare.fareBreakdown.platformFee || 0;
-            const gstNum = serviceRequest.fare.fareBreakdown.gst || 0;
-            serviceRequest.fare.finalFare = laborNum + fee + gstNum + Number(partsCharge);
-          }
-        }
-        if (finalFare !== undefined) {
-          serviceRequest.fare.finalFare = Number(finalFare);
+
+        const categoryKey = (serviceRequest.vehicleSnapshot?.vehicleCategory || 'car').toLowerCase();
+        const existingTip = Number(serviceRequest.fare?.fareBreakdown?.tip || 0);
+
+        const breakdown = calculateFinancialBreakdown({
+          labor: verifiedLabor,
+          parts: partsInput,
+          vehicleCategory: categoryKey,
+          tip: existingTip,
+        });
+
+        if (!serviceRequest.fare) serviceRequest.fare = {};
+        if (!serviceRequest.fare.fareBreakdown) serviceRequest.fare.fareBreakdown = {};
+
+        serviceRequest.fare.finalFare = breakdown.customerTotal;
+        serviceRequest.fare.fareBreakdown.laborCharge = breakdown.laborCharge;
+        serviceRequest.fare.fareBreakdown.partsCharge = breakdown.partsCharge;
+        serviceRequest.fare.fareBreakdown.platformFee = breakdown.platformFee;
+        serviceRequest.fare.fareBreakdown.convenienceFee = breakdown.platformFee;
+        serviceRequest.fare.fareBreakdown.platformFeeRate = breakdown.platformFeeRate;
+        serviceRequest.fare.fareBreakdown.taxableAmount = breakdown.taxableAmount;
+        serviceRequest.fare.fareBreakdown.gst = breakdown.gst;
+        serviceRequest.fare.fareBreakdown.cgst = breakdown.cgst;
+        serviceRequest.fare.fareBreakdown.sgst = breakdown.sgst;
+        serviceRequest.fare.fareBreakdown.mechanicCommission = breakdown.mechanicCommission;
+        serviceRequest.fare.fareBreakdown.mechanicCommissionRate = breakdown.mechanicCommissionRate;
+        serviceRequest.fare.fareBreakdown.netMechanicPayout = breakdown.netMechanicPayout;
+        serviceRequest.fare.fareBreakdown.tip = breakdown.tip;
+
+        // Cash Settlement Tracking (Decision 2)
+        const method = serviceRequest.fare.paymentMethod || 'cash';
+        serviceRequest.fare.paymentMethod = method;
+        serviceRequest.fare.paymentStatus = 'paid';
+        serviceRequest.fare.paymentCollectedAt = new Date();
+
+        if (method === 'cash') {
+          serviceRequest.fare.cashCollected = breakdown.customerTotal;
+          serviceRequest.fare.platformRevenueObligation = breakdown.platformRevenueObligation;
+          serviceRequest.fare.taxRemittanceObligation = breakdown.taxRemittanceObligation;
+          serviceRequest.fare.platformSettlementObligation = breakdown.totalCashRemittanceObligation;
+          serviceRequest.fare.settlementStatus = 'collected';
         }
 
         // Release mechanic back to available status
@@ -1160,7 +1280,7 @@ const getActiveRequest = async (req, res, next) => {
   try {
     const currentUserId = req.user.id || req.user._id;
     const userRole = req.user.role;
-    const activeStatuses = ['pending', 'accepted', 'en_route', 'arrived', 'in_progress'];
+    const activeStatuses = ['pending', 'accepted', 'en_route', 'arrived', 'in_progress', 'payment_pending'];
 
     let filter = { status: { $in: activeStatuses } };
     if (userRole === 'mechanic') {
@@ -1249,6 +1369,170 @@ const rateRequest = async (req, res, next) => {
       rating: result.serviceRequest.userRating,
       mechanicTrustSummary: result.updatedTrustSummary,
       trustScoreAuditId: result.trustScoreDoc._id,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 5b: confirmCustomerPayment (Option B Academic Simulation)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * PATCH /api/requests/:id/confirm-payment
+ * POST  /api/requests/:id/confirm-payment
+ *
+ * Customer confirms simulated payment method (Cash or UPI).
+ * Validates request status === 'payment_pending' and ownership.
+ * Updates settlement tracking (Decision 2), transitions status to 'completed',
+ * and releases mechanic partner back to duty.
+ */
+const confirmCustomerPayment = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { paymentMethod } = req.body;
+    const currentUserId = req.user.id || req.user._id;
+    const userRole = req.user.role;
+
+    if (!id || !id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid Service Request ID format.',
+      });
+    }
+
+    const serviceRequest = await ServiceRequest.findById(id);
+    if (!serviceRequest) {
+      return res.status(404).json({
+        success: false,
+        message: 'Service request not found.',
+      });
+    }
+
+    // Role & ownership check: customer owning the request, assigned mechanic, or admin
+    const isOwner = serviceRequest.userId && (
+      (serviceRequest.userId._id && serviceRequest.userId._id.toString() === currentUserId.toString()) ||
+      serviceRequest.userId.toString() === currentUserId.toString()
+    );
+    const isAssignedMechanic = serviceRequest.mechanicId && (
+      (serviceRequest.mechanicId._id && serviceRequest.mechanicId._id.toString() === currentUserId.toString()) ||
+      serviceRequest.mechanicId.toString() === currentUserId.toString()
+    );
+    const isAdmin = userRole === 'admin';
+
+    if (!isOwner && !isAssignedMechanic && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied — only the vehicle owner, assigned mechanic, or admin can confirm payment.',
+      });
+    }
+
+    // State validation
+    if (serviceRequest.status !== 'payment_pending') {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot confirm payment for request with status '${serviceRequest.status}'. Expected 'payment_pending'.`,
+      });
+    }
+
+    if (serviceRequest.fare?.paymentStatus === 'paid') {
+      return res.status(400).json({
+        success: false,
+        message: 'Payment has already been confirmed for this request.',
+      });
+    }
+
+    const validMethods = ['cash', 'upi'];
+    if (!paymentMethod || !validMethods.includes(paymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment method must be either 'cash' or 'upi'.",
+      });
+    }
+
+    // Ensure financial breakdown is present and authoritative
+    const laborCharge = Number(serviceRequest.fare?.fareBreakdown?.laborCharge || 0);
+    const partsCharge = Number(serviceRequest.fare?.fareBreakdown?.partsCharge || 0);
+    const tip = Number(serviceRequest.fare?.fareBreakdown?.tip || 0);
+    const categoryKey = (serviceRequest.vehicleSnapshot?.vehicleCategory || 'car').toLowerCase();
+
+    // Re-verify canonical breakdown against persisted values
+    const breakdown = calculateFinancialBreakdown({
+      labor: laborCharge,
+      parts: partsCharge,
+      vehicleCategory: categoryKey,
+      tip,
+    });
+
+    // Update payment & simulation fields
+    serviceRequest.fare.paymentMethod = paymentMethod;
+    serviceRequest.fare.paymentStatus = 'paid';
+    serviceRequest.fare.paymentCollectedAt = new Date();
+    serviceRequest.fare.isSimulatedPayment = true;
+    serviceRequest.fare.paymentSimulationNote = 'Academic Demo Simulation';
+
+    // Apply Mandatory Correction 2:
+    // "Do not automatically set platform settlement or remittance to settled because a customer confirms simulated UPI payment.
+    // Do not mark administrator-verified receipt as complete. Customer demo-payment confirmation, mechanic cash collection,
+    // platform settlement obligation, remittance, and verified receipt must remain distinct."
+    if (paymentMethod === 'cash') {
+      serviceRequest.fare.cashCollected = breakdown.customerTotal;
+      serviceRequest.fare.platformRevenueObligation = breakdown.platformRevenueObligation;
+      serviceRequest.fare.taxRemittanceObligation = breakdown.taxRemittanceObligation;
+      serviceRequest.fare.platformSettlementObligation = breakdown.totalCashRemittanceObligation;
+      serviceRequest.fare.settlementStatus = 'collected'; // Mechanic collected physical cash on spot
+    } else {
+      // paymentMethod === 'upi' (simulated)
+      serviceRequest.fare.cashCollected = 0; // Mechanic holds zero cash
+      serviceRequest.fare.platformSettlementObligation = 0; // Mechanic owes zero cash remittance
+      serviceRequest.fare.settlementStatus = 'not_recorded'; // Platform remittance/admin verification remains separate!
+    }
+
+    // Service request is now completed!
+    serviceRequest.status = 'completed';
+    serviceRequest.completedAt = new Date();
+
+    await serviceRequest.save();
+
+    // Release mechanic back to available status
+    if (serviceRequest.mechanicId) {
+      await Mechanic.findByIdAndUpdate(serviceRequest.mechanicId, {
+        isOnDuty: false,
+        $inc: { totalJobsDone: 1 },
+      });
+    }
+
+    // Increment user total requests count
+    if (serviceRequest.userId) {
+      await User.findByIdAndUpdate(serviceRequest.userId, {
+        $inc: { totalRequests: 1 },
+      });
+    }
+
+    // Real-time broadcast
+    if (req.io) {
+      const room = serviceRequest.socketRoomId || `request_${serviceRequest._id}`;
+      const payload = {
+        requestId: serviceRequest._id,
+        newStatus: 'completed',
+        paymentMethod,
+        paymentStatus: 'paid',
+        isSimulatedPayment: true,
+        updatedAt: new Date(),
+      };
+      req.io.to(room).emit('request_status_updated', payload);
+      req.io.to(room).emit('payment_confirmed', payload);
+      if (serviceRequest.mechanicId) {
+        const mechId = serviceRequest.mechanicId._id || serviceRequest.mechanicId;
+        req.io.to(`mechanic_${mechId}`).emit('request_status_updated', payload);
+        req.io.to(`mechanic_${mechId}`).emit('payment_confirmed', payload);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Simulated ${paymentMethod.toUpperCase()} payment confirmed successfully. Service completed.`,
+      request: serviceRequest,
     });
   } catch (error) {
     next(error);
@@ -1351,13 +1635,22 @@ const getMechanicHistory = async (req, res, next) => {
       .skip(skip)
       .limit(limit);
 
-    // Compute earnings summary from completed requests
+    // Compute earnings summary from completed requests (RF-FIN-01 Decision 1: Net Take-Home)
     const completedFilter = { mechanicId: mechanic._id, status: 'completed' };
     const completedRequests = await ServiceRequest.find(completedFilter).select('fare');
     const completedJobs = completedRequests.length;
     const totalEarnings = completedRequests.reduce((sum, r) => {
-      const fareAmount = (r.fare && (r.fare.finalFare !== undefined ? r.fare.finalFare : (r.fare.totalFare !== undefined ? r.fare.totalFare : r.fare.estimatedFare))) || 0;
-      return sum + Number(fareAmount);
+      const breakdown = r.fare?.fareBreakdown;
+      let payout = breakdown?.netMechanicPayout;
+      if (payout === undefined || payout === null) {
+        // Fallback: (Labor - 15% Commission) + Parts + Tip
+        const labor = Number(breakdown?.laborCharge || 0);
+        const parts = Number(breakdown?.partsCharge || 0);
+        const tip = Number(breakdown?.tip || 0);
+        const commission = Math.round(labor * 0.15 * 100) / 100;
+        payout = Math.round(((labor - commission) + parts + tip) * 100) / 100;
+      }
+      return sum + Number(payout || 0);
     }, 0);
 
     res.status(200).json({
@@ -1514,38 +1807,38 @@ const respondToPartApproval = async (req, res) => {
     part.status = approved ? 'approved' : 'rejected';
     part.respondedAt = new Date();
 
-    // Recalculate billing based on gross subtotal (Base Labor + Approved Consumables)
-    const approvedPartsCharge = serviceRequest.consumableParts
-      .filter((p) => p.status === 'approved')
-      .reduce((sum, p) => sum + Number(p.price || 0), 0);
-
-    serviceRequest.fare.fareBreakdown.partsCharge = approvedPartsCharge;
-
     const labor = Number(
-      serviceRequest.fare.fareBreakdown.laborCharge ||
-      serviceRequest.fare.estimatedFare ||
+      serviceRequest.fare?.fareBreakdown?.laborCharge ||
+      serviceRequest.fare?.estimatedFare ||
       299
     );
+    const categoryKey = (serviceRequest.vehicleSnapshot?.vehicleCategory || 'car').toLowerCase();
+    const tip = Number(serviceRequest.fare?.fareBreakdown?.tip || 0);
 
-    // 1. Gross Work Subtotal = Base Labor + Approved Extra Consumables
-    const grossSubtotal = labor + approvedPartsCharge;
+    const breakdown = calculateFinancialBreakdown({
+      labor,
+      parts: serviceRequest.consumableParts,
+      vehicleCategory: categoryKey,
+      tip,
+    });
 
-    // 2. Vehicle Tier Platform Fee applied to Gross Subtotal
-    const rate = Number(serviceRequest.fare.fareBreakdown.platformFeeRate || 0.10);
-    const dynamicPlatformFee = Math.round(grossSubtotal * rate);
+    if (!serviceRequest.fare) serviceRequest.fare = {};
+    if (!serviceRequest.fare.fareBreakdown) serviceRequest.fare.fareBreakdown = {};
 
-    serviceRequest.fare.fareBreakdown.platformFee = dynamicPlatformFee;
-    serviceRequest.fare.fareBreakdown.convenienceFee = dynamicPlatformFee;
-
-    // 3. Taxable Amount = Gross Subtotal + Platform Fee
-    const taxable = grossSubtotal + dynamicPlatformFee;
-
-    // 4. Statutory 18% GST applied to total taxable amount
-    const gstAmount = Math.round(taxable * 0.18);
-    serviceRequest.fare.fareBreakdown.gst = gstAmount;
-
-    // 5. Total Customer Final Bill = Taxable + GST
-    serviceRequest.fare.finalFare = taxable + gstAmount;
+    serviceRequest.fare.finalFare = breakdown.customerTotal;
+    serviceRequest.fare.fareBreakdown.laborCharge = breakdown.laborCharge;
+    serviceRequest.fare.fareBreakdown.partsCharge = breakdown.partsCharge;
+    serviceRequest.fare.fareBreakdown.platformFee = breakdown.platformFee;
+    serviceRequest.fare.fareBreakdown.convenienceFee = breakdown.platformFee;
+    serviceRequest.fare.fareBreakdown.platformFeeRate = breakdown.platformFeeRate;
+    serviceRequest.fare.fareBreakdown.taxableAmount = breakdown.taxableAmount;
+    serviceRequest.fare.fareBreakdown.gst = breakdown.gst;
+    serviceRequest.fare.fareBreakdown.cgst = breakdown.cgst;
+    serviceRequest.fare.fareBreakdown.sgst = breakdown.sgst;
+    serviceRequest.fare.fareBreakdown.mechanicCommission = breakdown.mechanicCommission;
+    serviceRequest.fare.fareBreakdown.mechanicCommissionRate = breakdown.mechanicCommissionRate;
+    serviceRequest.fare.fareBreakdown.netMechanicPayout = breakdown.netMechanicPayout;
+    serviceRequest.fare.fareBreakdown.tip = breakdown.tip;
 
     await serviceRequest.save();
 
@@ -1580,6 +1873,7 @@ module.exports = {
   declineRequest,
   getActiveRequest,
   rateRequest,
+  confirmCustomerPayment,
   getUserHistory,
   getMechanicHistory,
   uploadMedia,

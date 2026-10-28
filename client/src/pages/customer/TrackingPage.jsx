@@ -404,13 +404,13 @@ export default function TrackingPage() {
         if (!isMounted) return;
 
         if (reqData && (reqData._id || reqData.id)) {
-          // If status is completed or cancelled, it is no longer an active in-flight booking
-          if (['completed', 'cancelled'].includes(reqData.status)) {
+          // If status is completed, payment_pending or cancelled, handle accordingly
+          if (['completed', 'payment_pending', 'cancelled'].includes(reqData.status)) {
             localStorage.removeItem('rapidfix_active_booking');
             if (typeof window !== 'undefined') {
               window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
             }
-            if (reqData.status === 'completed') {
+            if (reqData.status === 'completed' || reqData.status === 'payment_pending') {
               navigate(`/request/${reqData._id || reqData.id}/bill`, { replace: true });
               return;
             }
@@ -516,8 +516,8 @@ export default function TrackingPage() {
         };
       });
 
-      if (['accepted', 'en_route', 'arrived', 'in_progress', 'completed'].includes(data.newStatus)) {
-        if (data.newStatus === 'completed') {
+      if (['accepted', 'en_route', 'arrived', 'in_progress', 'payment_pending', 'completed'].includes(data.newStatus)) {
+        if (data.newStatus === 'completed' || data.newStatus === 'payment_pending') {
           navigate(`/request/${requestId}/bill`, { replace: true });
           return;
         }
@@ -948,22 +948,28 @@ export default function TrackingPage() {
   const grossWorkSubtotal = baseLabor + partsCharge;
   const platformFee = Number(
     activeRequest?.fare?.fareBreakdown?.platformFee ??
-    Math.round(grossWorkSubtotal * platformFeeRate)
+    Math.round(grossWorkSubtotal * platformFeeRate * 100) / 100
   );
   const taxableAmount = Number(
     activeRequest?.fare?.fareBreakdown?.taxableAmount ??
-    (grossWorkSubtotal + platformFee)
+    Math.round((grossWorkSubtotal + platformFee) * 100) / 100
   );
   // Statutory 18% GST on gross work subtotal and platform tech fee
   const estimatedTax = Number(
     activeRequest?.fare?.fareBreakdown?.gst ??
-    Math.round(taxableAmount * 0.18)
+    Math.round(taxableAmount * 0.18 * 100) / 100
   );
-  const currentTotal = Number(
-    activeRequest?.fare?.fareBreakdown?.totalFare ??
-    activeRequest?.fare?.finalFare ??
-    (taxableAmount + estimatedTax)
-  );
+
+  // Authoritative Running Total: During active tracking (pending, accepted, en_route, arrived, in_progress),
+  // finalFare is 0 in database schema. Do not pick 0 via nullish coalescing (??).
+  const isJobCompleted = activeRequest?.status === 'completed';
+  const finalFareNum = Number(activeRequest?.fare?.finalFare || 0);
+
+  const currentTotal = (isJobCompleted && finalFareNum > 0)
+    ? finalFareNum
+    : (activeRequest?.fare?.fareBreakdown?.totalFare && Number(activeRequest.fare.fareBreakdown.totalFare) > 0)
+      ? Number(activeRequest.fare.fareBreakdown.totalFare)
+      : Math.round((taxableAmount + estimatedTax) * 100) / 100;
 
   // ── Customer Response to Proposed Part ─────────────────────────────────────
   const handleRespondPart = async (partId, approved) => {
@@ -1336,7 +1342,9 @@ export default function TrackingPage() {
                 <div style={styles.billDivider} />
                 <div style={styles.billTotalRow}>
                   <span style={styles.billTotalLabel}>Total Estimated Bill</span>
-                  <span style={styles.billTotalValue}>₹{currentTotal}</span>
+                  <span style={styles.billTotalValue}>
+                    ₹{typeof currentTotal === 'number' && !Number.isInteger(currentTotal) ? currentTotal.toFixed(2) : currentTotal}
+                  </span>
                 </div>
               </div>
               <p style={styles.billDisclaimer}>

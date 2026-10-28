@@ -101,26 +101,25 @@ export default function DispatchAlertModal({
     return `${mins}:${rem < 10 ? '0' : ''}${rem}`;
   };
 
-  // Return nothing if no active dispatch payload
-  if (!dispatch) return null;
-
-  const requestId = dispatch.requestId || dispatch._id;
-  const vehicle = dispatch.vehicleSnapshot || {};
+  // Optional chaining while evaluating dispatch fields
+  const requestId = dispatch?.requestId || dispatch?._id;
+  const vehicle = dispatch?.vehicleSnapshot || {};
   const vehicleModel = vehicle.model || vehicle.make || 'Customer Vehicle';
   const vehiclePlate = vehicle.registrationNo || 'Plate Not Provided';
   const vehicleCategory = vehicle.vehicleCategory || vehicle.category || 'Vehicle';
-  const vehiclePlatePhoto = dispatch.vehiclePlatePhoto || vehicle.vehiclePlatePhoto || null;
-  const address = dispatch.address || 'Breakdown Location';
-  const landmark = dispatch.landmark || '';
+  const vehiclePlatePhoto = dispatch?.vehiclePlatePhoto || vehicle.vehiclePlatePhoto || null;
+  const address = dispatch?.address || 'Breakdown Location';
+  const landmark = dispatch?.landmark || '';
 
   // 100% Database-derived financial telemetry
-  const partnerLaborPayout = Number(dispatch.minimumPayout ?? dispatch.laborCharge ?? 0);
-  const customerTotalBill = Number(dispatch.estimatedFare ?? 0);
-  const platformFee = Number(dispatch.platformFee ?? 0);
-  const statutoryGst = Number(dispatch.gst ?? 0);
+  const partnerLaborPayout = Number(dispatch?.minimumPayout ?? dispatch?.laborCharge ?? 0);
+  const customerTotalBill = Number(dispatch?.estimatedFare ?? 0);
+  const platformFee = Number(dispatch?.platformFee ?? 0);
+  const statutoryGst = Number(dispatch?.gst ?? 0);
 
   // 100% Database-derived issues list (Strictly zero hardcoding)
   const parsedIssues = React.useMemo(() => {
+    if (!dispatch) return [];
     const rawDesc = dispatch.issueDescription;
     if (rawDesc && typeof rawDesc === 'string' && rawDesc.trim().length > 0) {
       const items = rawDesc
@@ -132,11 +131,11 @@ export default function DispatchAlertModal({
       }
     }
     return [formatIssueType(dispatch.issueType)];
-  }, [dispatch.issueDescription, dispatch.issueType]);
+  }, [dispatch]);
 
   // Calculate real distance if coordinates available
   let distanceKm = null;
-  if (mechanicCoords?.latitude && mechanicCoords?.longitude && dispatch.userCoordinates) {
+  if (mechanicCoords?.latitude && mechanicCoords?.longitude && dispatch?.userCoordinates) {
     const custLng = dispatch.userCoordinates[0];
     const custLat = dispatch.userCoordinates[1];
     distanceKm = calculateHaversineKm(mechanicCoords.latitude, mechanicCoords.longitude, custLat, custLng);
@@ -144,6 +143,7 @@ export default function DispatchAlertModal({
 
   // ── 1. Synthesize Urgent Audio Chime (Web Audio API) ────────────────────────
   useEffect(() => {
+    if (!dispatch) return;
     const playChime = () => {
       try {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -194,10 +194,11 @@ export default function DispatchAlertModal({
         clearInterval(audioIntervalRef.current);
       }
     };
-  }, [secondsLeft <= 20]);
+  }, [dispatch, secondsLeft <= 20]);
 
   // ── 2. 2-Minute (120s) Countdown Timer & Timeout Auto-Reassignment ───────────
   useEffect(() => {
+    if (!dispatch) return;
     if (secondsLeft <= 0) {
       if (!timeoutTriggeredRef.current && !isSubmitting) {
         timeoutTriggeredRef.current = true;
@@ -227,6 +228,9 @@ export default function DispatchAlertModal({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showPhotoModal]);
+
+  // Return nothing if no active dispatch payload
+  if (!dispatch) return null;
 
   // ── 3. Accept Job Action Handler ───────────────────────────────────────────
   const handleAccept = async () => {

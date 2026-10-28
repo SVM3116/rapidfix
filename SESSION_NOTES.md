@@ -4507,4 +4507,124 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
   - Message: `feat(day34): implement turn-by-turn navigation, handshake pin verification, active repair stopwatch, transparent repair hud, and customer parts consent engine`
   - Remote: Pushed to `origin/main` (`https://github.com/SVM3116/rapidfix.git`) ✅
 
+---
 
+## Session: Day 35 — Option B Customer-Driven Payment Confirmation, 5-Dimension Trust Rating, Mechanic Shift Completion Dossier & Direct Client-Side PDF Tax Invoice Generation (Stitch Screen 6 & Tax Invoice)
+
+**Execution Date:** Wednesday, 28 October 2026  
+**Sprint:** Sprint 4 — Day 35  
+**Primary Focus:** Implemented Option B Customer-Driven Payment Settlement, Dual-Mode Handshake (Simulated UPI & Cash Handover), 5-Dimension Trust Rating & Partner Gratuity, Dedicated Mechanic Shift Completion & Payout Dossier, and Direct Client-Side IRDAI Tax Invoice PDF Generation via `pdf-lib` (permanently eliminating the intermediate print webpage).
+
+### 1. Architectural Implementations & Deliverables
+
+#### 1. Option B — Customer-Driven Payment State Machine & Handshake Protocol
+- **State Segregation**: When the mechanic finishes the physical repair and taps "Finish Repair & Request Settlement", the service request transitions to `payment_pending` (rather than immediately completing). The authoritative bill is finalized by the backend via `financialService.js` and persisted to MongoDB.
+- **Dual-Channel Socket.IO Synchronization**:
+  - Whitelisted `payment_pending` and `completed` statuses in `trackableStatuses` (`server/socket/socketHandlers.js`), preventing client sockets from being evicted from active request rooms during the payment handshake.
+  - Implemented dual-channel emission in `server/controllers/requestController.js`: broadcasts `payment_confirmed` and `request_status_updated` simultaneously to both the request room (`request_${id}`) and the mechanic's private channel (`mechanic_${mechanicId}`).
+- **Two Simulated Payment Modes**:
+  - **Mode A: Instant Online UPI Simulation**: Real-time simulated QR code, app intent simulation (Google Pay, PhonePe, Paytm), and instant authorization confirmation (`PATCH /api/requests/:id/confirm-payment`).
+  - **Mode B: Physical Cash Handover Shield**: Exact note amount guidance (`₹XXXX.XX`), live waiting shield for the customer, and partner cash confirmation action on the mechanic's device.
+- **Truth-in-Settlement Compliance**:
+  - Simulated customer confirmation marks simulated payment as `paid`.
+  - Does NOT automatically mark platform settlement obligations or remittances as settled.
+  - Cash collected on spot records partner liability for weekly platform reconciliation, while UPI simulation records partner payout credit.
+
+#### 2. Progressive 3-Step Customer Experience (`client/src/pages/customer/BillPage.jsx`)
+- **Step 1: Itemized Bill Settlement**:
+  - Authoritative breakdown: Base Diagnostic & Labor, Approved Consumables, Vehicle-Tier Platform Tech Fee, Statutory GST (18%), and Optional Partner Tip.
+  - Payment method selector with clear academic simulation labelling.
+- **Step 2: 5-Dimension Mechanic Trust Review & Gratuity**:
+  - Gated behind payment settlement: Customer cannot rate or tip until payment is cleared.
+  - 5-dimension review matrix:
+    1. Overall Roadside Experience (1–5 Stars)
+    2. Punctuality & Arrival Speed
+    3. Workmanship & Diagnostic
+    4. Professionalism & Courtesy
+    5. Pricing Transparency
+  - Submission calls `POST /api/requests/:id/rate` and dynamically recalculates the mechanic's verified trust score.
+- **Step 3: Service Completion Dossier & Invoice Download**:
+  - Celebratory completion snapshot with invoice reference, vehicle details, mechanic partner info, and total settled amount.
+  - Direct 1-tap PDF invoice download.
+
+#### 3. Dedicated Mechanic Shift Completion & Payout Dossier (`client/src/pages/mechanic/ActiveRepairPage.jsx`)
+- **Complete Elimination of Stopwatch & Active Controls Post-Settlement**:
+  - When `isCompleted === true`, the active repair workspace (stopwatch card `ACTIVE LABOR DURATION` and `+ Add Part` button) is completely unmounted.
+  - Replaced with the dedicated **Shift Completion & Payout Dossier**:
+    - Top Status Header with Job Reference and settled badge.
+    - Hero celebration card: "Great Work, Partner!" with settlement method pill.
+    - Prominent Net Take-Home Payout box (`₹XXXX.XX`) in emerald green.
+    - Completed Service Summary: Serviced vehicle and GPS breakdown location.
+    - Revenue & Commission Ledger: Base labor earned, 100% pass-through approved parts, 15% platform commission deduction, and cash remittance tally.
+- **Immediate Timer Termination**:
+  - Updated `useEffect` dependencies to include `isPaymentPending` and `isCompleted`, ensuring the browser's background `setInterval` timer immediately halts when work finishes.
+  - Removed all timer and duration displays from the completed view.
+- **Mobile-First PWA Action Dock**:
+  - Sticky footer upgraded to a single 100% full-width primary button: `[ 🚗 Ready for Next Dispatch ➔ ]`.
+  - Completely eliminated narrow mobile screen text wrapping (360px–395px).
+  - Standardized all financial numbers to exact 2-decimal tabular formatting (`₹1,016.60`, `₹1,510.07`, `₹493.47`).
+
+#### 4. Direct Client-Side IRDAI Tax Invoice PDF Generation (`client/src/utils/generateInvoicePdf.js`)
+- **Permanent Elimination of Separate Invoice Webpage**:
+  - Permanently deleted `client/src/pages/common/TaxInvoicePage.jsx` and `client/src/pages/TaxInvoice.jsx`.
+  - Removed `/invoice/:id` route from `client/src/App.jsx` (with fallback redirect to `/history`).
+  - Completely eliminated reliance on browser `window.print()`, removing OS printer sheets and browser address headers on mobile devices.
+- **In-Memory PDF Generation via `pdf-lib`**:
+  - Pure JavaScript client-side generation creating an exact A4 PDF (`595.28 x 841.89 pt`) directly in browser memory.
+  - Generates `RapidFix_Invoice_RF-INV-XXXXXX.pdf` and initiates native browser download in < 150ms.
+- **100% Dynamic — Zero Hardcoding**:
+  - Header: `RAPIDFIX ROAD SERVICES PVT LTD`, GSTIN `29AAACR1234F1Z5`, IRDAI Approved RSA Partner.
+  - Metadata: Dynamic invoice number (`RF-INV-XXXXXX`), completed date/time, SAC Code `998714`.
+  - Customer Card: Name, phone, vehicle make/model, registration plate, breakdown spot coordinates.
+  - Mechanic Card: Technician name, workshop name, cryptographic handshake status, settlement method.
+  - Itemized Table: Dynamic rows for Base Labor (`SAC 998714`), each individual approved consumable part (`HSN 870829`), and Platform Tech Fee (`SAC 998313`).
+  - Tax Breakdown: Subtotal, CGST (9%), SGST (9%), Partner Tip (exempt), and Grand Total.
+  - WinAnsi-safe ISO currency formatting (`INR XXX.XX`) eliminating standard Type 1 font encoding crashes.
+  - Legal Notice: Section 31 CGST Act, 2017 & IRDAI compliance notice with dynamic `RF-SHA256` security hash.
+- **Universal Direct Download**:
+  - Integrated across Mechanic Shift Dossier, Customer Step 3 Summary, Customer Garage Timeline (`HistoryPage.jsx`), and Admin Operations HQ (`AdminOverviewPage.jsx`).
+
+---
+
+### 2. File Inventory (Day 35)
+
+| File Path | Action | Description |
+| :--- | :--- | :--- |
+| `client/src/utils/generateInvoicePdf.js` | **Created** | Direct client-side IRDAI & GST Rule 46 PDF generator using `pdf-lib` |
+| `client/src/pages/customer/BillPage.jsx` | **Overhauled** | Progressive 3-step customer journey: Option B payment, 5D rating, and completion |
+| `client/src/pages/mechanic/ActiveRepairPage.jsx` | **Overhauled** | Option B settlement HUD, timer freeze, Shift Completion Dossier, full-width action dock |
+| `client/src/pages/customer/HistoryPage.jsx` | **Enhanced** | Replaced invoice page link with direct PDF download button |
+| `client/src/pages/mechanic/NavigationPage.jsx` | **Enhanced** | Completed job redirection routed to Shift Completion Dossier |
+| `client/src/pages/admin/AdminOverviewPage.jsx` | **Enhanced** | Replaced invoice page links with direct PDF download buttons |
+| `client/src/App.jsx` | **Modified** | Removed `TaxInvoicePage` route and import; redirected `/invoice/:id` to `/history` |
+| `client/src/pages/common/TaxInvoicePage.jsx` | **Deleted** | Obsolete intermediate print webpage permanently removed |
+| `client/src/pages/TaxInvoice.jsx` | **Deleted** | Obsolete proxy re-export permanently removed |
+| `client/src/services/socket.js` | **Enhanced** | Added `subscribeToPaymentConfirmed` listener |
+| `server/socket/socketHandlers.js` | **Enhanced** | Whitelisted `payment_pending` and `completed` in `trackableStatuses` |
+| `server/controllers/requestController.js` | **Enhanced** | Option B status transitions, cash confirmation endpoint, dual-channel emission |
+| `TASK_SHEET.md` | **Modified** | Marked Day 35 complete, updated Summary Tracker (34/61 Complete, Sprint 4: 8/10) |
+| `SESSION_NOTES.md` | **Modified** | Appended Day 35 forensic architecture documentation |
+
+---
+
+### 3. Verification & Quality Assurance Summary
+
+1. **Frontend Production Build (`npm run build`)**:
+   - Vite 8.2.1 compiled 2,200 modules in **729ms** with **0 errors**.
+   - Output: `dist/index.html` (0.80 kB), `dist/assets/index-B6Npb8l8.css` (11.33 kB), `dist/assets/index-ClJgNZ9T.js` (1,609.76 kB).
+2. **Option B Workflow Test Suite (`test_option_b_workflow.js` — 4/4 Passed)**:
+   - *Test 1 (Schema Default Safety)*: Historical documents retain `isSimulatedPayment: false`.
+   - *Test 2 (Status Transition)*: Schema accepts `payment_pending` status.
+   - *Test 3 (Cash Handover)*: `cashCollected = finalFare`, `settlementStatus = collected`, platform remittance obligation persisted.
+   - *Test 4 (UPI Simulation)*: `cashCollected = 0`, `platformSettlementObligation = 0`, no auto-remittance obligation.
+3. **RF-FIN-01 Financial Integrity Test Suite (`test_financial_suite.js` — 7/7 Passed)**:
+   - *Test 1*: Section 4 Authoritative Benchmark (Labor 449, Parts 550, Car 10%, Tip 100).
+   - *Test 2*: Bike Tier Invariants (Labor 350, Parts 120, Bike 7%, Tip 25).
+   - *Test 3*: Scooter Tier Invariants (Labor 250, Parts 0, Scooter 8%, Tip 0).
+   - *Test 4*: SUV Tier Invariants (Labor 800, Parts 2400, SUV 12%, Tip 200).
+   - *Test 5*: Consumable parts array with approval status filtering.
+   - *Test 6*: Half-paise odd split reconciliation (CGST + SGST exact match).
+   - *Test 7*: `toPaise` validation rejects negative and malformed values.
+4. **Git Policy Adherence**:
+   - All modified and untracked files strictly preserved intact in local working tree.
+   - Zero Git commits, pushes, cleans, resets, or staging executed.

@@ -40,9 +40,17 @@ import {
   Clock,
   Sparkles,
   Lock,
+  QrCode,
+  Banknote,
+  Check,
+  ExternalLink,
+  Wallet,
+  ArrowLeftRight,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { requestAPI } from '../../services/api';
+import { downloadInvoicePdf } from '../../utils/generateInvoicePdf';
 import {
   joinRequestRoom,
   leaveRequestRoom,
@@ -50,6 +58,9 @@ import {
   unsubscribeFromStatusUpdates,
   subscribeToPartApproval,
   unsubscribeFromPartApproval,
+  emitPaymentMode,
+  subscribeToPaymentMode,
+  subscribeToPaymentConfirmed,
 } from '../../services/socket';
 
 /**
@@ -146,6 +157,11 @@ export default function ActiveRepairPage() {
   const [completeError, setCompleteError] = useState(null);
   const [showCompleteConfirm, setShowCompleteConfirm] = useState(false);
 
+  // Option B Dual-Handshake Payment State
+  const [customerPaymentMode, setCustomerPaymentMode] = useState('upi'); // 'upi' | 'cash' | 'select'
+  const [isConfirmingCash, setIsConfirmingCash] = useState(false);
+  const [cashConfirmError, setCashConfirmError] = useState(null);
+
   // ── Step 1: Load Authoritative Request from MongoDB ─────────────────────────
   const fetchRequest = useCallback(async () => {
     if (!id) {
@@ -173,6 +189,9 @@ export default function ActiveRepairPage() {
         }
 
         setRequest(reqData);
+        if (reqData.fare?.paymentMethod) {
+          setCustomerPaymentMode(reqData.fare.paymentMethod);
+        }
 
         // Preload any existing parts if present in request ledger
         if (Array.isArray(reqData.consumableParts) && reqData.consumableParts.length > 0) {
@@ -199,7 +218,7 @@ export default function ActiveRepairPage() {
   useEffect(() => {
     if (!id) return;
 
-    // Join authorized room so real-time part approvals and status reach this client
+    // Join authorized room so real-time part approvals, status, and payment mode reach this client
     joinRequestRoom(id);
 
     const handleStatus = (eventData) => {
@@ -208,11 +227,46 @@ export default function ActiveRepairPage() {
           alert('This service request was cancelled by the customer.');
           navigate('/mechanic/dashboard', { replace: true });
         } else if (eventData.newStatus === 'completed') {
-          navigate(`/invoice/${id}`, { replace: true });
+          // Simultaneous clearance: update local state so celebratory shift earnings card renders
+          setRequest((prev) => (prev ? {
+            ...prev,
+            status: 'completed',
+            fare: {
+              ...(prev.fare || {}),
+              paymentStatus: 'paid',
+              paymentMethod: eventData.paymentMethod || prev.fare?.paymentMethod || 'upi',
+              isSimulatedPayment: true,
+            },
+          } : prev));
+        } else if (eventData.newStatus === 'payment_pending') {
+          setRequest((prev) => (prev ? { ...prev, status: 'payment_pending' } : prev));
         }
       }
     };
-    subscribeToStatusUpdates(handleStatus);
+    const unsubStatus = subscribeToStatusUpdates(handleStatus);
+
+    const handlePaymentConfirmed = (data) => {
+      if (String(data?.requestId) === String(id)) {
+        setRequest((prev) => (prev ? {
+          ...prev,
+          status: 'completed',
+          fare: {
+            ...(prev.fare || {}),
+            paymentStatus: 'paid',
+            paymentMethod: data.paymentMethod || prev.fare?.paymentMethod || 'upi',
+            isSimulatedPayment: true,
+          },
+        } : prev));
+      }
+    };
+    const unsubPaymentConfirmed = subscribeToPaymentConfirmed(handlePaymentConfirmed);
+
+    // Option B: Real-time dual-handshake payment mode synchronization
+    const unsubscribePaymentMode = subscribeToPaymentMode((data) => {
+      if (String(data?.requestId) === String(id) && data?.paymentMethod) {
+        setCustomerPaymentMode(data.paymentMethod);
+      }
+    });
 
     const unsubscribeParts = subscribeToPartApproval({
       onResolved: (data) => {
@@ -226,20 +280,25 @@ export default function ActiveRepairPage() {
     });
 
     return () => {
-      unsubscribeFromStatusUpdates(handleStatus);
+      if (unsubStatus) unsubStatus();
+      if (unsubPaymentConfirmed) unsubPaymentConfirmed();
       if (unsubscribeParts) unsubscribeParts();
+      if (unsubscribePaymentMode) unsubscribePaymentMode();
       leaveRequestRoom(id);
     };
   }, [id, navigate]);
 
   // ── Determine Active Phase ──────────────────────────────────────────────────
   const isPinVerified = Boolean(
-    request?.arrivalOtpVerified || request?.status === 'in_progress' || request?.status === 'completed'
+    request?.arrivalOtpVerified || request?.status === 'in_progress' || request?.status === 'payment_pending' || request?.status === 'completed'
   );
+  const isPaymentPending = request?.status === 'payment_pending';
+  const isCompleted = request?.status === 'completed';
 
   // ── Step 3: Live Repair Stopwatch Timer ─────────────────────────────────────
   useEffect(() => {
-    if (!isPinVerified) return;
+    // Immediately stop and tear down timer when PIN is not verified, or during payment_pending or completed
+    if (!isPinVerified || isPaymentPending || isCompleted) return;
 
     // Calculate initial offset from inProgressAt timestamp if available
     const startTime = request?.inProgressAt ? new Date(request.inProgressAt).getTime() : Date.now();
@@ -253,7 +312,7 @@ export default function ActiveRepairPage() {
     const timer = setInterval(updateStopwatch, 1000);
 
     return () => clearInterval(timer);
-  }, [isPinVerified, request?.inProgressAt]);
+  }, [isPinVerified, isPaymentPending, isCompleted, request?.inProgressAt]);
 
   // ── Step 4: Handle Physical Handshake PIN Submission ────────────────────────
   const handleVerifyPin = async (e) => {
@@ -336,57 +395,107 @@ export default function ActiveRepairPage() {
   const approvedPartsSubtotal = approvedParts.reduce((sum, p) => sum + Number(p.price || 0), 0);
 
   // 1. Gross Work Subtotal = Base Labor + Approved Extra Consumables
-  const grossWorkSubtotal = baseLaborCharge + approvedPartsSubtotal;
+  const grossWorkSubtotal = Number((baseLaborCharge + approvedPartsSubtotal).toFixed(2));
 
   // 2. Customer platform fee based on vehicle tier (7% Bike, 8% Scooter, 10% Car, 12% SUV) applied to Gross Subtotal
-  const platformFeeRate = request?.fare?.fareBreakdown?.platformFeeRate || 0.1;
-  const platformFee = Math.round(grossWorkSubtotal * platformFeeRate);
+  const platformFeeRate = request?.fare?.fareBreakdown?.platformFeeRate || 0.07;
+  const platformFee = Number(
+    request?.fare?.fareBreakdown?.platformFee ??
+    (Math.round(grossWorkSubtotal * platformFeeRate * 100) / 100)
+  );
 
   // 3. Taxable Amount = Gross Subtotal + Platform Fee
-  const taxableAmount = grossWorkSubtotal + platformFee;
+  const taxableAmount = Number(
+    request?.fare?.fareBreakdown?.taxableAmount ??
+    (Math.round((grossWorkSubtotal + platformFee) * 100) / 100)
+  );
 
   // 4. Statutory 18% GST on Total Taxable Amount
-  const gstAmount = Math.round(taxableAmount * 0.18);
+  const gstAmount = Number(
+    request?.fare?.fareBreakdown?.gst ??
+    (Math.round(taxableAmount * 0.18 * 100) / 100)
+  );
 
   // 5. Total to Collect from Customer = Taxable Amount + GST
-  const totalAmountToCollect = taxableAmount + gstAmount;
+  const totalAmountToCollect = Number(
+    (request?.status === 'payment_pending' || request?.status === 'completed') && request?.fare?.finalFare
+      ? request.fare.finalFare
+      : request?.fare?.fareBreakdown?.totalFare ??
+        (Math.round((taxableAmount + gstAmount) * 100) / 100)
+  );
 
-  // 6. Mechanic Partner 15% Platform Commission applied to WHOLE Gross Revenue (Base Labor + Approved Extras)
+  // 6. Mechanic Partner 15% Platform Commission applied to LABOR ONLY (RF-FIN-01 Decision 1)
   const mechanicCommissionRate = 0.15;
-  const mechanicCommission = Math.round(grossWorkSubtotal * mechanicCommissionRate);
-  const netPartnerPayout = grossWorkSubtotal - mechanicCommission;
+  const mechanicCommission = Number(
+    request?.fare?.fareBreakdown?.mechanicCommission ??
+    (Math.round(baseLaborCharge * mechanicCommissionRate * 100) / 100)
+  );
+  const netPartnerPayout = Number(
+    request?.fare?.fareBreakdown?.netMechanicPayout ??
+    (Math.round(((baseLaborCharge - mechanicCommission) + approvedPartsSubtotal) * 100) / 100)
+  );
+  const platformRemittance = Math.max(0, Number((totalAmountToCollect - netPartnerPayout).toFixed(2)));
 
   // 7. Extra Parts Pending Approval Check
   const hasPendingParts = parts.some((p) => p.status === 'pending');
   const pendingPartsCount = parts.filter((p) => p.status === 'pending').length;
 
-  // ── Step 6: Complete Job Action ─────────────────────────────────────────────
-  const handleCompleteJob = async () => {
+  // ── Step 6: Finish Repair & Request Settlement Action (Option B) ───────────
+  const handleRequestSettlement = async () => {
     if (isCompleting) return;
 
     try {
       setIsCompleting(true);
       setCompleteError(null);
 
-      const res = await requestAPI.updateStatus(id, 'completed', null, {
+      const res = await requestAPI.updateStatus(id, 'payment_pending', null, {
         laborCharge: baseLaborCharge,
         partsCharge: approvedPartsSubtotal,
         finalFare: totalAmountToCollect,
       });
 
       if (res && res.success) {
-        // Handoff to Statutory Tax Invoice Dossier / Earnings view
-        navigate(`/invoice/${id}`, { replace: true });
+        setRequest((prev) => (prev ? { ...prev, status: 'payment_pending' } : prev));
       } else {
-        setCompleteError(res?.message || 'Failed to complete job. Please try again.');
+        setCompleteError(res?.message || 'Failed to request settlement. Please try again.');
       }
     } catch (err) {
-      console.warn('[ActiveRepairPage] Complete job error:', err);
-      setCompleteError(err.response?.data?.message || err.message || 'Server rejected job completion.');
+      console.warn('[ActiveRepairPage] Request settlement error:', err);
+      setCompleteError(err.response?.data?.message || err.message || 'Server rejected settlement request.');
     } finally {
       setIsCompleting(false);
       setShowCompleteConfirm(false);
     }
+  };
+
+  // ── Step 7: Dual-Handshake Actions (Scenario A & B) ─────────────────────────
+  const handleConfirmCashReceipt = async () => {
+    if (isConfirmingCash || !id) return;
+    try {
+      setIsConfirmingCash(true);
+      setCashConfirmError(null);
+      const res = await requestAPI.confirmPayment(id, 'cash');
+      if (res && res.success && res.request) {
+        setRequest(res.request);
+      } else {
+        setCashConfirmError(res?.message || 'Failed to record cash receipt. Please try again.');
+      }
+    } catch (err) {
+      console.error('[ActiveRepairPage] Confirm cash error:', err);
+      setCashConfirmError(err?.response?.data?.message || err?.message || 'Network error confirming cash receipt.');
+    } finally {
+      setIsConfirmingCash(false);
+    }
+  };
+
+  const handleSwitchToCash = () => {
+    setCustomerPaymentMode('cash');
+    emitPaymentMode(id, 'cash');
+  };
+
+  const handleSwitchToUpi = () => {
+    setCustomerPaymentMode('upi');
+    emitPaymentMode(id, 'upi');
   };
 
   // ── Customer & Incident Metadata ────────────────────────────────────────────
@@ -465,8 +574,130 @@ export default function ActiveRepairPage() {
 
   return (
     <div style={styles.pageWrapper}>
-      {/* ── 1. Top Navigation Bar & Job Status (Matches NavigationPage) ────────── */}
-      <header style={styles.navHeader}>
+      {isCompleted ? (
+        /* ── PHASE 3: Dedicated Shift Completion & Payout Dossier ────── */
+        <div style={styles.completedDossierContainer}>
+          {/* Top Status Header */}
+          <div style={styles.dossierTopHeader}>
+            <div style={styles.dossierHeaderLeft}>
+              <span style={styles.dossierBadgeSettled}>
+                <CheckCircle2 size={13} color="#166534" />
+                <span>SETTLED</span>
+              </span>
+              <span style={styles.dossierJobRef}>Job #{String(id).slice(-6).toUpperCase()}</span>
+            </div>
+            <span style={styles.dossierPartnerName}>{user?.name || customerName}</span>
+          </div>
+
+          {/* Hero Celebration Card */}
+          <div style={styles.heroCelebrationCard}>
+            <div style={styles.celebrationCheckCircle}>
+              <CheckCircle2 size={32} color="#16A34A" />
+            </div>
+            <h2 style={styles.heroCelebrationTitle}>Great Work, Partner!</h2>
+            <p style={styles.heroCelebrationSub}>
+              Roadside assistance completed and payment successfully settled with customer.
+            </p>
+
+            <div style={styles.settlementMethodPill}>
+              {request?.fare?.paymentMethod === 'cash' ? (
+                <>
+                  <Banknote size={15} color="#0F172A" />
+                  <span>Settled via Cash on Spot • ₹{totalAmountToCollect.toFixed(2)}</span>
+                </>
+              ) : (
+                <>
+                  <QrCode size={15} color="#0F172A" />
+                  <span>Settled via Simulated UPI • ₹{totalAmountToCollect.toFixed(2)}</span>
+                </>
+              )}
+            </div>
+
+            {/* Payout Hero Box */}
+            <div style={styles.heroPayoutBox}>
+              <span style={styles.heroPayoutLabel}>YOUR NET TAKE-HOME PAYOUT</span>
+              <div style={styles.heroPayoutValue}>₹{netPartnerPayout.toFixed(2)}</div>
+              <p style={styles.heroPayoutDesc}>
+                {request?.fare?.paymentMethod === 'cash'
+                  ? `You collected ₹${totalAmountToCollect.toFixed(2)} in physical cash notes. Platform remittance of ₹${platformRemittance.toFixed(2)} will be reconciled in your weekly platform settlement ledger.`
+                  : `₹${netPartnerPayout.toFixed(2)} has been credited directly to your RapidFix partner wallet.`}
+              </p>
+            </div>
+          </div>
+
+          {/* Completed Job Summary Card */}
+          <div style={styles.dossierCard}>
+            <div style={styles.dossierCardHeader}>
+              <Car size={16} color="#0F172A" />
+              <h4 style={styles.dossierCardTitle}>Completed Service Summary</h4>
+            </div>
+            <div style={styles.dossierRow}>
+              <span style={styles.dossierLabel}>Serviced Vehicle:</span>
+              <span style={styles.dossierValue}>{vehicleMakeModel} {vehiclePlate ? `(${vehiclePlate})` : ''}</span>
+            </div>
+            <div style={styles.dossierRow}>
+              <span style={styles.dossierLabel}>Breakdown Location:</span>
+              <span style={styles.dossierValue}>{parsedLocation.spot}</span>
+            </div>
+          </div>
+
+          {/* Revenue & Commission Ledger Card */}
+          <div style={styles.dossierCard}>
+            <div style={styles.dossierCardHeader}>
+              <FileText size={16} color="#0F172A" />
+              <h4 style={styles.dossierCardTitle}>Revenue & Payout Breakdown</h4>
+            </div>
+
+            <div style={styles.dossierRow}>
+              <span style={styles.dossierLabel}>Base Labor Charge:</span>
+              <span style={styles.tabularNumber}>₹{baseLaborCharge.toFixed(2)}</span>
+            </div>
+            <div style={styles.dossierRow}>
+              <span style={styles.dossierLabel}>Approved Consumables (100% Pass-Through):</span>
+              <span style={styles.tabularNumber}>+₹{approvedPartsSubtotal.toFixed(2)}</span>
+            </div>
+            <div style={styles.dossierRow}>
+              <span style={styles.dossierLabel}>RapidFix Partner Commission (15% on Labor):</span>
+              <span style={{ color: '#DC2626', ...styles.tabularNumber }}>-₹{mechanicCommission.toFixed(2)}</span>
+            </div>
+            <div style={styles.dossierDivider} />
+            <div style={styles.dossierTotalRow}>
+              <span style={{ color: '#0F172A', fontWeight: '800' }}>Net Partner Take-Home:</span>
+              <span style={{ color: '#0F172A', fontSize: '1.2rem', fontWeight: '900', ...styles.tabularNumber }}>₹{netPartnerPayout.toFixed(2)}</span>
+            </div>
+
+            {request?.fare?.paymentMethod === 'cash' && (
+              <>
+                <div style={styles.dossierDivider} />
+                <div style={styles.dossierRow}>
+                  <span style={styles.dossierLabel}>Physical Cash Collected on Spot:</span>
+                  <span style={{ color: '#16A34A', fontWeight: '700', ...styles.tabularNumber }}>₹{totalAmountToCollect.toFixed(2)}</span>
+                </div>
+                <div style={styles.dossierRow}>
+                  <span style={styles.dossierLabel}>Platform Remittance Owed:</span>
+                  <span style={{ color: '#D97706', fontWeight: '700', ...styles.tabularNumber }}>₹{platformRemittance.toFixed(2)}</span>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Action Links inside Dossier */}
+          <div style={styles.dossierActionsBox}>
+            <button
+              type="button"
+              onClick={() => downloadInvoicePdf(request || id)}
+              style={styles.dossierInvoiceBtn}
+              id="btn-dossier-download-invoice"
+            >
+              <Download size={16} />
+              <span>Download Official IRDAI Tax Invoice (PDF)</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* ── 1. Top Navigation Bar & Job Status (Matches NavigationPage) ────────── */}
+          <header style={styles.navHeader}>
         <div style={styles.headerRow}>
           <Link to={`/mechanic/nav/${id}`} style={styles.backButton} title="Back to Route HUD">
             <ArrowLeft size={18} />
@@ -719,6 +950,124 @@ export default function ActiveRepairPage() {
             )}
           </div>
 
+
+
+          {/* ── Scenario B: Cash Collection & Remittance Shield ─────────────────── */}
+          {isPaymentPending && customerPaymentMode === 'cash' && (
+            <div style={styles.paymentHandshakeCard}>
+              <div style={styles.handshakeHeader}>
+                <div style={styles.handshakeIconWrap}>
+                  <Banknote size={20} color="#0F172A" />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={styles.handshakeEyebrow}>PAYMENT HANDSHAKE</span>
+                    <span style={styles.cashTagBadge}>CASH HANDOVER</span>
+                  </div>
+                  <h4 style={styles.handshakeTitle}>Collect Cash from Customer</h4>
+                </div>
+              </div>
+
+              <div style={styles.handshakeAmountBox}>
+                <span style={styles.handshakeAmountLabel}>Total Currency Notes to Collect</span>
+                <span style={styles.handshakeAmountValue}>₹{totalAmountToCollect.toFixed(2)}</span>
+              </div>
+
+              <div style={styles.cashBreakdownGrid}>
+                <div style={styles.cashBreakdownCol}>
+                  <span style={styles.cashColLabel}>YOUR TAKE-HOME</span>
+                  <span style={styles.cashColValueGreen}>₹{netPartnerPayout.toFixed(2)}</span>
+                  <span style={styles.cashColSub}>Keep in your pocket</span>
+                </div>
+                <div style={styles.cashBreakdownDivider} />
+                <div style={styles.cashBreakdownCol}>
+                  <span style={styles.cashColLabel}>PLATFORM REMITTANCE</span>
+                  <span style={styles.cashColValueAmber}>₹{platformRemittance.toFixed(2)}</span>
+                  <span style={styles.cashColSub}>Weekly ledger offset</span>
+                </div>
+              </div>
+
+              {cashConfirmError && (
+                <div style={{ ...styles.alertError, marginTop: '0.75rem' }}>
+                  <AlertCircle size={15} color="#DC2626" />
+                  <span>{cashConfirmError}</span>
+                </div>
+              )}
+
+              <div style={{ marginTop: '0.85rem', display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  onClick={handleSwitchToUpi}
+                  style={styles.switchModePillBtn}
+                  id="btn-mechanic-switch-upi"
+                >
+                  <ArrowLeftRight size={13} />
+                  <span>Switch to UPI Online</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ── Scenario A: Awaiting Customer UPI Payment ───────────────────────── */}
+          {isPaymentPending && customerPaymentMode === 'upi' && (
+            <div style={styles.paymentHandshakeCard}>
+              <div style={styles.handshakeHeader}>
+                <div style={styles.handshakeIconWrap}>
+                  <QrCode size={20} color="#0F172A" />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={styles.handshakeEyebrow}>PAYMENT HANDSHAKE</span>
+                    <span style={styles.upiTagBadge}>UPI DIGITAL</span>
+                  </div>
+                  <h4 style={styles.handshakeTitle}>Awaiting Customer UPI Payment</h4>
+                </div>
+              </div>
+
+              <div style={styles.handshakeAmountBox}>
+                <span style={styles.handshakeAmountLabel}>Customer Checkout Amount</span>
+                <span style={styles.handshakeAmountValue}>₹{totalAmountToCollect.toFixed(2)}</span>
+              </div>
+
+              <div style={styles.upiPulsingNotice}>
+                <div style={styles.pulsingDot} />
+                <span style={styles.upiPulsingText}>
+                  Customer is scanning dynamic UPI QR / approving simulated payment. This page updates instantly upon clearance.
+                </span>
+              </div>
+
+              <div style={{ marginTop: '0.85rem', display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  onClick={handleSwitchToCash}
+                  style={styles.switchModePillBtn}
+                  id="btn-mechanic-switch-cash"
+                >
+                  <ArrowLeftRight size={13} />
+                  <span>Switch to Cash Collection</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ── Default Awaiting Customer Selection ─────────────────────────────── */}
+          {isPaymentPending && customerPaymentMode !== 'cash' && customerPaymentMode !== 'upi' && (
+            <div style={styles.paymentHandshakeCard}>
+              <div style={styles.handshakeHeader}>
+                <div style={styles.handshakeIconWrap}>
+                  <Clock size={20} color="#64748B" />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <span style={styles.handshakeEyebrow}>PAYMENT HANDSHAKE</span>
+                  <h4 style={styles.handshakeTitle}>Awaiting Customer Payment Choice</h4>
+                </div>
+              </div>
+              <p style={{ fontSize: '0.8rem', color: '#64748B', margin: '0.5rem 0 0' }}>
+                The customer has received the finalized bill of <strong>₹{totalAmountToCollect.toFixed(2)}</strong> and is choosing Cash or UPI.
+              </p>
+            </div>
+          )}
+
           {/* Real-Time Billing Breakdown & Partner Payout Matrix */}
           <div style={styles.billMatrixCard}>
             <h4 style={styles.billMatrixTitle}>Projected Invoice & Settlement Breakdown</h4>
@@ -730,55 +1079,51 @@ export default function ActiveRepairPage() {
             </div>
             <div style={styles.billRow}>
               <span>Base Roadside Labor Fee:</span>
-              <span>₹{baseLaborCharge}</span>
+              <span style={styles.tabularNumber}>₹{baseLaborCharge.toFixed(2)}</span>
             </div>
             <div style={styles.billRow}>
               <span>Approved Consumables / Parts:</span>
-              <span>₹{approvedPartsSubtotal}</span>
+              <span style={styles.tabularNumber}>₹{approvedPartsSubtotal.toFixed(2)}</span>
             </div>
             <div style={styles.billRow}>
               <span>Gross Work Subtotal:</span>
-              <span style={{ fontWeight: '700', color: '#0F172A' }}>₹{grossWorkSubtotal}</span>
+              <span style={{ fontWeight: '700', color: '#0F172A', ...styles.tabularNumber }}>₹{grossWorkSubtotal.toFixed(2)}</span>
             </div>
             <div style={styles.billRow}>
               <span>Platform Tech Fee ({Math.round(platformFeeRate * 100)}% on Gross):</span>
-              <span>₹{platformFee}</span>
+              <span style={styles.tabularNumber}>₹{platformFee.toFixed(2)}</span>
             </div>
             <div style={styles.billRow}>
               <span>Statutory GST (18% on Taxable Total):</span>
-              <span>₹{gstAmount}</span>
+              <span style={styles.tabularNumber}>₹{gstAmount.toFixed(2)}</span>
             </div>
             <div style={styles.billDivider} />
             <div style={styles.billTotalRow}>
               <span>Total to Collect from Customer:</span>
-              <span style={{ color: '#0F172A', fontWeight: '800' }}>₹{totalAmountToCollect}</span>
+              <span style={{ color: '#0F172A', fontWeight: '800', ...styles.tabularNumber }}>₹{totalAmountToCollect.toFixed(2)}</span>
             </div>
 
-            {/* Mechanic Net Take-Home Earnings (15% Commission on Whole Revenue) */}
+            {/* Mechanic Net Take-Home Earnings (15% Commission on Labor Only - Decision 1) */}
             <div style={{ ...styles.billSectionHeader, marginTop: '1.25rem' }}>
               <span>MECHANIC PARTNER NET PAYOUT</span>
-              <span style={styles.payoutTag}>15% RapidFix Commission</span>
+              <span style={styles.payoutTag}>15% on Labor</span>
             </div>
             <div style={styles.billRow}>
               <span>Base Labor Earned:</span>
-              <span>₹{baseLaborCharge}</span>
+              <span style={styles.tabularNumber}>₹{baseLaborCharge.toFixed(2)}</span>
             </div>
             <div style={styles.billRow}>
-              <span>Approved Consumables:</span>
-              <span>+₹{approvedPartsSubtotal}</span>
+              <span>RapidFix Partner Commission (15% on Labor):</span>
+              <span style={{ color: '#DC2626', ...styles.tabularNumber }}>-₹{mechanicCommission.toFixed(2)}</span>
             </div>
             <div style={styles.billRow}>
-              <span>Mechanic Gross Revenue:</span>
-              <span style={{ fontWeight: '700', color: '#0F172A' }}>₹{grossWorkSubtotal}</span>
-            </div>
-            <div style={styles.billRow}>
-              <span>RapidFix Partner Commission (15% on Gross):</span>
-              <span style={{ color: '#DC2626' }}>-₹{mechanicCommission}</span>
+              <span>Approved Consumables (100% Pass-Through):</span>
+              <span style={{ color: '#16A34A', ...styles.tabularNumber }}>+₹{approvedPartsSubtotal.toFixed(2)}</span>
             </div>
             <div style={styles.billDivider} />
             <div style={styles.billTotalRow}>
               <span style={{ color: '#0F172A', fontWeight: '800' }}>Net Partner Take-Home:</span>
-              <span style={{ color: '#0F172A', fontSize: '1.15rem', fontWeight: '800' }}>₹{netPartnerPayout}</span>
+              <span style={{ color: '#0F172A', fontSize: '1.15rem', fontWeight: '800', ...styles.tabularNumber }}>₹{netPartnerPayout.toFixed(2)}</span>
             </div>
           </div>
         </div>
@@ -851,23 +1196,24 @@ export default function ActiveRepairPage() {
         </div>
       )}
 
-      {/* ── Complete Job Confirmation Dialog ─────────────────────────────────── */}
+      {/* ── Finish Repair Confirmation Dialog (Option B) ─────────────────────── */}
       {showCompleteConfirm && (
         <div style={styles.modalOverlay}>
           <div style={styles.confirmModalCard}>
             <CheckCircle2 size={36} color="#16A34A" />
-            <h3 style={styles.confirmModalTitle}>Finish & Finalize Repair?</h3>
+            <h3 style={styles.confirmModalTitle}>Finish Repair & Request Settlement?</h3>
             <p style={styles.confirmModalSubtitle}>
-              Confirm that the vehicle repair is fully complete. An official IRDAI & GST compliant tax invoice of{' '}
-              <strong>₹{totalAmountToCollect}</strong> will be generated.
+              Confirm that the physical vehicle repair is complete. The customer will be prompted to select their demo payment method (Cash or UPI) for{' '}
+              <strong>₹{totalAmountToCollect}</strong>.
             </p>
             <div style={{ display: 'flex', gap: '8px', marginTop: '1rem', width: '100%' }}>
               <button
-                onClick={handleCompleteJob}
+                onClick={handleRequestSettlement}
                 disabled={isCompleting}
                 style={styles.confirmFinalizeBtn}
+                id="btn-confirm-finish-repair"
               >
-                {isCompleting ? 'Finalizing Invoice…' : 'Yes, Complete Repair'}
+                {isCompleting ? 'Requesting Settlement…' : 'Yes, Finish Repair'}
               </button>
               <button
                 onClick={() => setShowCompleteConfirm(false)}
@@ -879,50 +1225,114 @@ export default function ActiveRepairPage() {
           </div>
         </div>
       )}
+        </>
+      )}
 
       {/* ── Bottom Sticky Action Footer ──────────────────────────────────────── */}
       <div style={styles.bottomStickyBar}>
-        {isPinVerified ? (
-          <>
-            {hasPendingParts && (
-              <div style={styles.pendingPartsLockBanner}>
-                <Lock size={14} color="#64748B" style={{ flexShrink: 0 }} />
-                <span>
-                  <strong>Customer Consent Required:</strong> {pendingPartsCount} extra part awaiting customer approval. Customer must Approve or Decline before you can complete the repair.
-                </span>
+        {isCompleted ? (
+          <button
+            type="button"
+            onClick={() => navigate('/mechanic/dashboard', { replace: true })}
+            style={styles.stickyPrimaryBtnFull}
+            id="btn-sticky-next-dispatch"
+          >
+            <Car size={18} />
+            <span>Ready for Next Dispatch</span>
+            <ArrowRight size={17} />
+          </button>
+        ) : isPinVerified ? (
+          isPaymentPending ? (
+            customerPaymentMode === 'cash' ? (
+              <button
+                type="button"
+                onClick={handleConfirmCashReceipt}
+                disabled={isConfirmingCash}
+                style={styles.confirmCashPrimaryBtn}
+                id="btn-confirm-cash-receipt"
+              >
+                {isConfirmingCash ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    <span>Recording Cash Collection…</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 size={18} />
+                    <span>Confirm ₹{totalAmountToCollect.toFixed(2)} Cash Received</span>
+                    <ArrowRight size={17} />
+                  </>
+                )}
+              </button>
+            ) : customerPaymentMode === 'upi' ? (
+              <div style={styles.upiWaitingStickyBar}>
+                <div style={styles.pulsingDot} />
+                <div style={{ textAlign: 'left', flex: 1, minWidth: 0 }}>
+                  <span style={styles.waitingBarTitle}>Awaiting UPI Digital Clearance</span>
+                  <span style={styles.waitingBarSub}>Customer is completing online authorization (₹{totalAmountToCollect.toFixed(2)})</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSwitchToCash}
+                  style={styles.switchModeInlineBtn}
+                  id="btn-sticky-switch-cash"
+                >
+                  <Banknote size={13} />
+                  <span>Cash</span>
+                </button>
               </div>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                if (hasPendingParts) return;
-                setShowCompleteConfirm(true);
-              }}
-              disabled={isCompleting || hasPendingParts}
-              style={{
-                ...styles.completeMainBtn,
-                ...(hasPendingParts ? styles.completeMainBtnBlocked : {}),
-              }}
-              title={
-                hasPendingParts
-                  ? 'Resolve pending customer approval before completing repair'
-                  : 'Complete Repair & Finalize Bill'
-              }
-            >
-              {hasPendingParts ? (
-                <>
-                  <Lock size={18} style={{ flexShrink: 0 }} />
-                  <span>Waiting for Customer Approval ({pendingPartsCount} Pending)</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 size={19} style={{ flexShrink: 0 }} />
-                  <span>Complete Repair & Finalize Bill</span>
-                  <ArrowRight size={18} style={{ flexShrink: 0 }} />
-                </>
+            ) : (
+              <div style={styles.waitingSettlementBar}>
+                <Clock size={16} color="#64748B" />
+                <div style={{ textAlign: 'left', flex: 1, minWidth: 0 }}>
+                  <span style={styles.waitingBarTitle}>Awaiting Customer Payment Choice</span>
+                  <span style={styles.waitingBarSub}>Customer is reviewing ₹{totalAmountToCollect.toFixed(2)} bill on their device</span>
+                </div>
+              </div>
+            )
+          ) : (
+            <>
+              {hasPendingParts && (
+                <div style={styles.pendingPartsLockBanner}>
+                  <Lock size={14} color="#64748B" style={{ flexShrink: 0 }} />
+                  <span>
+                    <strong>Customer Consent Required:</strong> {pendingPartsCount} extra part awaiting customer approval. Customer must Approve or Decline before you can complete the repair.
+                  </span>
+                </div>
               )}
-            </button>
-          </>
+              <button
+                type="button"
+                onClick={() => {
+                  if (hasPendingParts) return;
+                  setShowCompleteConfirm(true);
+                }}
+                disabled={isCompleting || hasPendingParts}
+                style={{
+                  ...styles.completeMainBtn,
+                  ...(hasPendingParts ? styles.completeMainBtnBlocked : {}),
+                }}
+                title={
+                  hasPendingParts
+                    ? 'Resolve pending customer approval before completing repair'
+                    : 'Finish Repair & Request Settlement'
+                }
+                id="btn-finish-repair-request-settlement"
+              >
+                {hasPendingParts ? (
+                  <>
+                    <Lock size={18} style={{ flexShrink: 0 }} />
+                    <span>Waiting for Customer Approval ({pendingPartsCount} Pending)</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 size={19} style={{ flexShrink: 0 }} />
+                    <span>Finish Repair & Request Settlement</span>
+                    <ArrowRight size={18} style={{ flexShrink: 0 }} />
+                  </>
+                )}
+              </button>
+            </>
+          )
         ) : (
           <Link to={`/mechanic/nav/${id}`} style={styles.backToNavBtn}>
             <ArrowLeft size={16} />
@@ -944,7 +1354,7 @@ const styles = {
     display: 'flex',
     flexDirection: 'column',
     backgroundColor: 'var(--canvas, #F8FAFC)',
-    paddingBottom: '105px',
+    paddingBottom: '160px',
     boxSizing: 'border-box',
     overflowX: 'hidden',
   },
@@ -1845,5 +2255,651 @@ const styles = {
     fontWeight: '600',
     fontSize: '0.85rem',
     cursor: 'pointer',
+  },
+  awaitingPaymentCard: {
+    backgroundColor: '#FFFBEB',
+    border: '1.5px solid #FDE68A',
+    borderRadius: '14px',
+    padding: '1rem',
+    marginBottom: '1rem',
+  },
+  awaitingPaymentTitle: {
+    fontSize: '0.88rem',
+    fontWeight: '800',
+    color: '#92400E',
+    margin: '0 0 0.25rem',
+  },
+  awaitingPaymentSub: {
+    fontSize: '0.78rem',
+    color: '#B45309',
+    lineHeight: '1.4',
+    margin: 0,
+  },
+  waitingSettlementBar: {
+    flex: 1,
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.65rem',
+    padding: '0.85rem 1rem',
+    backgroundColor: '#FEF3C7',
+    border: '1px solid #FDE68A',
+    borderRadius: '12px',
+    color: '#92400E',
+  },
+  waitingBarTitle: {
+    display: 'block',
+    fontSize: '0.85rem',
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  waitingBarSub: {
+    display: 'block',
+    fontSize: '0.72rem',
+    color: '#B45309',
+    marginTop: '0.1rem',
+  },
+  completedCelebrationCard: {
+    backgroundColor: '#FFFFFF',
+    border: '1.5px solid #BBF7D0',
+    borderRadius: '16px',
+    padding: '1.25rem',
+    marginBottom: '1rem',
+    boxShadow: '0 4px 16px rgba(22, 163, 74, 0.08)',
+  },
+  celebrationHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    marginBottom: '0.75rem',
+  },
+  celebrationBadge: {
+    width: '42px',
+    height: '42px',
+    borderRadius: '12px',
+    backgroundColor: '#DCFCE7',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  celebrationEyebrow: {
+    display: 'block',
+    fontSize: '0.675rem',
+    fontWeight: '800',
+    color: '#16A34A',
+    letterSpacing: '0.06em',
+  },
+  celebrationTitle: {
+    fontSize: '1.1rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    margin: 0,
+  },
+  paymentMethodSettledBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '0.35rem 0.65rem',
+    backgroundColor: '#F0FDF4',
+    border: '1px solid #BBF7D0',
+    borderRadius: '8px',
+    fontSize: '0.78rem',
+    fontWeight: '700',
+    color: '#166534',
+    marginBottom: '0.85rem',
+  },
+  earningsSummaryBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: '12px',
+    border: '1px solid #E2E8F0',
+    padding: '0.85rem 1rem',
+    marginBottom: '1rem',
+  },
+  earningsSummaryHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: '0.35rem',
+  },
+  earningsSummaryTitle: {
+    fontSize: '0.85rem',
+    fontWeight: '700',
+    color: '#475569',
+  },
+  earningsSummaryAmount: {
+    fontSize: '1.35rem',
+    fontWeight: '900',
+    color: '#16A34A',
+  },
+  earningsSummaryNote: {
+    fontSize: '0.75rem',
+    color: '#64748B',
+    lineHeight: '1.4',
+    margin: 0,
+  },
+  celebrationActionsRow: {
+    display: 'flex',
+    gap: '8px',
+    marginTop: '0.5rem',
+  },
+  viewInvoiceBtn: {
+    flex: 1,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    padding: '0.75rem',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #CBD5E1',
+    borderRadius: '12px',
+    color: '#0F172A',
+    fontWeight: '700',
+    fontSize: '0.825rem',
+    textDecoration: 'none',
+  },
+  readyNextDispatchBtn: {
+    flex: 1.2,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    padding: '0.75rem',
+    backgroundColor: '#0F172A',
+    border: 'none',
+    borderRadius: '12px',
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: '0.825rem',
+    cursor: 'pointer',
+  },
+  cashRemittanceCard: {
+    backgroundColor: '#F0FDF4',
+    border: '1.5px solid #86EFAC',
+    borderRadius: '16px',
+    padding: '1.15rem',
+    marginBottom: '1rem',
+    boxShadow: '0 4px 14px rgba(22, 163, 74, 0.06)',
+  },
+  cashIconWrap: {
+    width: '42px',
+    height: '42px',
+    borderRadius: '12px',
+    backgroundColor: '#DCFCE7',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  cashCardTitle: {
+    fontSize: '0.95rem',
+    fontWeight: '800',
+    color: '#14532D',
+    margin: 0,
+  },
+  cashTag: {
+    fontSize: '0.625rem',
+    fontWeight: '800',
+    letterSpacing: '0.05em',
+    color: '#16A34A',
+    backgroundColor: '#DCFCE7',
+    padding: '0.15rem 0.45rem',
+    borderRadius: '6px',
+  },
+  cashCardSub: {
+    fontSize: '0.78rem',
+    color: '#166534',
+    lineHeight: '1.4',
+    margin: '0.25rem 0 0',
+  },
+  cashBreakdownGrid: {
+    display: 'grid',
+    gridTemplateColumns: '1fr auto 1fr',
+    alignItems: 'center',
+    gap: '0.75rem',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #BBF7D0',
+    borderRadius: '12px',
+    padding: '0.75rem 0.85rem',
+    marginTop: '0.85rem',
+  },
+  cashBreakdownCol: {
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  cashColLabel: {
+    fontSize: '0.65rem',
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: '0.04em',
+  },
+  cashColValueGreen: {
+    fontSize: '1.15rem',
+    fontWeight: '900',
+    color: '#16A34A',
+    margin: '0.1rem 0',
+  },
+  cashColValueAmber: {
+    fontSize: '1.15rem',
+    fontWeight: '900',
+    color: '#D97706',
+    margin: '0.1rem 0',
+  },
+  cashColSub: {
+    fontSize: '0.675rem',
+    color: '#94A3B8',
+  },
+  cashBreakdownDivider: {
+    width: '1px',
+    height: '36px',
+    backgroundColor: '#E2E8F0',
+  },
+  tabularNumber: {
+    whiteSpace: 'nowrap',
+    fontVariantNumeric: 'tabular-nums',
+  },
+  paymentHandshakeCard: {
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    borderRadius: '16px',
+    padding: '1.15rem',
+    marginBottom: '1rem',
+    boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
+  },
+  handshakeHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    marginBottom: '0.85rem',
+  },
+  handshakeIconWrap: {
+    width: '38px',
+    height: '38px',
+    borderRadius: '10px',
+    backgroundColor: '#F1F5F9',
+    border: '1px solid #E2E8F0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  handshakeEyebrow: {
+    fontSize: '0.625rem',
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: '0.06em',
+  },
+  handshakeTitle: {
+    fontSize: '0.95rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    margin: '0.15rem 0 0',
+  },
+  cashTagBadge: {
+    fontSize: '0.625rem',
+    fontWeight: '800',
+    letterSpacing: '0.04em',
+    color: '#0F172A',
+    backgroundColor: '#F1F5F9',
+    border: '1px solid #E2E8F0',
+    padding: '0.15rem 0.45rem',
+    borderRadius: '6px',
+  },
+  upiTagBadge: {
+    fontSize: '0.625rem',
+    fontWeight: '800',
+    letterSpacing: '0.04em',
+    color: '#0F172A',
+    backgroundColor: '#F1F5F9',
+    border: '1px solid #E2E8F0',
+    padding: '0.15rem 0.45rem',
+    borderRadius: '6px',
+  },
+  handshakeAmountBox: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: '0.65rem 0.85rem',
+    backgroundColor: '#F8FAFC',
+    border: '1px solid #E2E8F0',
+    borderRadius: '10px',
+    marginBottom: '0.85rem',
+  },
+  handshakeAmountLabel: {
+    fontSize: '0.75rem',
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  handshakeAmountValue: {
+    fontSize: '1.2rem',
+    fontWeight: '900',
+    color: '#0F172A',
+    fontVariantNumeric: 'tabular-nums',
+  },
+  upiPulsingNotice: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.65rem',
+    padding: '0.75rem',
+    backgroundColor: '#F8FAFC',
+    border: '1px solid #E2E8F0',
+    borderRadius: '10px',
+  },
+  pulsingDot: {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    backgroundColor: '#D97706',
+    boxShadow: '0 0 0 3px rgba(217, 119, 6, 0.2)',
+    flexShrink: 0,
+  },
+  upiPulsingText: {
+    fontSize: '0.75rem',
+    color: '#475569',
+    lineHeight: '1.4',
+  },
+  switchModePillBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    padding: '0.45rem 0.75rem',
+    backgroundColor: '#F8FAFC',
+    border: '1px solid #CBD5E1',
+    borderRadius: '8px',
+    fontSize: '0.75rem',
+    fontWeight: '700',
+    color: '#0F172A',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
+  },
+  upiWaitingStickyBar: {
+    flex: 1,
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.65rem',
+    padding: '0.65rem 0.85rem',
+    backgroundColor: '#0F172A',
+    borderRadius: '12px',
+    color: '#FFFFFF',
+  },
+  switchModeInlineBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '4px',
+    padding: '0.4rem 0.65rem',
+    backgroundColor: '#1E293B',
+    border: '1px solid #334155',
+    borderRadius: '8px',
+    color: '#FFFFFF',
+    fontSize: '0.72rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+  },
+  confirmCashPrimaryBtn: {
+    width: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '8px',
+    padding: '0.85rem 1.25rem',
+    backgroundColor: '#0F172A',
+    color: '#FFFFFF',
+    border: 'none',
+    borderRadius: '12px',
+    fontSize: '0.88rem',
+    fontWeight: '800',
+    cursor: 'pointer',
+    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.2)',
+  },
+  stickySecondaryBtn: {
+    flex: 1,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    padding: '0.85rem',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #CBD5E1',
+    borderRadius: '12px',
+    color: '#0F172A',
+    fontWeight: '700',
+    fontSize: '0.85rem',
+    textDecoration: 'none',
+    boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+  },
+  stickyPrimaryBtn: {
+    flex: 1.3,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    padding: '0.85rem',
+    backgroundColor: '#0F172A',
+    border: 'none',
+    borderRadius: '12px',
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: '0.85rem',
+    cursor: 'pointer',
+    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.2)',
+  },
+  // ── Solution 1: Shift Completion & Payout Dossier Styles ────────────────────
+  completedDossierContainer: {
+    width: '100%',
+    maxWidth: '480px',
+    margin: '0 auto',
+    padding: '1rem',
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.85rem',
+  },
+  dossierTopHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: '0.5rem 0.25rem',
+  },
+  dossierHeaderLeft: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+  },
+  dossierBadgeSettled: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    padding: '0.2rem 0.55rem',
+    backgroundColor: '#DCFCE7',
+    border: '1px solid #BBF7D0',
+    borderRadius: '6px',
+    fontSize: '0.7rem',
+    fontWeight: '800',
+    color: '#166534',
+    letterSpacing: '0.04em',
+  },
+  dossierJobRef: {
+    fontSize: '0.8rem',
+    fontWeight: '700',
+    color: '#64748B',
+    fontVariantNumeric: 'tabular-nums',
+  },
+  dossierPartnerName: {
+    fontSize: '0.85rem',
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  heroCelebrationCard: {
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    borderRadius: '16px',
+    padding: '1.5rem 1.25rem',
+    textAlign: 'center',
+    boxShadow: '0 2px 12px rgba(15, 23, 42, 0.04)',
+    boxSizing: 'border-box',
+  },
+  celebrationCheckCircle: {
+    width: '56px',
+    height: '56px',
+    borderRadius: '50%',
+    backgroundColor: '#DCFCE7',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    margin: '0 auto 0.85rem',
+    boxShadow: '0 0 0 6px rgba(220, 252, 231, 0.4)',
+  },
+  heroCelebrationTitle: {
+    fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+    fontSize: '1.35rem',
+    fontWeight: '900',
+    color: '#0F172A',
+    margin: '0 0 0.35rem',
+    letterSpacing: '-0.02em',
+  },
+  heroCelebrationSub: {
+    fontSize: '0.825rem',
+    color: '#64748B',
+    lineHeight: '1.45',
+    margin: '0 0 1rem',
+  },
+  settlementMethodPill: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '0.35rem 0.75rem',
+    backgroundColor: '#F8FAFC',
+    border: '1px solid #E2E8F0',
+    borderRadius: '20px',
+    fontSize: '0.78rem',
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: '1.25rem',
+  },
+  heroPayoutBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: '14px',
+    border: '1px solid #E2E8F0',
+    padding: '1.15rem 1rem',
+    textAlign: 'center',
+  },
+  heroPayoutLabel: {
+    display: 'block',
+    fontSize: '0.7rem',
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: '0.06em',
+    marginBottom: '0.35rem',
+  },
+  heroPayoutValue: {
+    fontSize: '2rem',
+    fontWeight: '900',
+    color: '#16A34A',
+    fontVariantNumeric: 'tabular-nums',
+    letterSpacing: '-0.03em',
+    lineHeight: '1.1',
+    marginBottom: '0.5rem',
+  },
+  heroPayoutDesc: {
+    fontSize: '0.75rem',
+    color: '#64748B',
+    lineHeight: '1.4',
+    margin: 0,
+  },
+  dossierCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: '14px',
+    border: '1px solid #E2E8F0',
+    padding: '1rem',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+    boxSizing: 'border-box',
+  },
+  dossierCardHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    marginBottom: '0.85rem',
+    paddingBottom: '0.45rem',
+    borderBottom: '1px solid #F1F5F9',
+  },
+  dossierCardTitle: {
+    fontSize: '0.85rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    margin: 0,
+    letterSpacing: '-0.01em',
+  },
+  dossierRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    fontSize: '0.825rem',
+    color: '#475569',
+    marginBottom: '0.45rem',
+  },
+  dossierLabel: {
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  dossierValue: {
+    color: '#0F172A',
+    fontWeight: '700',
+  },
+  dossierDivider: {
+    height: '1px',
+    backgroundColor: '#E2E8F0',
+    margin: '0.65rem 0',
+  },
+  dossierTotalRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    fontSize: '0.95rem',
+    fontWeight: '800',
+    color: '#0F172A',
+    paddingTop: '0.2rem',
+  },
+  dossierActionsBox: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+    marginTop: '0.25rem',
+  },
+  dossierInvoiceBtn: {
+    width: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '8px',
+    padding: '0.85rem',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #CBD5E1',
+    borderRadius: '12px',
+    color: '#0F172A',
+    fontWeight: '700',
+    fontSize: '0.85rem',
+    cursor: 'pointer',
+    textDecoration: 'none',
+    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.03)',
+    transition: 'background-color 0.15s ease',
+  },
+  stickyPrimaryBtnFull: {
+    width: '100%',
+    minHeight: '48px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '8px',
+    padding: '0.85rem 1.25rem',
+    backgroundColor: '#0F172A',
+    border: 'none',
+    borderRadius: '12px',
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: '0.925rem',
+    fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+    cursor: 'pointer',
+    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.22)',
+    boxSizing: 'border-box',
+    transition: 'all 0.15s ease',
   },
 };

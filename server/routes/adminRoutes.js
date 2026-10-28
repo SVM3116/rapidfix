@@ -35,6 +35,7 @@ const {
   getAllMechanics,
   toggleMechanicSuspension,
   getFinancialLedger,
+  recordSettlementRemittance,
 } = require('../controllers/adminController');
 
 // ── Global Admin Route Protection ────────────────────────────────────────────
@@ -52,6 +53,7 @@ router.get('/dispatches', getAllDispatches);
 router.get('/mechanics', getAllMechanics);
 router.patch('/mechanics/:id/suspend', toggleMechanicSuspension);
 router.get('/financials', getFinancialLedger);
+router.patch('/requests/:id/settlement', recordSettlementRemittance);
 
 module.exports = router;
 

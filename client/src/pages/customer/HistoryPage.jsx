@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { userAPI, requestAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { downloadInvoicePdf } from '../../utils/generateInvoicePdf';
 import CustomSelect from '../../components/ui/CustomSelect';
 import AlertModal from '../../components/ui/AlertModal';
 import Input from '../../components/ui/Input';
@@ -500,7 +501,11 @@ export default function HistoryPage() {
           ) : (
             <div style={styles.timelineList}>
               {filteredHistory.map((item) => {
-                const finalAmt = (item.fare && (item.fare.finalFare ?? item.fare.totalFare ?? item.fare.estimatedFare)) || 0;
+                const finalAmt = (item.fare && (
+                  (item.fare.finalFare && Number(item.fare.finalFare) > 0)
+                    ? Number(item.fare.finalFare)
+                    : (item.fare.estimatedFare || item.fare.totalFare || 0)
+                )) || 0;
                 const statusColor =
                   item.status === 'completed' ? '#16A34A' :
                     item.status === 'cancelled' ? '#DC2626' : '#D97706';
@@ -578,14 +583,15 @@ export default function HistoryPage() {
                     {/* Right: Actions */}
                     <div style={styles.timelineRightCol}>
                       {item.status === 'completed' ? (
-                        <Link
-                          to={`/invoice/${item._id}`}
+                        <button
+                          type="button"
+                          onClick={() => downloadInvoicePdf(item)}
                           style={styles.invoiceActionBtn}
-                          title="View statutory IRDAI GST Tax Invoice"
+                          title="Download statutory IRDAI GST Tax Invoice (PDF)"
                         >
                           <FileText size={15} />
-                          <span>Download Invoice</span>
-                        </Link>
+                          <span>Download Invoice (PDF)</span>
+                        </button>
                       ) : (
                         <span style={styles.invoiceUnavailableNote}>
                           Invoice upon completion
@@ -1215,6 +1221,8 @@ const styles = {
     gap: '0.45rem',
     backgroundColor: '#0F172A',
     color: '#FFFFFF',
+    border: 'none',
+    cursor: 'pointer',
     textDecoration: 'none',
     fontSize: '0.8rem',
     fontWeight: '600',

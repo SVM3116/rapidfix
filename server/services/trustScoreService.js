@@ -229,6 +229,29 @@ const processJobRating = async ({ serviceRequestId, userId, ratings, io }) => {
     comment: reviewText,
     ratedAt: new Date(),
   };
+
+  // Optional: Record customer tip / gratuity if provided (RF-FIN-01 Decision 1: 100% Pass-Through)
+  let tipAmount = 0;
+  if (ratings.tip !== undefined && ratings.tip !== null) {
+    tipAmount = Math.max(0, Number(ratings.tip) || 0);
+    if (!serviceRequest.fare) serviceRequest.fare = {};
+    if (!serviceRequest.fare.fareBreakdown) serviceRequest.fare.fareBreakdown = {};
+
+    const previousTip = Number(serviceRequest.fare.fareBreakdown.tip || 0);
+    const deltaTip = Math.round((tipAmount - previousTip) * 100) / 100;
+
+    if (deltaTip !== 0) {
+      serviceRequest.fare.fareBreakdown.tip = tipAmount;
+      serviceRequest.fare.finalFare = Math.round(((Number(serviceRequest.fare.finalFare) || 0) + deltaTip) * 100) / 100;
+      serviceRequest.fare.fareBreakdown.netMechanicPayout = Math.round(((Number(serviceRequest.fare.fareBreakdown.netMechanicPayout) || 0) + deltaTip) * 100) / 100;
+
+      // In cash settlement, cash collected increases by tip, but remittance obligation is unchanged (100% partner retainment)
+      if (serviceRequest.fare.paymentMethod === 'cash') {
+        serviceRequest.fare.cashCollected = Math.round(((Number(serviceRequest.fare.cashCollected) || 0) + deltaTip) * 100) / 100;
+      }
+    }
+  }
+
   await serviceRequest.save();
 
   // ── Step 6: Recalculate Mechanic's Embedded Trust Profile & Tier ────────────
@@ -246,6 +269,7 @@ const processJobRating = async ({ serviceRequestId, userId, ratings, io }) => {
       newRating: overall,
       trustSummary: updatedTrustSummary,
       review: reviewText,
+      tip: tipAmount,
     });
   }
 

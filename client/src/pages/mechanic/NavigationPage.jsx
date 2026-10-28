@@ -260,9 +260,9 @@ export default function NavigationPage() {
           return;
         }
 
-        // If request is already completed, inform and route accordingly
+        // If request is already completed, inform and route to completion dossier
         if (reqData.status === 'completed') {
-          navigate(`/invoice/${id}`, { replace: true });
+          navigate(`/mechanic/job/${id}`, { replace: true });
           return;
         }
 

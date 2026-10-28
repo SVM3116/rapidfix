@@ -38,6 +38,7 @@ const { uploadRequestMedia } = require('../middleware/uploadMiddleware');
 const {
   validateCreateRequest,
   validateUpdateStatus,
+  validateConfirmPayment,
   validateRateRequest,
 } = require('../middleware/validationMiddleware');
 
@@ -46,6 +47,7 @@ const {
   createRequest,
   getRequestById,
   updateRequestStatus,
+  confirmCustomerPayment,
   acceptRequest,
   declineRequest,
   getActiveRequest,
@@ -115,16 +117,27 @@ router.post('/:id/decline', protect, statusLimiter, declineRequest);
 
 /**
  * PATCH /api/requests/:id/status
- * Transitions request status (accepted, en_route, arrived, in_progress, completed, cancelled)
+ * Transitions request status (accepted, en_route, arrived, in_progress, payment_pending, completed, cancelled)
  * and validates the 4-digit physical arrival OTP.
  */
 router.patch('/:id/status', protect, statusLimiter, validateUpdateStatus, updateRequestStatus);
 
 /**
- * POST /api/requests/:id/rate (Day 10)
- * Submits multi-dimensional customer rating and review for a completed job.
+ * PATCH & POST /api/requests/:id/confirm-payment (Option B Academic Simulation)
+ * Customer confirms simulated payment (Cash or UPI) for a payment_pending request.
+ * Transitions status to completed, releases mechanic, and finalizes IRDAI tax invoice.
+ */
+router.patch('/:id/confirm-payment', protect, statusLimiter, validateConfirmPayment, confirmCustomerPayment);
+router.post('/:id/confirm-payment', protect, statusLimiter, validateConfirmPayment, confirmCustomerPayment);
+
+/**
+ * POST /api/requests/:id/rate (Day 10 & Day 35)
+ * Submits multi-dimensional customer rating, review, and optional tip for a completed job.
  * Automatically recalculates the mechanic's lifetime trust score and badge tier.
  */
+router.post('/:id/rate', protect, validateRateRequest, rateRequest);
+router.patch('/:id/rate', protect, validateRateRequest, rateRequest);
+
 /**
  * POST /api/requests/:id/parts
  * Adds a consumable part with pending customer approval.

@@ -396,6 +396,44 @@ export const unsubscribeFromPartApproval = ({ onRequested, onResolved }) => {
   }
 };
 
+/**
+ * Emits the customer's selected payment mode ('upi' | 'cash') to the request room.
+ */
+export const emitPaymentMode = (requestId, paymentMethod) => {
+  const socket = getSocket();
+  if (socket) {
+    socket.emit('customer_select_payment_mode', { requestId, paymentMethod });
+  }
+};
+
+/**
+ * Subscribes to real-time payment mode updates in the request room.
+ */
+export const subscribeToPaymentMode = (callback) => {
+  const socket = getSocket();
+  if (!socket) return () => {};
+  socket.on('payment_mode_selected', callback);
+  return () => {
+    if (socketInstance) {
+      socketInstance.off('payment_mode_selected', callback);
+    }
+  };
+};
+
+/**
+ * Subscribes to real-time payment confirmation events.
+ */
+export const subscribeToPaymentConfirmed = (callback) => {
+  const socket = getSocket();
+  if (!socket) return () => {};
+  socket.on('payment_confirmed', callback);
+  return () => {
+    if (socketInstance) {
+      socketInstance.off('payment_confirmed', callback);
+    }
+  };
+};
+
 export default {
   getSocket,
   connectSocket,
@@ -413,4 +451,6 @@ export default {
   unsubscribeFromDispatchClaimed,
   subscribeToPartApproval,
   unsubscribeFromPartApproval,
+  subscribeToPaymentMode,
+  subscribeToPaymentConfirmed,
 };
