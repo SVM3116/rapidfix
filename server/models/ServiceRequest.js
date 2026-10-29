@@ -749,6 +749,18 @@ const ServiceRequestSchema = new mongoose.Schema(
       // Example: "request_64abc123xyz"
       // All events for this job (location updates, status changes) go to this room
     },
+
+    // ── SECTION 14: ADMIN & AUDIT LOGS ─────────────────────────────────────────
+    adminNotes: [
+      {
+        action: { type: String, required: true },
+        performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        previousMechanicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Mechanic' },
+        newMechanicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Mechanic' },
+        reason: { type: String },
+        timestamp: { type: Date, default: Date.now },
+      },
+    ],
   },
 
   { timestamps: true }

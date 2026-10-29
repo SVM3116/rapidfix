@@ -723,6 +723,18 @@ export const adminAPI = {
   recordSettlement: async (requestId, data) => {
     const res = await api.patch(`/admin/requests/${requestId}/settlement`, data);
     return res.data;
+  },
+
+  /**
+   * Performs privileged emergency reassignment of an active roadside dispatch.
+   *
+   * @param {string} requestId - ServiceRequest ID
+   * @param {Object} data - { targetMechanicId, reason }
+   * @returns {Promise<{success: boolean, message: string, request: Object}>}
+   */
+  reassignDispatch: async (requestId, data) => {
+    const res = await api.patch(`/admin/requests/${requestId}/reassign`, data);
+    return res.data;
   }
 };
 

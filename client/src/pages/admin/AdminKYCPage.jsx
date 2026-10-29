@@ -75,6 +75,8 @@ export default function AdminKYCPage({ isEmbedded = false }) {
   const [rejectionReason, setRejectionReason] = useState('');
   const [isProcessingDecision, setIsProcessingDecision] = useState(false);
   const [decisionFeedback, setDecisionFeedback] = useState(null);
+  const [activeKycTab, setActiveKycTab] = useState('pending'); // 'pending' | 'approved' | 'rejected'
+  const [counts, setCounts] = useState({ pending: 0, approved: 0, rejected: 0 });
 
   /**
    * Fetch pending mechanics queue from backend
@@ -83,31 +85,45 @@ export default function AdminKYCPage({ isEmbedded = false }) {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await adminAPI.getPendingMechanics(1, 50);
-      if (res && res.success) {
-        const list = res.mechanics || [];
-        setMechanics(list);
+      const [pendingRes, approvedRes, rejectedRes] = await Promise.all([
+        adminAPI.getPendingMechanics(1, 100).catch(() => ({ mechanics: [] })),
+        adminAPI.getAllMechanics({ status: 'approved', limit: 100 }).catch(() => ({ mechanics: [] })),
+        adminAPI.getAllMechanics({ status: 'rejected', limit: 100 }).catch(() => ({ mechanics: [] })),
+      ]);
 
-        // Retain or select first mechanic if none selected
-        if (list.length > 0) {
-          setSelectedMechanic((prev) => {
-            if (!prev) return list[0];
-            const updated = list.find((m) => m._id === prev._id);
-            return updated || list[0];
-          });
-        } else {
-          setSelectedMechanic(null);
-        }
+      const pendingList = pendingRes.mechanics || [];
+      const approvedList = approvedRes.mechanics || [];
+      const rejectedList = rejectedRes.mechanics || [];
+
+      setCounts({
+        pending: pendingList.length,
+        approved: approvedList.length,
+        rejected: rejectedList.length,
+      });
+
+      let currentList = [];
+      if (activeKycTab === 'pending') currentList = pendingList;
+      else if (activeKycTab === 'approved') currentList = approvedList;
+      else if (activeKycTab === 'rejected') currentList = rejectedList;
+
+      setMechanics(currentList);
+
+      if (currentList.length > 0) {
+        setSelectedMechanic((prev) => {
+          if (!prev) return currentList[0];
+          const updated = currentList.find((m) => m._id === prev._id);
+          return updated || currentList[0];
+        });
       } else {
-        throw new Error(res?.message || 'Failed to retrieve pending mechanics queue.');
+        setSelectedMechanic(null);
       }
     } catch (err) {
-      console.error('Pending queue fetch error:', err);
+      console.error('KYC queue fetch error:', err);
       setError(err.response?.data?.message || err.message || 'Unable to connect to verification queue.');
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [activeKycTab]);
 
   useEffect(() => {
     loadPendingQueue();
@@ -121,6 +137,7 @@ export default function AdminKYCPage({ isEmbedded = false }) {
     const q = searchQuery.toLowerCase();
     const name = (m.name || '').toLowerCase();
     const phone = (m.phone || '').toLowerCase();
+    const shop = (m.workshopName || m.shopName || '').toLowerCase();
     const address = (m.shopAddress || m.address || '').toLowerCase();
     return name.includes(q) || phone.includes(q) || shop.includes(q) || address.includes(q);
   });
@@ -206,7 +223,7 @@ export default function AdminKYCPage({ isEmbedded = false }) {
 
   return (
     <div className={isEmbedded ? "" : "responsive-page-container"} style={isEmbedded ? { width: '100%' } : styles.pageWrapper}>
-      <div style={{ maxWidth: '1160px', margin: '0 auto', width: '100%' }}>
+      <div style={{ width: '100%', margin: 0 }}>
         {/* Header Bar */}
         <div className="responsive-card" style={styles.headerCard}>
           <div style={styles.headerRow}>
@@ -262,6 +279,75 @@ export default function AdminKYCPage({ isEmbedded = false }) {
           </div>
         )}
 
+        {/* Tri-State Queue Mode Selector */}
+        <div style={{ display: 'flex', gap: '0.65rem', margin: '0.85rem 0', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setActiveKycTab('pending')}
+            style={{
+              padding: '0.55rem 1rem',
+              borderRadius: '8px',
+              fontSize: '0.85rem',
+              fontWeight: '700',
+              border: '1px solid',
+              borderColor: activeKycTab === 'pending' ? '#D97706' : '#E2E8F0',
+              backgroundColor: activeKycTab === 'pending' ? '#FEF3C7' : '#FFFFFF',
+              color: activeKycTab === 'pending' ? '#92400E' : '#475569',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
+            <Clock size={15} color={activeKycTab === 'pending' ? '#92400E' : '#64748B'} />
+            <span>Pending Review ({counts.pending})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveKycTab('approved')}
+            style={{
+              padding: '0.55rem 1rem',
+              borderRadius: '8px',
+              fontSize: '0.85rem',
+              fontWeight: '700',
+              border: '1px solid',
+              borderColor: activeKycTab === 'approved' ? '#16A34A' : '#E2E8F0',
+              backgroundColor: activeKycTab === 'approved' ? '#DCFCE7' : '#FFFFFF',
+              color: activeKycTab === 'approved' ? '#166534' : '#475569',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
+            <ShieldCheck size={15} color={activeKycTab === 'approved' ? '#166534' : '#64748B'} />
+            <span>Approved Fleet ({counts.approved})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveKycTab('rejected')}
+            style={{
+              padding: '0.55rem 1rem',
+              borderRadius: '8px',
+              fontSize: '0.85rem',
+              fontWeight: '700',
+              border: '1px solid',
+              borderColor: activeKycTab === 'rejected' ? '#DC2626' : '#E2E8F0',
+              backgroundColor: activeKycTab === 'rejected' ? '#FEF2F2' : '#FFFFFF',
+              color: activeKycTab === 'rejected' ? '#991B1B' : '#475569',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
+            <XCircle size={15} color={activeKycTab === 'rejected' ? '#991B1B' : '#64748B'} />
+            <span>Rejected / Incomplete ({counts.rejected})</span>
+          </button>
+        </div>
+
         {/* Workstation 2-Column Layout (Queue List on Left, Detail Inspector on Right) */}
         <div style={styles.workstationGrid}>
           {/* ─── LEFT COLUMN: PENDING APPLICANTS QUEUE ──────────────────────── */}
@@ -316,7 +402,13 @@ export default function AdminKYCPage({ isEmbedded = false }) {
                     >
                       <div style={styles.queueItemHeader}>
                         <h4 style={styles.applicantName}>{m.name || 'Unnamed Partner'}</h4>
-                        <span style={styles.pendingChip}>Pending</span>
+                        <span style={{
+                          ...styles.pendingChip,
+                          backgroundColor: m.verificationStatus === 'approved' ? '#DCFCE7' : m.verificationStatus === 'rejected' ? '#FEF2F2' : '#FEF3C7',
+                          color: m.verificationStatus === 'approved' ? '#166534' : m.verificationStatus === 'rejected' ? '#991B1B' : '#92400E',
+                        }}>
+                          {m.verificationStatus ? m.verificationStatus.toUpperCase() : 'PENDING'}
+                        </span>
                       </div>
 
                       <div style={styles.queueItemDetails}>
@@ -347,7 +439,13 @@ export default function AdminKYCPage({ isEmbedded = false }) {
                 {/* Inspector Header & Actions Bar */}
                 <div style={styles.inspectorHeader}>
                   <div>
-                    <span style={styles.inspectorBadge}>Application Under Review</span>
+                    <span style={{
+                      ...styles.inspectorBadge,
+                      backgroundColor: selectedMechanic.verificationStatus === 'approved' ? '#DCFCE7' : selectedMechanic.verificationStatus === 'rejected' ? '#FEF2F2' : '#FEF3C7',
+                      color: selectedMechanic.verificationStatus === 'approved' ? '#166534' : selectedMechanic.verificationStatus === 'rejected' ? '#991B1B' : '#92400E',
+                    }}>
+                      {selectedMechanic.verificationStatus === 'approved' ? 'Verified Fleet Partner' : selectedMechanic.verificationStatus === 'rejected' ? 'Application Declined' : 'Application Under Review'}
+                    </span>
                     <h2 style={styles.inspectorName}>{selectedMechanic.name || 'Mechanic Partner'}</h2>
                     <p style={styles.inspectorMeta}>
                       ID: {selectedMechanic._id} • Registered {new Date(selectedMechanic.createdAt || Date.now()).toLocaleDateString('en-IN')}
@@ -356,20 +454,29 @@ export default function AdminKYCPage({ isEmbedded = false }) {
 
                   {/* Primary Decision Actions */}
                   <div style={styles.decisionActionRow}>
-                    <button
-                      type="button"
-                      onClick={() => triggerDecisionModal('approve', selectedMechanic)}
-                      style={styles.approveBtn}
-                    >
-                      <CheckCircle2 size={16} /> Approve Partner
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => triggerDecisionModal('reject', selectedMechanic)}
-                      style={styles.rejectBtn}
-                    >
-                      <XCircle size={16} /> Reject with Reason
-                    </button>
+                    {selectedMechanic.verificationStatus !== 'approved' && (
+                      <button
+                        type="button"
+                        onClick={() => triggerDecisionModal('approve', selectedMechanic)}
+                        style={styles.approveBtn}
+                      >
+                        <CheckCircle2 size={16} /> Approve Partner
+                      </button>
+                    )}
+                    {selectedMechanic.verificationStatus !== 'rejected' && (
+                      <button
+                        type="button"
+                        onClick={() => triggerDecisionModal('reject', selectedMechanic)}
+                        style={styles.rejectBtn}
+                      >
+                        <XCircle size={16} /> Reject with Reason
+                      </button>
+                    )}
+                    {selectedMechanic.verificationStatus === 'approved' && (
+                      <span style={{ fontSize: '0.82rem', color: '#16A34A', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <ShieldCheck size={16} /> Authorized for Roadside Duty
+                      </span>
+                    )}
                   </div>
                 </div>
 

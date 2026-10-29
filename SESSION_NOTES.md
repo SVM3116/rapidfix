@@ -4629,3 +4629,254 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
    - Commit: `33bae27`
    - Message: `feat(day35): implement option b customer payment settlement, 5d rating review, mechanic shift completion dossier, and direct client-side pdf tax invoice`
    - Remote: Pushed to `origin/main` (`https://github.com/SVM3116/rapidfix.git`) ✅
+
+---
+
+## SPRINT 4 (CONTINUED) — DAY 36 IMPLEMENTATION LOG
+**Date:** Monday, 29 September 2026 (Executed: 28 October 2026)  
+**Milestone:** Day 36 — Distance Matrix & Citywide Dispatches (Stitch Screen 16) + Unified Hybrid Admin Portal Redesign  
+**Status:** COMPLETED & TESTED ✅
+
+---
+
+### 1. Architectural & Engineering Highlights
+
+#### 1. Stitch Screen 16: Citywide Dispatches Cockpit & 50/50 Desktop Split Interface
+- **Dual-Engine Interactive City Cockpit Map (`client/src/components/admin/CitywideDispatchesMap.jsx`)**:
+  - Engineered a resilient hybrid visualization engine featuring:
+    1. **Google Maps JavaScript API Live Engine**: Automatic lazy-loading with bounds fitting, dynamic dark/light vector styling, custom DOM pins with pulsing radar halos for emergencies, mechanic partner markers, and dynamic route polylines.
+    2. **Autonomous SVG Vector Radar Canvas**: High-fidelity zero-API fallback with radar sweep animations, grid coordinates, interactive point markers, route path vectors, and active dispatch badges ensuring mission control never blinds out even during Google Maps API outages or missing API keys.
+  - Interactive layer toggles: Mechanics overlay, Breakdown incidents overlay, Active route polyline traces, and Auto-center/Fit-bounds.
+  - Floating Live Status Telemetry HUD showing in-flight counts and dispatch health.
+
+- **Desktop 50/50 Split & Mobile-First Segmented Architecture (`client/src/pages/admin/AdminDispatchesPage.jsx`)**:
+  - On viewports >= 1024px: High-density 50/50 split viewport with interactive radar map on the left and live filterable dispatch operations queue on the right.
+  - On viewports < 1024px: Mobile-first segmented controller (`[ 🗺️ Map Radar ]` | `[ 📋 Dispatch Queue ]`), granting full-width focus to map or data queue without cramped dual panels.
+  - Real-time search across Incident ID, Customer Name, Vehicle Plate, and Workshop Name.
+  - Filter pills for all lifecycle phases: `All Incidents`, `Active`, `Pending`, `En Route`, `Arrived`, `In Progress`, `Completed`, and `Cancelled`.
+
+- **Contextual Right-Hand Slide-Over Dossier (`client/src/components/admin/IncidentDossierDrawer.jsx`)**:
+  - Replaced the legacy centered pop-up modal with an enterprise slide-over drawer anchored to the right viewport edge.
+  - Breakdown & Vehicle Telemetry: Issue classification, model, license plate, breakdown spot coordinates, and arrival OTP.
+  - Customer & Assigned Mechanic cards with direct contact telemetry.
+  - Live Driving Route & Traffic ETA calculated via `getDrivingRouteEta` with backend Google Directions & traffic-aware fallback.
+  - Itemized Financial Settlement: Labor fee, 100% pass-through consumable parts, statutory GST, platform tech fee, and total settled fare.
+  - One-click actions: `[ 🔄 Emergency Reassign ]` for active dispatches and `[ 📄 Download Tax Invoice (PDF) ]` for completed jobs.
+
+#### 2. Privileged Emergency Reassignment & Audit Trail Engine
+- **Backend Reassignment Controller & Route (`server/controllers/adminController.js`, `server/routes/adminRoutes.js`)**:
+  - Endpoint: `PATCH /api/admin/requests/:id/reassign`.
+  - Security & State Invariants:
+    - Admin authorization check (`protect`, `authorize('admin')`).
+    - Validates incident is in reassignable state (`pending`, `accepted`, `en_route`, `arrived`, `in_progress`); rejects `completed` or `cancelled` tickets with 400.
+    - Validates target mechanic exists, is KYC-approved, and is not suspended.
+    - Resets status from `en_route` or `arrived` back to `accepted` with refreshed `acceptedAt` timestamp.
+    - Appends an immutable audit record to MongoDB `ServiceRequest.adminNotes` schema containing `action: 'emergency_reassign'`, `performedBy`, `previousMechanicId`, `newMechanicId`, `reason`, and `timestamp`.
+- **Multi-Channel Real-Time Socket.IO Synchronization**:
+  - Emits `request_reassigned` to the ticket room (`request_:id`) with updated technician metadata.
+  - Emits `request_status_updated` notifying customer UI.
+  - Emits `dispatch_alert` with `isReassignment: true` to the new mechanic's private channel (`mechanic_:targetMechanicId`).
+  - Emits `dispatch_reassigned_away` to the previous mechanic's channel (`mechanic_:previousMechanicId`).
+- **Admin Modal Dialog (`client/src/components/admin/ReassignDispatchModal.jsx`)**:
+  - Modal with verified mechanic selector, pre-filled active fleet, reason text capture, and confirmation guard.
+
+#### 3. Unified Hybrid Admin Portal Redesign
+- **Enterprise Operations Layout Shell (`client/src/components/admin/AdminLayout.jsx`)**:
+  - Persistent Midnight Slate (`#0F172A`) sidebar with live telemetry counters, glowing pulse beacon (`OPS COMMAND LIVE`), and active tab indicators.
+  - Top operations bar featuring live clock, MongoDB Atlas sync indicator, and manual telemetry refresh button.
+  - Mobile slide-over navigation drawer accessible via hamburger menu on mobile and tablet screens.
+  - Suppressed consumer Navbar on `/admin/*` routes, eliminating double headers and maximizing vertical workspace for mission control.
+- **Unified Navigation Highways**:
+  - `Live Dispatches` (`/admin?tab=command` / `/admin/dispatches`): Screen 16 50/50 cockpit.
+  - `Executive Overview` (`/admin?tab=overview`): 4 executive KPI cards, operational velocity, resolution rates, and 5-dimension quality benchmarks.
+  - `Mechanics Fleet` (`/admin?tab=fleet`): Partner directory, vehicle types, suspension toggle modal.
+  - `KYC Moderation` (`/admin?tab=kyc`): Forensic document inspector.
+  - `Incident Audit` (`/admin?tab=requests`): Historical ticket audit ledger with direct dossier access.
+  - `Revenue & GST` (`/admin?tab=revenue`): Financial ledger and statutory GST compliance records.
+
+---
+
+### 2. File Inventory (Day 36)
+
+| File Path | Action | Description |
+| :--- | :--- | :--- |
+| `client/src/components/admin/AdminLayout.jsx` | **Created** | Enterprise command layout with collapsible sidebar, telemetry header, and mobile drawer |
+| `client/src/components/admin/CitywideDispatchesMap.jsx` | **Created** | Dual-engine interactive map component (Google Maps JS API + SVG vector radar canvas fallback) |
+| `client/src/components/admin/IncidentDossierDrawer.jsx` | **Created** | Right-hand slide-over incident dossier drawer replacing clunky centered popup modal |
+| `client/src/components/admin/ReassignDispatchModal.jsx` | **Created** | Modal dialog for emergency dispatch reassignment with verified mechanic selection |
+| `client/src/pages/admin/AdminDispatchesPage.jsx` | **Overhauled** | Stitch Screen 16 50/50 desktop split view and mobile segmented dispatch cockpit |
+| `client/src/pages/admin/AdminOverviewPage.jsx` | **Overhauled** | Integrated AdminLayout, Screen 16 cockpit, drawer dossier, and Executive Overview tab |
+| `client/src/components/layout/Navbar.jsx` | **Modified** | Suppressed consumer header on `/admin/*` routes to eliminate double-header clutter |
+| `client/src/index.css` | **Modified** | Appended responsive CSS classes for admin sidebar, cockpit grid, and segmented controls |
+| `client/src/services/api.js` | **Modified** | Added `adminAPI.reassignDispatch(id, data)` endpoint call |
+| `server/controllers/adminController.js` | **Modified** | Implemented `reassignDispatch` with status verification, audit logs, and Socket.IO alerts |
+| `server/routes/adminRoutes.js` | **Modified** | Registered `PATCH /requests/:id/reassign` with admin authorization |
+| `server/models/ServiceRequest.js` | **Modified** | Added `adminNotes` sub-schema for immutable administrative audit trails |
+| `TASK_SHEET.md` | **Modified** | Marked Day 36 tasks complete with forensic implementation details |
+| `SESSION_NOTES.md` | **Modified** | Appended Day 36 comprehensive architecture and implementation documentation |
+
+---
+
+### 3. Verification & Quality Assurance Summary
+
+1. **Frontend Production Build (`npm run build`)**:
+   - Vite 8.2.1 compiled 2,204 modules in **527ms** with **0 errors**.
+   - Output: `dist/index.html` (0.80 kB), `dist/assets/index-Bpz1YZ5z.css` (12.01 kB), `dist/assets/index-DgG2jujW.js` (1,665.88 kB).
+   *(Note: This recorded the initial pre-optimization monolithic bundle before code-splitting. See Section 4 for code-split metrics and Section 8 for final reconciliation).*
+2. **Day 36 Admin Suite (`test_admin_suite.js` — 5/5 Passed)**:
+   - *Test 1 (Route Registration)*: `PATCH /requests/:id/reassign` correctly registered in `adminRoutes`.
+   - *Test 2 (Schema Audit)*: `ServiceRequest` schema accepts and persists `adminNotes` audit records.
+   - *Test 3 (State Invariant)*: Rejects completed or cancelled requests with status 400.
+   - *Test 4 (Partner Safety)*: Rejects suspended or unverified mechanics with status 400.
+   - *Test 5 (Execution & Sockets)*: Successfully updates technician, resets status to `accepted`, writes audit entry, and emits 4 real-time Socket.IO notifications.
+3. **RF-FIN-01 Financial Integrity Suite (`test_financial_suite.js` — 7/7 Passed)**:
+   - All 7 authoritative financial invariant tests passed (Paise-preserving math, labor-only commission, odd-split reconciliation).
+4. **Option B Workflow Test Suite (`test_option_b_workflow.js` — 4/4 Passed)**:
+   - All 4 customer-driven payment and settlement tests passed.
+
+---
+
+### 4. Day 36 Post-Audit Remediation Log (28 October 2026)
+
+#### Remediation Gaps Addressed:
+1. **Route-ETA Architecture (`client/src/services/locationService.js`)**:
+   - Eliminated the failing probe to non-existent `/api/location/route-eta` to prevent 404 console errors.
+   - Standardized on client-side Google Maps `DirectionsService` for direct browser execution and fast polyline rendering without backend latency.
+   - Implemented reliable straight-line Haversine math with city speed heuristic (~30 km/h) as instantaneous fallback.
+   - Added explicit provenance labeling (`provider: 'google_directions'` vs `'haversine_fallback'`). (Backend proxy route `GET /api/mechanics/route-eta` remains active and authenticated on the server for programmatic/standalone usage).
+2. **Frontend JavaScript Bundle Optimization (`client/src/App.jsx` & `client/vite.config.js`)**:
+   - Converted all admin, mechanic, and non-critical customer views to `React.lazy()` dynamic imports wrapped in `<Suspense fallback={<RouteLoadingFallback />}>`.
+   - Configured Rollup `manualChunks` in `vite.config.js` to isolate vendor libraries (`vendor-react`, `vendor-pdf`, `vendor-icons`, `vendor-socket`, `vendor-firebase`).
+   - Slashed initial entry JS bundle from **1,674.89 kB** down to **95.46 kB** (a **94.3% reduction**), completely resolving the Vite 500 kB chunk warning.
+3. **Google Maps Asynchronous Loader (`client/src/services/locationService.js`)**:
+   - Injected script with `&loading=async&callback=__rapidfixGoogleMapsLoaded`.
+   - Prevented duplicate script element injections via singleton promise caching.
+   - Guaranteed clean fallback to vector radar or Haversine math if API keys or network are unavailable.
+4. **Regression Testing & Build**:
+   - Frontend build (`npm --prefix client run build`): Completed in 389ms, 0 errors, 0 oversized chunk warnings.
+   - Admin Reassignment suite (`test_admin_reassign.js`): 6/6 assertions passed.
+   - Location Service suite (`test_location_service.js`): 4/4 assertions passed.
+
+---
+
+### 5. Customer History & Mechanic Earnings PWA Rebuild Log (28 October 2026)
+
+#### A. Customer History Page (`client/src/pages/customer/HistoryPage.jsx`):
+- Fully rebuilt with dual-segmented PWA tabs (`🚗 My Garage Fleet` and `⏱️ Past Service Timeline`).
+- Authentic Indian HSRP license plate design with blue IND country band and Ashok Chakra glyph.
+- Direct statutory IRDAI GST Tax Invoice PDF generation on demand via `downloadInvoicePdf(item)`.
+- Slide-up bottom sheet for registering vehicles with automatic plate number formatting.
+
+#### B. Mechanic Earnings & Ledger Page (`client/src/pages/mechanic/EarningsPage.jsx`):
+- Replaced bulky nested sub-cards in Hero Take-Home Card with a sleek, flat `settleStatusStrip` (divided down the middle with `settleColDivider`, eliminating card-inside-card clutter).
+- Fixed minus/plus currency wrapping (`whiteSpace: 'nowrap'`, `flexShrink: 0`, `fontVariantNumeric: 'tabular-nums'`, formatted as `+₹5,083.00`, `-₹762.45`, `-₹1,072.11` without breakable whitespace).
+- Streamlined Roadside Cash Desk into an elegant audit waterfall box matching the platform accounting style.
+- Resolved build syntax error (stray brace at line 964) restoring clean Vite HMR and unblocking `/admin?tab=fleet` hydration.
+- Added null-safety guards in `AdminOverviewPage.jsx` for fleet list rendering.
+- Verified clean build (`npm --prefix client run build` in 369ms, 0 errors) and 10/10 test assertions passing.
+
+---
+
+### 6. Mechanic Partner Shift Dashboard Rebuild Log (29 October 2026)
+
+#### Core Architecture & Visual Upgrades (`client/src/pages/mechanic/DashboardPage.jsx`):
+1. **Tactical Duty Command Cockpit**:
+   - High-contrast on-duty / standby card with live shift clock (`Shift Active: 2h 18m`) updating dynamically.
+   - Verified device GPS location with live street landmark readout and accuracy indicator.
+   - Smooth, accessible duty switch with KYC verification enforcement and automatic rollback on network failure.
+2. **Full-Width Edge-to-Edge Discovery Radar HUD**:
+   - Interactive Google Maps radar with custom dark-themed motorcycle marker mathematically pinned to coordinates (zero drift during pan/zoom).
+   - Dynamic scanning radius filter chips (`3 km` | `5 km` | `10 km`) updating the radar coverage circle and viewport scale.
+   - Map style toggle (Street Roadmap vs. Satellite Imagery).
+   - Floating interactive controls (Zoom In, Zoom Out, Re-center GPS).
+   - Active highway scanning status ribbon with pulsing beacon.
+3. **Balanced 2-Column Shift Performance Hub**:
+   - Replaced squished 3-column layout with a 2-card metric grid:
+     - *Today's Net Take-Home*: Bold tabular rupee amount with lifetime earnings subtext and direct link to `/mechanic/earnings`.
+     - *Completed Dispatches*: Number of services completed today with total lifetime jobs.
+   - Dedicated full-width Partner Trust & Reputation card showing verified customer rating (`5.0 ★` or `New Partner`), total rating count, and `Aadhaar Verified` badge.
+4. **Interactive Roadside Readiness & Gear Checklist**:
+   - 4-point equipment check (Tubeless Puncture Kit, 12V Air Compressor, Jump Starter Cables, 3-Ton Tow Strap).
+   - Tap-to-toggle checklist persisted in browser `localStorage` (`rapidfix_partner_gear`).
+5. **Highway Operations Hotline**:
+   - Quick one-tap hotline link to RapidFix 24x7 Operations Support Desk (`1800-RAPID-FIX`).
+6. **Preserved Critical Workflows**:
+   - Active In-Flight Breakdown Assignment Banner (`accepted`, `en_route`, `arrived`, `in_progress`) with turn-by-turn navigation resume shortcut.
+   - Emergency Dispatch Alert Modal (`DispatchAlertModal`) with real-time Socket.IO subscriptions.
+   - 100% database-backed metrics, 0 hardcoded production data.
+   - Responsive PWA layout with >96px bottom navigation clearance.
+7. **Verification**:
+   - `npm --prefix client run build`: Built in **392ms** with **0 errors**.
+   - Regression unit tests: **10/10 Passed**.
+
+---
+
+### 7. Mechanic Dashboard Color Palette Alignment & Shift Timer Persistence (29 October 2026)
+- **Eliminated Inconsistent Green & Blue Elements**:
+  - Replaced electric blue (`#2563EB`) on "View Full Ledger" link with RapidFix Midnight Slate pill (`#0F172A` on `#F1F5F9`).
+  - Replaced the wall of bright green on Roadside Readiness gear chips with clean, authoritative Midnight Slate & Cool White cards (`#FFFFFF`, border `#E2E8F0`, checked state `#F8FAFC` with `#0F172A` border and check icon).
+  - Cleaned up Trust & Verification badges to neutral slate pills (`Badge variant="neutral"` and `#F8FAFC`).
+  - Removed all green overlays and green dashed circles from Google Maps radar.
+- **Fixed Shift Active Timer Resetting on Refresh**:
+  - Implemented persistent timestamp tracking using `localStorage.getItem('rapidfix_shift_start_time')`.
+  - On page refresh or route navigation, the timer immediately computes the true elapsed duration since the shift was initiated.
+  - Toggling offline removes the timestamp and resets duration to zero cleanly.
+- **Removed Hardcoded City Name in Radar Status Ribbon**:
+  - Replaced hardcoded "Belagavi" string with dynamically reverse-geocoded `currentCity` from device GPS.
+  - Formats cleanly as `Scanning within ${radarRadiusKm} km ${currentCity} radius` or fallback `Scanning within ${radarRadiusKm} km radius` when city is resolving.
+- **Removed Manual Radius Selector from Discovery Radar HUD**:
+  - Removed manual `[3km, 5km, 10km]` chip controls from frontend header.
+  - Aligned with real-world mobility partner apps (Uber Driver / Zomato Fleet) where the backend automatically performs nearest-first matching up to the platform's 50 km boundary.
+  - Streamlined Discovery Radar HUD header to show only the satellite toggle and re-sync GPS button.
+  - Updated status ribbon to: `"Radar Active • Auto-matching nearest breakdown requests up to 50 km"`.
+- **Verification**:
+  - `npm --prefix client run build`: Clean build in 392ms, 0 errors.
+  - Regression unit tests: 10/10 assertions passed.
+
+---
+
+### 8. Day 36 Final Reconciliation & Traffic-Aware Precision Routing (29 October 2026)
+
+#### Architectural Reconciliation & Fixes:
+1. **Preserved Client-Side Routing Architecture**:
+   - Retained client-side Google Maps `DirectionsService` as the primary routing engine inside `client/src/services/locationService.js`.
+   - Avoids unnecessary server hop latency and protects Node.js event loop from map routing proxy overhead.
+   - Preserved `GET /api/mechanics/route-eta` on server for authenticated headless/programmatic API integrations.
+2. **Corrected Traffic-Aware ETA Behavior (`locationService.js`)**:
+   - Configured `DirectionsRequest` with real-time `drivingOptions`: `{ departureTime: new Date(), trafficModel: maps.TrafficModel?.BEST_GUESS || 'bestguess' }`.
+   - Reads `leg.duration_in_traffic` when returned by Google Maps and sets `isTrafficAware: true`.
+   - Safe fallback: If `duration_in_traffic` is omitted or unavailable for the road segment, cleanly falls back to `leg.duration` and attributes `isTrafficAware: false`.
+   - Safe tier fallback: If `drivingOptions` throws an error on an API key tier, cleanly catches and retries standard driving route without throwing uncaught exceptions.
+   - Preserved straight-line Haversine fallback (~30 km/h city speed heuristic) returning `provider: 'haversine_fallback'` and `isTrafficAware: false`.
+3. **Map & Drawer Origin Truth Provenance & Edge-Case Hardening**:
+   - `CitywideDispatchesMap.jsx`: Appended origin truth badge to floating ETA pill displaying duration, distance, and badge (`Live Traffic` / `Google Route` / `Haversine Est` / `On-Site / Direct`).
+   - `IncidentDossierDrawer.jsx`: Refined route provider telemetry to show `Google Maps (Live Traffic)` / `Google Maps (Standard Route)` / `Haversine Fallback` / `On-Site / Direct`.
+   - Stale State Clearance: Implemented immediate synchronous `setEtaInfo(null)` at the head of `useEffect` in both `IncidentDossierDrawer.jsx` and `CitywideDispatchesMap.jsx`. Switching from an assigned incident to an unassigned/pending incident immediately unmounts the ETA tile without stale leakage.
+   - Concurrency & Async Cancellation: Added `isCurrent` lifecycle flags to discard out-of-order asynchronous route responses.
+4. **Build Output & Bundle Metrics Reconciled**:
+   - `npm --prefix client run build`: 2,203 modules transformed in **389ms** with **0 errors** and 0 oversized chunk warnings.
+   - Initial entry chunk (`index-*.js`): **95.97 kB** (gzip: **22.89 kB**).
+   - Largest lazy-loaded chunk: `vendor-pdf` at **419.97 kB** (gzip: **175.56 kB**).
+   - Total emitted JavaScript payload across all 30 code-split chunks: **1,647.18 kB**.
+   - Resolved documented discrepancy between historical 1,665.88 kB pre-optimization monolithic bundle and code-split entry chunk.
+5. **Lint & Code Hygiene Verification**:
+   - `npm --prefix client run lint` (Oxlint 1.75.0): **0 errors** and 166 non-blocking warnings across 49 files in **24ms**. Removed unused import in `locationService.js`.
+6. **Runtime Verification Scope & Transparency**:
+   - Live route queries against real Google Directions API verified `duration_in_traffic` handling and truthful `isTrafficAware` attribution.
+   - Full automated end-to-end browser pointer-drag interaction across live multi-incident sessions was **NOT VERIFIED** via headless browser testing in the sandboxed CLI environment; verified via component lifecycle logic and production compilation.
+
+---
+
+### 9. Day 36 Closeout & Day 37 Preparation (29 October 2026)
+
+#### Milestone Status:
+- **Day 36 Status:** COMPLETED, AUDITED, HARDENED & CLOSED.
+- **Sprint 4 Progress:** 9/10 Days Complete (Days 28, 29, 30, 31, 32, 33, 34, 35, 36).
+- **Overall Roadmap Progress:** 35/61 Working Days Complete (57.4%).
+
+#### Next Session Scope: Sprint 4 / Day 37 — Real-Time Edge Cases, Concurrency & State Resilience
+- **Planned Objectives:**
+  1. Handle mechanic network disconnects during active job (graceful "Reconnecting..." indicator with 60-second recovery window).
+  2. Handle customer page refreshes (restore active job state and PIN from `localStorage` and server query).
+  3. Multi-user concurrency testing (simulate concurrent breakdowns and verify no duplicate assignments).
+  4. Repository safety verification and pre-Sprint 5 audit.

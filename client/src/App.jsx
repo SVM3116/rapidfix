@@ -44,7 +44,7 @@
  * ============================================================================
  */
 
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { LocationProvider } from './context/LocationContext';
@@ -55,40 +55,82 @@ import EmergencySosModal from './components/common/EmergencySosModal';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. CUSTOMER PAGE IMPORTS (Stitch Screens 1 - 7)
+// LoginPage is synchronous for instantaneous initial app boot
 // ─────────────────────────────────────────────────────────────────────────────
 import LoginPage from './pages/customer/LoginPage';
-import ServicesPage from './pages/customer/ServicesPage';
-import BookMechanicPage from './pages/customer/BookMechanicPage';
-import ConfirmPage from './pages/customer/ConfirmPage';
-import RadarPage from './pages/customer/RadarPage';
-import TrackingPage from './pages/customer/TrackingPage';
-import BillPage from './pages/customer/BillPage';
-import HistoryPage from './pages/customer/HistoryPage';
+const ServicesPage = lazy(() => import('./pages/customer/ServicesPage'));
+const BookMechanicPage = lazy(() => import('./pages/customer/BookMechanicPage'));
+const ConfirmPage = lazy(() => import('./pages/customer/ConfirmPage'));
+const RadarPage = lazy(() => import('./pages/customer/RadarPage'));
+const TrackingPage = lazy(() => import('./pages/customer/TrackingPage'));
+const BillPage = lazy(() => import('./pages/customer/BillPage'));
+const HistoryPage = lazy(() => import('./pages/customer/HistoryPage'));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. MECHANIC PARTNER PAGE IMPORTS (Stitch Screens 8 - 13)
 // ─────────────────────────────────────────────────────────────────────────────
-import KYCPage from './pages/mechanic/KYCPage';
-import DashboardPage from './pages/mechanic/DashboardPage';
-import AlertPage from './pages/mechanic/AlertPage';
-import NavigationPage from './pages/mechanic/NavigationPage';
-import ActiveRepairPage from './pages/mechanic/ActiveRepairPage';
-import EarningsPage from './pages/mechanic/EarningsPage';
+const KYCPage = lazy(() => import('./pages/mechanic/KYCPage'));
+const DashboardPage = lazy(() => import('./pages/mechanic/DashboardPage'));
+const AlertPage = lazy(() => import('./pages/mechanic/AlertPage'));
+const NavigationPage = lazy(() => import('./pages/mechanic/NavigationPage'));
+const ActiveRepairPage = lazy(() => import('./pages/mechanic/ActiveRepairPage'));
+const EarningsPage = lazy(() => import('./pages/mechanic/EarningsPage'));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. ADMIN GOVERNANCE PAGE IMPORTS (Stitch Screens 14 - 16)
+// Code-split to drastically reduce initial bundle footprint
 // ─────────────────────────────────────────────────────────────────────────────
-import AdminOverviewPage from './pages/admin/AdminOverviewPage';
-import AdminKYCPage from './pages/admin/AdminKYCPage';
-import AdminDispatchesPage from './pages/admin/AdminDispatchesPage';
-import AdminLoginPage from './pages/admin/AdminLoginPage';
+const AdminOverviewPage = lazy(() => import('./pages/admin/AdminOverviewPage'));
+const AdminKYCPage = lazy(() => import('./pages/admin/AdminKYCPage'));
+const AdminDispatchesPage = lazy(() => import('./pages/admin/AdminDispatchesPage'));
+const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 4. COMMON & STATUTORY PAGE IMPORTS
 // ─────────────────────────────────────────────────────────────────────────────
-import NotFoundPage from './pages/common/NotFoundPage';
+const NotFoundPage = lazy(() => import('./pages/common/NotFoundPage'));
 import ProtectedRoute from './components/common/ProtectedRoute';
 import MobileContainer from './components/ui/MobileContainer';
+
+/**
+ * RouteLoadingFallback: Clean branded transition skeleton
+ * Prevents FOUC or blank screens during on-demand chunk hydration.
+ */
+function RouteLoadingFallback() {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '60vh',
+        width: '100%',
+        gap: '14px',
+        padding: '32px 16px',
+      }}
+    >
+      <div
+        className="animate-spin"
+        style={{
+          width: '36px',
+          height: '36px',
+          borderRadius: '50%',
+          border: '3px solid #E2E8F0',
+          borderTopColor: '#0F172A',
+        }}
+      />
+      <div style={{ textAlign: 'center' }}>
+        <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#0F172A', letterSpacing: '-0.01em' }}>
+          RapidFix
+        </p>
+        <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748B' }}>
+          Loading module...
+        </p>
+      </div>
+    </div>
+  );
+}
 
 /**
  * MobileLayout: PWA Mobile-First Viewport Frame
@@ -118,8 +160,9 @@ export default function App() {
 
           {/* Primary Viewport Routing Area */}
           <main style={styles.mainContent}>
-            <Routes>
-              {/* ─── Public Authentication Routes ───────────────────────────── */}
+            <Suspense fallback={<RouteLoadingFallback />}>
+              <Routes>
+                {/* ─── Public Authentication Routes ───────────────────────────── */}
               <Route path="/" element={<LoginPage />} />
               <Route path="/login" element={<Navigate to="/" replace />} />
               <Route path="/admin/login" element={<AdminLoginPage />} />
@@ -310,6 +353,7 @@ export default function App() {
               {/* ─── Wildcard 404 Fallback ──────────────────────────────────── */}
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
+          </Suspense>
           </main>
 
           {/* Global Zomato-Style Location Modal */}

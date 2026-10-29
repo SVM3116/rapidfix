@@ -19,6 +19,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { adminAPI } from '../../services/api';
 import AdminKYCPage from './AdminKYCPage';
+import AdminLayout from '../../components/admin/AdminLayout';
+import CitywideDispatchesMap from '../../components/admin/CitywideDispatchesMap';
+import IncidentDossierDrawer from '../../components/admin/IncidentDossierDrawer';
+import ReassignDispatchModal from '../../components/admin/ReassignDispatchModal';
 import {
   Activity,
   Radio,
@@ -42,6 +46,7 @@ import {
   TrendingUp,
   CreditCard,
   Download,
+  RotateCcw,
 } from 'lucide-react';
 import { downloadInvoicePdf } from '../../utils/generateInvoicePdf';
 
@@ -61,6 +66,8 @@ export default function AdminOverviewPage() {
   const [dispatchSearch, setDispatchSearch] = useState('');
   const [isDispatchesLoading, setIsDispatchesLoading] = useState(false);
   const [selectedIncident, setSelectedIncident] = useState(null);
+  const [reassignModalIncident, setReassignModalIncident] = useState(null);
+  const [cockpitMobileView, setCockpitMobileView] = useState('queue'); // 'map' | 'queue'
 
   // ── Tab 3: Mechanics Fleet State ───────────────────────────────────────────
   const [mechanics, setMechanics] = useState([]);
@@ -221,6 +228,16 @@ export default function AdminOverviewPage() {
   };
 
   // ── Real telemetry numbers ─────────────────────────────────────────────────
+    const handleReassignSuccess = (updatedRequest) => {
+    setDispatches((prev) =>
+      prev.map((d) => (d._id === updatedRequest._id ? updatedRequest : d))
+    );
+    if (selectedIncident?._id === updatedRequest._id) {
+      setSelectedIncident(updatedRequest);
+    }
+    showToast(`Incident successfully reassigned to ${updatedRequest.mechanic?.name || 'new mechanic'}.`, 'success');
+  };
+
   const activeDispatches = analytics?.requests?.active ?? 0;
   const onlineMechanics = analytics?.mechanics?.online ?? 0;
   const totalMechanics = analytics?.mechanics?.total ?? 0;
@@ -231,9 +248,20 @@ export default function AdminOverviewPage() {
   const platformGMV = analytics?.financials?.totalGMV ?? 0;
 
   return (
-    <div className="responsive-page-container" style={styles.pageWrapper}>
-      <div style={{ maxWidth: '1240px', margin: '0 auto', width: '100%' }}>
-
+    <AdminLayout
+      activeTab={currentTab}
+      onTabChange={handleSelectTab}
+      telemetry={analytics || {}}
+      isSyncing={isAnalyticsLoading}
+      onSync={() => {
+        loadAnalytics();
+        if (currentTab === 'command' || currentTab === 'dispatches' || currentTab === 'requests') loadDispatches();
+        if (currentTab === 'fleet') loadMechanics();
+        if (currentTab === 'revenue') loadFinancials();
+      }}
+      lastSyncedAt={lastRefreshed}
+    >
+      <div style={{ maxWidth: '100%', width: '100%' }}>
         {/* ── Toast Feedback Notification ──────────────────────────────────── */}
         {toastMessage && (
           <div style={{
@@ -246,127 +274,6 @@ export default function AdminOverviewPage() {
             <span style={{ fontSize: '0.88rem', fontWeight: '600' }}>{toastMessage.message}</span>
           </div>
         )}
-
-        {/* ── Master Command Header Card ────────────────────────────────────── */}
-        <div className="responsive-card" style={styles.headerCard}>
-          <div style={styles.headerRow}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-              <div style={styles.headerIconBox}>
-                <Activity size={24} color="var(--primary, #E11D48)" />
-              </div>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <h1 style={styles.title}>RapidFix Operations Command HQ</h1>
-                  <span style={styles.liveBeacon}>
-                    <span style={styles.pulseDot} /> MONGODB LIVE
-                  </span>
-                </div>
-                <p style={styles.subtitle}>
-                  Citywide roadside assistance governance, live dispatches matrix & statutory ledger.
-                </p>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              {lastRefreshed && (
-                <span style={styles.syncTimestamp}>
-                  Synced: {lastRefreshed.toLocaleTimeString('en-IN')}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  loadAnalytics();
-                  if (currentTab === 'command' || currentTab === 'dispatches' || currentTab === 'requests') loadDispatches();
-                  if (currentTab === 'fleet') loadMechanics();
-                  if (currentTab === 'revenue') loadFinancials();
-                }}
-                disabled={isAnalyticsLoading}
-                style={styles.refreshBtn}
-                title="Refresh real-time data from MongoDB"
-              >
-                <RefreshCw size={14} style={isAnalyticsLoading ? styles.spinIcon : {}} />
-                <span>{isAnalyticsLoading ? 'Updating...' : 'Sync Telemetry'}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* ── Global 5-Tab Navigation Bar (Zero-Scroll Responsive Flex Wrap) ── */}
-          <div className="admin-tab-bar-wrap" style={styles.tabBarWrapper}>
-            <button
-              type="button"
-              className="admin-tab-btn-responsive"
-              onClick={() => handleSelectTab('command')}
-              style={{
-                ...styles.tabItem,
-                ...(currentTab === 'command' || currentTab === 'dispatches' ? styles.tabItemActive : {}),
-              }}
-            >
-              <Radio size={15} />
-              <span>Live Dispatches</span>
-              {activeDispatches > 0 && (
-                <span style={styles.tabBadgeActive}>{activeDispatches}</span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              className="admin-tab-btn-responsive"
-              onClick={() => handleSelectTab('kyc')}
-              style={{
-                ...styles.tabItem,
-                ...(currentTab === 'kyc' ? styles.tabItemActive : {}),
-              }}
-            >
-              <ShieldCheck size={15} />
-              <span>KYC Moderation</span>
-              {pendingKYC > 0 && (
-                <span style={styles.tabBadgeWarning}>{pendingKYC}</span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              className="admin-tab-btn-responsive"
-              onClick={() => handleSelectTab('fleet')}
-              style={{
-                ...styles.tabItem,
-                ...(currentTab === 'fleet' ? styles.tabItemActive : {}),
-              }}
-            >
-              <Wrench size={15} />
-              <span>Mechanics Fleet</span>
-              <span style={styles.tabBadgeNeutral}>{totalMechanics}</span>
-            </button>
-
-            <button
-              type="button"
-              className="admin-tab-btn-responsive"
-              onClick={() => handleSelectTab('requests')}
-              style={{
-                ...styles.tabItem,
-                ...(currentTab === 'requests' ? styles.tabItemActive : {}),
-              }}
-            >
-              <Layers size={15} />
-              <span>Incident Audit</span>
-              <span style={styles.tabBadgeNeutral}>{totalRequests}</span>
-            </button>
-
-            <button
-              type="button"
-              className="admin-tab-btn-responsive"
-              onClick={() => handleSelectTab('revenue')}
-              style={{
-                ...styles.tabItem,
-                ...(currentTab === 'revenue' ? styles.tabItemActive : {}),
-              }}
-            >
-              <IndianRupee size={15} />
-              <span>Revenue & GST</span>
-            </button>
-          </div>
-        </div>
 
         {/* Global Error Banner */}
         {globalError && (
@@ -442,8 +349,22 @@ export default function AdminOverviewPage() {
               </div>
             </div>
 
-            {/* Live Citywide Dispatches Matrix Card */}
-            <div className="responsive-card" style={{ ...styles.sectionCard, marginTop: '1.25rem' }}>
+            {/* ── Stitch Screen 16: 50/50 Desktop Split Map & Dispatches Matrix ── */}
+            <div className="admin-cockpit-split-grid" style={{ marginTop: '1.25rem' }}>
+              {/* LEFT 50%: Live Interactive City Map Cockpit */}
+              <div style={{ minHeight: '520px', display: 'flex', flexDirection: 'column' }}>
+                <CitywideDispatchesMap
+                  dispatches={dispatches}
+                  mechanics={mechanics}
+                  selectedIncident={selectedIncident}
+                  onSelectIncident={(inc) => setSelectedIncident(inc)}
+                  onSelectMechanic={(m) => {}}
+                  isRefreshing={isDispatchesLoading}
+                />
+              </div>
+
+              {/* RIGHT 50%: Live Citywide Dispatches Matrix Card */}
+              <div className="responsive-card" style={{ ...styles.sectionCard, margin: 0, display: 'flex', flexDirection: 'column' }}>
               <div style={styles.sectionHeaderRow}>
                 <div>
                   <h2 style={styles.sectionTitle}>Live Citywide Dispatches Matrix</h2>
@@ -588,15 +509,33 @@ export default function AdminOverviewPage() {
                               </strong>
                             </td>
                             <td style={styles.tdAction}>
-                              <button
-                                type="button"
-                                onClick={() => setSelectedIncident(req)}
-                                style={styles.inspectBtn}
-                                title="Inspect incident telemetry and handshake"
-                              >
-                                <Eye size={14} />
-                                <span>Inspect</span>
-                              </button>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                                {['pending', 'accepted', 'en_route', 'arrived', 'in_progress'].includes(req.status) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setReassignModalIncident(req)}
+                                    style={{
+                                      ...styles.inspectBtn,
+                                      backgroundColor: '#FEF2F2',
+                                      borderColor: '#FCA5A5',
+                                      color: '#DC2626',
+                                    }}
+                                    title="Emergency manual reassignment"
+                                  >
+                                    <RotateCcw size={12} />
+                                    <span>Reassign</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedIncident(req)}
+                                  style={styles.inspectBtn}
+                                  title="Inspect incident telemetry and handshake"
+                                >
+                                  <Eye size={14} />
+                                  <span>Inspect</span>
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -680,19 +619,145 @@ export default function AdminOverviewPage() {
                               ₹{req.fare?.finalFare || req.fare?.estimatedFare || 0}
                             </strong>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedIncident(req)}
-                            style={styles.mobileInspectBtn}
-                          >
-                            <Eye size={13} />
-                            <span>Inspect Dossier</span>
-                          </button>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            {['pending', 'accepted', 'en_route', 'arrived', 'in_progress'].includes(req.status) && (
+                              <button
+                                type="button"
+                                onClick={() => setReassignModalIncident(req)}
+                                style={{
+                                  ...styles.mobileInspectBtn,
+                                  backgroundColor: '#FEF2F2',
+                                  borderColor: '#FCA5A5',
+                                  color: '#DC2626',
+                                }}
+                                title="Emergency manual reassignment"
+                              >
+                                <RotateCcw size={12} />
+                                <span>Reassign</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setSelectedIncident(req)}
+                              style={styles.mobileInspectBtn}
+                            >
+                              <Eye size={13} />
+                              <span>Inspect Dossier</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
                   })
                 )}
+              </div>
+            </div>
+          </div>
+          </div>
+        )}
+
+        {/* ─────────────────────────────────────────────────────────────────── */}
+        {/* TAB 1.5: EXECUTIVE OVERVIEW DASHBOARD                               */}
+        {/* ─────────────────────────────────────────────────────────────────── */}
+        {currentTab === 'overview' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {/* Top 4 KPI Metrics */}
+            <div style={styles.kpiGrid}>
+              <div className="responsive-card" style={styles.kpiCard}>
+                <div style={styles.kpiHeader}>
+                  <span style={styles.kpiLabel}>Active Roadside Dispatches</span>
+                  <div style={{ ...styles.kpiIconWrap, backgroundColor: '#EFF6FF' }}>
+                    <Radio size={16} color="var(--primary, #E11D48)" />
+                  </div>
+                </div>
+                <p style={styles.kpiVal}>{isAnalyticsLoading ? '...' : activeDispatches}</p>
+                <span style={styles.kpiSub}>In-flight emergencies</span>
+              </div>
+
+              <div className="responsive-card" style={styles.kpiCard}>
+                <div style={styles.kpiHeader}>
+                  <span style={styles.kpiLabel}>Mechanics On Shift</span>
+                  <div style={{ ...styles.kpiIconWrap, backgroundColor: '#F0FDF4' }}>
+                    <Users size={16} color="#16A34A" />
+                  </div>
+                </div>
+                <p style={styles.kpiVal}>{isAnalyticsLoading ? '...' : onlineMechanics}</p>
+                <span style={styles.kpiSub}>Out of {totalMechanics} total registered ({approvedMechanics} approved)</span>
+              </div>
+
+              <div className="responsive-card" style={styles.kpiCard}>
+                <div style={styles.kpiHeader}>
+                  <span style={styles.kpiLabel}>Pending KYC Vetting</span>
+                  <div style={{ ...styles.kpiIconWrap, backgroundColor: '#FEF9C3' }}>
+                    <ShieldCheck size={16} color="#CA8A04" />
+                  </div>
+                </div>
+                <p style={styles.kpiVal}>{isAnalyticsLoading ? '...' : pendingKYC}</p>
+                <span style={styles.kpiSub}>Awaiting compliance audit</span>
+              </div>
+
+              <div className="responsive-card" style={styles.kpiCard}>
+                <div style={styles.kpiHeader}>
+                  <span style={styles.kpiLabel}>Platform GMV</span>
+                  <div style={{ ...styles.kpiIconWrap, backgroundColor: '#F5F3FF' }}>
+                    <IndianRupee size={16} color="#7C3AED" />
+                  </div>
+                </div>
+                <p style={styles.kpiVal}>{isAnalyticsLoading ? '...' : `₹${platformGMV.toLocaleString('en-IN')}`}</p>
+                <span style={styles.kpiSub}>Total gross merchandise value</span>
+              </div>
+            </div>
+
+            {/* Performance & Quality Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.25rem' }}>
+              {/* Velocity & Completion */}
+              <div className="responsive-card" style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', padding: '1.25rem' }}>
+                <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#0F172A', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <TrendingUp size={18} color="#2563EB" /> Operational Velocity
+                </h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', borderBottom: '1px solid #F1F5F9' }}>
+                    <span style={{ fontSize: '0.82rem', color: '#64748B' }}>Total Incidents Logged</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: '700', color: '#0F172A' }}>{analytics?.requests?.total || 0}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', borderBottom: '1px solid #F1F5F9' }}>
+                    <span style={{ fontSize: '0.82rem', color: '#64748B' }}>Successfully Resolved</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: '700', color: '#16A34A' }}>{analytics?.requests?.completed || 0}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', borderBottom: '1px solid #F1F5F9' }}>
+                    <span style={{ fontSize: '0.82rem', color: '#64748B' }}>Platform Resolution Rate</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: '700', color: '#0F172A' }}>{analytics?.requests?.completionRate || 0}%</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.82rem', color: '#64748B' }}>Average Ticket Size</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: '700', color: '#0F172A' }}>₹{analytics?.financials?.avgJobFare || 0}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Quality & Trust Index */}
+              <div className="responsive-card" style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', padding: '1.25rem' }}>
+                <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#0F172A', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <CheckCircle2 size={18} color="#16A34A" /> 5-Dimension Quality Index
+                </h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', borderBottom: '1px solid #F1F5F9' }}>
+                    <span style={{ fontSize: '0.82rem', color: '#64748B' }}>Overall Customer Satisfaction</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: '700', color: '#E11D48' }}>★ {analytics?.qualityIndex?.avgOverallRating || '5.0'} / 5.0</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', borderBottom: '1px solid #F1F5F9' }}>
+                    <span style={{ fontSize: '0.82rem', color: '#64748B' }}>On-Time Arrival Rate</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: '700', color: '#16A34A' }}>{analytics?.qualityIndex?.onTimeArrivalRate || 100}%</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', borderBottom: '1px solid #F1F5F9' }}>
+                    <span style={{ fontSize: '0.82rem', color: '#64748B' }}>Work Quality Benchmark</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: '700', color: '#0F172A' }}>{analytics?.qualityIndex?.avgWorkQuality || '5.0'} / 5.0</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.82rem', color: '#64748B' }}>Pricing Transparency</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: '700', color: '#0F172A' }}>{analytics?.qualityIndex?.avgFairPricing || '5.0'} / 5.0</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -808,12 +873,21 @@ export default function AdminOverviewPage() {
                     </tr>
                   ) : (
                     mechanics.map((m) => {
+                      if (!m) return null;
                       const isSuspended = m.verificationStatus === 'suspended';
                       const isApproved = m.verificationStatus === 'approved';
                       const isPending = m.verificationStatus === 'pending';
                       const vehicleFleet = Array.isArray(m.ownVehicleTypes) && m.ownVehicleTypes.length > 0
                         ? m.ownVehicleTypes.join(', ')
                         : (m.ownVehicleType || 'Standard');
+
+                      const shopLocation = typeof m.shopAddress === 'string' && m.shopAddress.trim()
+                        ? m.shopAddress
+                        : m.shopAddress?.city || m.shopAddress?.address || (typeof m.address === 'string' && m.address.trim() ? m.address : m.address?.city) || 'Location Unspecified';
+
+                      const jobsDone = m.totalJobsDone ?? m.totalJobsCompleted ?? m.jobsCompleted ?? 0;
+                      const avgRating = m.trustScore?.overall ?? m.ratings?.average ?? m.rating ?? null;
+                      const ratingCount = m.trustScore?.totalRatings ?? 0;
 
                       return (
                         <tr key={m._id} style={styles.tableRow}>
@@ -833,7 +907,7 @@ export default function AdminOverviewPage() {
                                 {m.workshopName || m.shopName || 'Independent Mobile Fleet'}
                               </span>
                               <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
-                                {m.shopAddress?.city || m.address?.city || 'Bangalore'}
+                                {shopLocation}
                               </span>
                             </div>
                           </td>
@@ -879,13 +953,20 @@ export default function AdminOverviewPage() {
                           </td>
                           <td style={styles.td}>
                             <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#0F172A' }}>
-                              {m.totalJobsCompleted || 0}
+                              {jobsDone}
                             </span>
                           </td>
                           <td style={styles.td}>
-                            <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#D97706' }}>
-                              {m.ratings?.average ? `${Number(m.ratings.average).toFixed(1)} ★` : '—'}
-                            </span>
+                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                              <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#D97706' }}>
+                                {avgRating ? `★ ${Number(avgRating).toFixed(1)}` : '—'}
+                              </span>
+                              {ratingCount > 0 && (
+                                <span style={{ fontSize: '0.7rem', color: '#64748B' }}>
+                                  ({ratingCount} ratings)
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td style={styles.tdAction}>
                             <div style={{ display: 'flex', gap: '0.45rem', justifyContent: 'flex-end' }}>
@@ -956,12 +1037,21 @@ export default function AdminOverviewPage() {
                 </div>
               ) : (
                 mechanics.map((m) => {
+                  if (!m) return null;
                   const isSuspended = m.verificationStatus === 'suspended';
                   const isApproved = m.verificationStatus === 'approved';
                   const isPending = m.verificationStatus === 'pending';
                   const vehicleFleet = Array.isArray(m.ownVehicleTypes) && m.ownVehicleTypes.length > 0
                     ? m.ownVehicleTypes.join(', ')
                     : (m.ownVehicleType || 'Standard');
+
+                  const shopLocation = typeof m.shopAddress === 'string' && m.shopAddress.trim()
+                    ? m.shopAddress
+                    : m.shopAddress?.city || m.shopAddress?.address || (typeof m.address === 'string' && m.address.trim() ? m.address : m.address?.city) || 'Location Unspecified';
+
+                  const jobsDone = m.totalJobsDone ?? m.totalJobsCompleted ?? m.jobsCompleted ?? 0;
+                  const avgRating = m.trustScore?.overall ?? m.ratings?.average ?? m.rating ?? null;
+                  const ratingCount = m.trustScore?.totalRatings ?? 0;
 
                   return (
                     <div key={m._id} style={styles.mobileCard}>
@@ -985,7 +1075,9 @@ export default function AdminOverviewPage() {
                       <div style={styles.mobileCardBody}>
                         <div style={styles.mobileCardRow}>
                           <span style={styles.mobileCardLabel}>Workshop:</span>
-                          <span style={styles.mobileCardVal}>{m.workshopName || m.shopName || 'Mobile Fleet'}</span>
+                          <span style={styles.mobileCardVal}>
+                            {m.workshopName || m.shopName || 'Mobile Fleet'} {shopLocation !== 'Location Unspecified' ? `(${shopLocation})` : ''}
+                          </span>
                         </div>
                         <div style={styles.mobileCardRow}>
                           <span style={styles.mobileCardLabel}>Fleet:</span>
@@ -1004,7 +1096,7 @@ export default function AdminOverviewPage() {
                         <div style={styles.mobileCardRow}>
                           <span style={styles.mobileCardLabel}>Rating & Jobs:</span>
                           <span style={styles.mobileCardVal}>
-                            {m.ratings?.average ? `${Number(m.ratings.average).toFixed(1)} ★` : '—'} • {m.totalJobsCompleted || 0} Jobs
+                            {avgRating ? `★ ${Number(avgRating).toFixed(1)}` : '—'} • {jobsDone} Jobs
                           </span>
                         </div>
                       </div>
@@ -1326,7 +1418,7 @@ export default function AdminOverviewPage() {
                   </div>
                 </div>
                 <p style={styles.kpiVal}>
-                  ₹{(financials?.summary?.totalGMV || 0).toLocaleString('en-IN')}
+                  ₹{(financials?.summary?.totalGMV || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
                 <span style={styles.kpiSub}>
                   Total roadside assistance billing completed
@@ -1341,7 +1433,7 @@ export default function AdminOverviewPage() {
                   </div>
                 </div>
                 <p style={{ ...styles.kpiVal, color: '#16A34A' }}>
-                  ₹{(financials?.summary?.totalPlatformFees || 0).toLocaleString('en-IN')}
+                  ₹{(financials?.summary?.totalPlatformFees || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
                 <span style={styles.kpiSub}>
                   Net platform revenue collected (7%–12% take rate)
@@ -1350,16 +1442,16 @@ export default function AdminOverviewPage() {
 
               <div className="responsive-card" style={styles.kpiCard}>
                 <div style={styles.kpiHeader}>
-                  <span style={styles.kpiLabel}>GST 18% Compliance Ledger</span>
+                  <span style={styles.kpiLabel}>Statutory GST (18%) Ledger</span>
                   <div style={{ ...styles.kpiIconWrap, backgroundColor: '#FEF3C7' }}>
                     <CreditCard size={16} color="#D97706" />
                   </div>
                 </div>
                 <p style={{ ...styles.kpiVal, color: '#D97706' }}>
-                  ₹{(financials?.summary?.totalGst || 0).toLocaleString('en-IN')}
+                  ₹{(financials?.summary?.totalGst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
                 <span style={styles.kpiSub}>
-                  Statutory GST collected for government filing
+                  CGST: ₹{((financials?.summary?.totalGst || 0) / 2).toFixed(2)} • SGST: ₹{((financials?.summary?.totalGst || 0) / 2).toFixed(2)}
                 </span>
               </div>
 
@@ -1371,11 +1463,38 @@ export default function AdminOverviewPage() {
                   </div>
                 </div>
                 <p style={{ ...styles.kpiVal, color: '#2563EB' }}>
-                  ₹{(financials?.summary?.netPartnerPayout || 0).toLocaleString('en-IN')}
+                  ₹{(financials?.summary?.netPartnerPayout || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
                 <span style={styles.kpiSub}>
                   Disbursed to mechanics across {financials?.summary?.completedJobsCount || 0} jobs
                 </span>
+              </div>
+            </div>
+
+            {/* Decision 2 Cash Settlement & Remittance Escrow Audit Summary Banner */}
+            <div style={{ backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '1rem', marginTop: '1.25rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div style={{ width: '38px', height: '38px', borderRadius: '8px', backgroundColor: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <ShieldCheck size={20} color="#D97706" />
+                </div>
+                <div>
+                  <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: '700', color: '#0F172A' }}>Decision 2 Cash Remittance Escrow Ledger</h4>
+                  <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748B' }}>Audit of cash collected by roadside partners vs platform convenience fee & statutory tax obligations</p>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap' }}>
+                <div>
+                  <span style={{ fontSize: '0.7rem', color: '#64748B', display: 'block' }}>Total Cash Handover</span>
+                  <strong style={{ fontSize: '0.9rem', color: '#0F172A' }}>₹{(financials?.summary?.totalCashCollected || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: '0.7rem', color: '#64748B', display: 'block' }}>Platform Remittance Due</span>
+                  <strong style={{ fontSize: '0.9rem', color: '#DC2626' }}>₹{(financials?.summary?.totalPlatformSettlementObligation || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: '0.7rem', color: '#64748B', display: 'block' }}>Remitted to Date</span>
+                  <strong style={{ fontSize: '0.9rem', color: '#16A34A' }}>₹{(financials?.summary?.totalAmountRemitted || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                </div>
               </div>
             </div>
 
@@ -1402,10 +1521,13 @@ export default function AdminOverviewPage() {
                       <th style={styles.th}>Customer</th>
                       <th style={styles.th}>Partner Mechanic</th>
                       <th style={styles.th}>Labor Bill</th>
+                      <th style={styles.th}>Consumables</th>
                       <th style={styles.th}>Platform Fee</th>
-                      <th style={styles.th}>GST (18%)</th>
+                      <th style={styles.th}>CGST (9%)</th>
+                      <th style={styles.th}>SGST (9%)</th>
                       <th style={styles.th}>Total GMV</th>
-                      <th style={styles.th}>Partner Payout</th>
+                      <th style={styles.th}>Payout</th>
+                      <th style={styles.th}>Mode</th>
                       <th style={styles.thAction}>Invoice</th>
                     </tr>
                   </thead>
@@ -1429,11 +1551,22 @@ export default function AdminOverviewPage() {
                       </tr>
                     ) : (
                       financials.recentTransactions.map((tx) => {
-                        const totalFare = tx.fare?.finalFare || 0;
-                        const platformFee = tx.fare?.platformFee || tx.fare?.fareBreakdown?.convenienceFee || 0;
-                        const gst = tx.fare?.gst || 0;
-                        const labor = tx.fare?.fareBreakdown?.laborCharge || 0;
-                        const partnerPayout = Math.max(0, totalFare - platformFee - gst);
+                        const breakdown = tx.fare?.fareBreakdown || tx.fare?.financialBreakdown || {};
+                        const totalFare = tx.fare?.finalFare || tx.finalFare || 0;
+                        const labor = Number(breakdown.laborCharge ?? breakdown.labor ?? 0);
+                        const parts = Number(breakdown.partsCharge ?? breakdown.parts ?? 0);
+                        const platformFee = Number(breakdown.platformFee ?? breakdown.convenienceFee ?? tx.fare?.platformFee ?? 0);
+                        const gst = Number(
+                          breakdown.gst ??
+                          (breakdown.cgst != null && breakdown.sgst != null ? breakdown.cgst + breakdown.sgst : null) ??
+                          breakdown.totalGst ??
+                          tx.fare?.gst ??
+                          0
+                        );
+                        const cgst = Number(breakdown.cgst ?? (gst / 2));
+                        const sgst = Number(breakdown.sgst ?? (gst - cgst));
+                        const partnerPayout = Number(breakdown.netMechanicPayout ?? Math.max(0, totalFare - platformFee - gst));
+                        const isSimUpi = tx.isSimulatedPayment || tx.paymentMode === 'simulated_upi' || tx.paymentMode === 'upi';
                         const customer = tx.user || tx.userId;
                         const mechanic = tx.mechanic || tx.mechanicId;
 
@@ -1456,33 +1589,56 @@ export default function AdminOverviewPage() {
                             </td>
                             <td style={styles.td}>
                               <span style={{ fontSize: '0.85rem', color: '#475569' }}>
-                                ₹{labor}
+                                ₹{labor.toFixed(2)}
+                              </span>
+                            </td>
+                            <td style={styles.td}>
+                              <span style={{ fontSize: '0.85rem', color: '#475569' }}>
+                                ₹{parts.toFixed(2)}
                               </span>
                             </td>
                             <td style={styles.td}>
                               <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#16A34A' }}>
-                                ₹{platformFee}
+                                ₹{platformFee.toFixed(2)}
                               </span>
                             </td>
                             <td style={styles.td}>
                               <span style={{ fontSize: '0.85rem', color: '#D97706' }}>
-                                ₹{gst}
+                                ₹{cgst.toFixed(2)}
+                              </span>
+                            </td>
+                            <td style={styles.td}>
+                              <span style={{ fontSize: '0.85rem', color: '#D97706' }}>
+                                ₹{sgst.toFixed(2)}
                               </span>
                             </td>
                             <td style={styles.td}>
                               <strong style={{ fontSize: '0.88rem', color: '#0F172A' }}>
-                                ₹{totalFare}
+                                ₹{Number(totalFare).toFixed(2)}
                               </strong>
                             </td>
                             <td style={styles.td}>
                               <strong style={{ fontSize: '0.88rem', color: '#2563EB' }}>
-                                ₹{partnerPayout}
+                                ₹{partnerPayout.toFixed(2)}
                               </strong>
+                            </td>
+                            <td style={styles.td}>
+                              <span style={{
+                                padding: '2px 8px',
+                                borderRadius: '6px',
+                                fontSize: '0.72rem',
+                                fontWeight: '700',
+                                backgroundColor: isSimUpi ? '#EFF6FF' : '#FEF3C7',
+                                color: isSimUpi ? '#1E40AF' : '#92400E',
+                                border: `1px solid ${isSimUpi ? '#DBEAFE' : '#FDE68A'}`,
+                              }}>
+                                {isSimUpi ? 'UPI Simulated' : 'Cash Handover'}
+                              </span>
                             </td>
                             <td style={styles.tdAction}>
                               <button
                                 type="button"
-                                onClick={() => downloadInvoicePdf(tx._id)}
+                                onClick={() => downloadInvoicePdf(tx)}
                                 style={styles.invoiceLinkBtn}
                                 title="Download statutory IRDAI Tax Invoice (PDF)"
                               >
@@ -1580,211 +1736,20 @@ export default function AdminOverviewPage() {
       {/* INCIDENT AUDIT / TELEMETRY INSPECTION MODAL DRAWER                     */}
       {/* ───────────────────────────────────────────────────────────────────── */}
       {selectedIncident && (
-        <div style={styles.modalOverlay} onClick={() => setSelectedIncident(null)}>
-          <div style={styles.modalContainer} onClick={(e) => e.stopPropagation()}>
-            <div style={styles.modalHeader}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div style={styles.modalHeaderIcon}>
-                  <FileText size={20} color="var(--primary, #E11D48)" />
-                </div>
-                <div>
-                  <h3 style={styles.modalTitle}>
-                    Incident Dossier #{selectedIncident.serviceNumber || selectedIncident._id.slice(-6).toUpperCase()}
-                  </h3>
-                  <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
-                    Created: {new Date(selectedIncident.createdAt).toLocaleString('en-IN')}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedIncident(null)}
-                style={styles.modalCloseBtn}
-              >
-                <X size={18} />
-              </button>
-            </div>
+        <IncidentDossierDrawer
+          incident={selectedIncident}
+          onClose={() => setSelectedIncident(null)}
+          onOpenReassign={(inc) => setReassignModalIncident(inc)}
+        />
+      )}
 
-            <div style={styles.modalBody}>
-              {/* Status Header Pill */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', backgroundColor: '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0', marginBottom: '1rem' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: '700', color: '#475569' }}>
-                  Lifecycle Status:
-                </span>
-                <span style={{
-                  ...styles.statusBadge,
-                  ...getStatusColor(selectedIncident.status),
-                }}>
-                  {selectedIncident.status.toUpperCase()}
-                </span>
-              </div>
-
-              {/* 2-Column Incident Summary */}
-              <div style={styles.modalGrid}>
-                {/* Customer Details */}
-                <div style={styles.modalSectionBox}>
-                  <h4 style={styles.boxTitle}>
-                    <Users size={15} color="var(--primary, #E11D48)" /> Customer Record
-                  </h4>
-                  <div style={styles.infoRow}>
-                    <span style={styles.infoLabel}>Name:</span>
-                    <strong style={styles.infoVal}>
-                      {(selectedIncident.user || selectedIncident.userId)?.name || 'Customer'}
-                    </strong>
-                  </div>
-                  <div style={styles.infoRow}>
-                    <span style={styles.infoLabel}>Phone:</span>
-                    <strong style={styles.infoVal}>
-                      {(selectedIncident.user || selectedIncident.userId)?.phone || '—'}
-                    </strong>
-                  </div>
-                  <div style={styles.infoRow}>
-                    <span style={styles.infoLabel}>Email:</span>
-                    <strong style={styles.infoVal}>
-                      {(selectedIncident.user || selectedIncident.userId)?.email || '—'}
-                    </strong>
-                  </div>
-                </div>
-
-                {/* Mechanic Details */}
-                <div style={styles.modalSectionBox}>
-                  <h4 style={styles.boxTitle}>
-                    <Wrench size={15} color="#2563EB" /> Assigned Partner
-                  </h4>
-                  <div style={styles.infoRow}>
-                    <span style={styles.infoLabel}>Mechanic:</span>
-                    <strong style={styles.infoVal}>
-                      {(selectedIncident.mechanic || selectedIncident.mechanicId)?.name || 'Searching...'}
-                    </strong>
-                  </div>
-                  <div style={styles.infoRow}>
-                    <span style={styles.infoLabel}>Workshop:</span>
-                    <strong style={styles.infoVal}>
-                      {(selectedIncident.mechanic || selectedIncident.mechanicId)?.workshopName || 'Mobile Fleet'}
-                    </strong>
-                  </div>
-                  <div style={styles.infoRow}>
-                    <span style={styles.infoLabel}>Phone:</span>
-                    <strong style={styles.infoVal}>
-                      {(selectedIncident.mechanic || selectedIncident.mechanicId)?.phone || '—'}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-
-              {/* Vehicle & Breakdown Details */}
-              <div style={{ ...styles.modalSectionBox, marginTop: '1rem' }}>
-                <h4 style={styles.boxTitle}>
-                  <Car size={15} color="#D97706" /> Breakdown & Vehicle Telemetry
-                </h4>
-                <div style={styles.modalGrid}>
-                  <div>
-                    <div style={styles.infoRow}>
-                      <span style={styles.infoLabel}>Category:</span>
-                      <strong style={styles.infoVal}>{selectedIncident.vehicle?.type || 'Standard'}</strong>
-                    </div>
-                    <div style={styles.infoRow}>
-                      <span style={styles.infoLabel}>Model:</span>
-                      <strong style={styles.infoVal}>{selectedIncident.vehicle?.model || '—'}</strong>
-                    </div>
-                    <div style={styles.infoRow}>
-                      <span style={styles.infoLabel}>Reg No:</span>
-                      <strong style={styles.infoVal}>{selectedIncident.vehicle?.registrationNo || '—'}</strong>
-                    </div>
-                  </div>
-                  <div>
-                    <div style={styles.infoRow}>
-                      <span style={styles.infoLabel}>Issue Type:</span>
-                      <strong style={styles.infoVal}>{selectedIncident.issueType || 'General'}</strong>
-                    </div>
-                    <div style={styles.infoRow}>
-                      <span style={styles.infoLabel}>Arrival OTP:</span>
-                      <strong style={{ ...styles.infoVal, color: 'var(--primary, #E11D48)' }}>
-                        {selectedIncident.arrivalOtp || 'Verified / N/A'}
-                      </strong>
-                    </div>
-                    <div style={styles.infoRow}>
-                      <span style={styles.infoLabel}>Coordinates:</span>
-                      <strong style={{ ...styles.infoVal, fontSize: '0.75rem' }}>
-                        {selectedIncident.location?.coordinates ? `${selectedIncident.location.coordinates[1]}, ${selectedIncident.location.coordinates[0]}` : '—'}
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid #E2E8F0' }}>
-                  <span style={styles.infoLabel}>Address:</span>
-                  <p style={{ fontSize: '0.85rem', color: '#0F172A', marginTop: '3px', lineHeight: '1.4' }}>
-                    {selectedIncident.location?.address || 'No address text available'}
-                  </p>
-                </div>
-
-                {selectedIncident.issueDescription && (
-                  <div style={{ marginTop: '0.5rem' }}>
-                    <span style={styles.infoLabel}>Problem Description:</span>
-                    <p style={{ fontSize: '0.85rem', color: '#0F172A', marginTop: '3px', fontStyle: 'italic' }}>
-                      "{selectedIncident.issueDescription}"
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Itemized Financial Breakdown */}
-              <div style={{ ...styles.modalSectionBox, marginTop: '1rem' }}>
-                <h4 style={styles.boxTitle}>
-                  <IndianRupee size={15} color="#16A34A" /> Itemized Financial Settlement
-                </h4>
-                <div style={styles.statList}>
-                  <div style={styles.statRow}>
-                    <span style={styles.statLabel}>Base Dispatch Charge</span>
-                    <strong>₹{selectedIncident.fare?.fareBreakdown?.baseFare || 0}</strong>
-                  </div>
-                  <div style={styles.statRow}>
-                    <span style={styles.statLabel}>Labor & Repair Work</span>
-                    <strong>₹{selectedIncident.fare?.fareBreakdown?.laborCharge || 0}</strong>
-                  </div>
-                  <div style={styles.statRow}>
-                    <span style={styles.statLabel}>Parts & Consumables</span>
-                    <strong>₹{selectedIncident.fare?.fareBreakdown?.partsCharge || 0}</strong>
-                  </div>
-                  <div style={styles.statRow}>
-                    <span style={styles.statLabel}>Platform Convenience Fee</span>
-                    <strong style={{ color: '#16A34A' }}>₹{selectedIncident.fare?.platformFee || selectedIncident.fare?.fareBreakdown?.convenienceFee || 0}</strong>
-                  </div>
-                  <div style={styles.statRow}>
-                    <span style={styles.statLabel}>Statutory GST (18%)</span>
-                    <strong style={{ color: '#D97706' }}>₹{selectedIncident.fare?.gst || 0}</strong>
-                  </div>
-                  <div style={{ ...styles.statRow, borderTop: '2px solid #E2E8F0', paddingTop: '0.5rem', marginTop: '0.5rem' }}>
-                    <span style={{ fontSize: '0.95rem', fontWeight: '800', color: '#0F172A' }}>Final Settled Amount</span>
-                    <strong style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--primary, #E11D48)' }}>
-                      ₹{selectedIncident.fare?.finalFare || selectedIncident.fare?.estimatedFare || 0}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div style={styles.modalFooter}>
-              <button
-                type="button"
-                onClick={() => downloadInvoicePdf(selectedIncident)}
-                style={styles.invoiceModalBtn}
-                title="Download statutory IRDAI Tax Invoice (PDF)"
-              >
-                <Download size={14} />
-                <span>Download Tax Invoice (PDF)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedIncident(null)}
-                style={styles.modalDismissBtn}
-              >
-                Close Dossier
-              </button>
-            </div>
-          </div>
-        </div>
+      {reassignModalIncident && (
+        <ReassignDispatchModal
+          incident={reassignModalIncident}
+          mechanics={mechanics}
+          onClose={() => setReassignModalIncident(null)}
+          onReassignedSuccess={handleReassignSuccess}
+        />
       )}
 
       {/* ───────────────────────────────────────────────────────────────────── */}
@@ -1880,7 +1845,7 @@ export default function AdminOverviewPage() {
           </div>
         </div>
       )}
-    </div>
+    </AdminLayout>
   );
 }
 

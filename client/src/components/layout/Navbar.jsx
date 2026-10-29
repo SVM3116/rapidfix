@@ -78,6 +78,12 @@ export default function Navbar() {
   };
 
   const isLoginPage = routerLocation.pathname === '/' || routerLocation.pathname === '/login' || routerLocation.pathname === '/admin/login';
+  const isAdminDashboard = routerLocation.pathname.startsWith('/admin') && routerLocation.pathname !== '/admin/login';
+
+  // Admin portal has dedicated enterprise shell with integrated sidebar & telemetry header
+  if (isAdminDashboard) {
+    return null;
+  }
 
   return (
     <header style={styles.header}>

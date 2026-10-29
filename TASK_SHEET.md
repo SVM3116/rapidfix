@@ -893,13 +893,35 @@
 ---
 
 ### Day 36 — Monday, 29 September 2026
-**Focus: Distance Matrix & Citywide Dispatches Matrix (Stitch Screen 16)**
-- [ ] Integrate Google Maps Distance Matrix API for dynamic traffic-aware driving ETA calculation
-- [ ] Build `Screen 16: Live Citywide Dispatches Map & Tabular Matrix` (`client/src/pages/AdminDispatches.jsx`):
-  - [ ] 50/50 split interface: Left half shows real-time city map with all active mechanics and incidents; right half shows interactive live data grid
-  - [ ] Filter dispatches by status (`assigned`, `en_route`, `in_progress`, `critical_sos`)
-  - [ ] Emergency reassign and manual override buttons for admin dispatch operators
-- [ ] Commit and push
+**Focus: Citywide Dispatches Matrix (Stitch Screen 16), Resilient Routing & Unified Hybrid Admin Portal Redesign**
+- [x] Integrate Google Maps DirectionsService & Resilient Routing (`client/src/services/locationService.js`):
+  - [x] Dynamic real-time driving ETA calculation via client-side `maps.DirectionsService` with `drivingOptions` (`departureTime: new Date()`), handling `duration_in_traffic` with safe fallback to standard duration and truthful `isTrafficAware` attribution.
+  - [x] Reliable straight-line Haversine fallback calculation (~30 km/h city speed heuristic) when Maps SDK or offline.
+  - [x] Authenticated server-side routing fallback available at `GET /api/mechanics/route-eta` via Google Directions API.
+  - [x] Resilient dual-engine map rendering: Google Maps JavaScript SDK live instance with seamless SVG vector radar canvas fallback.
+- [x] Build `Screen 16: Live Citywide Dispatches Map & Tabular Matrix` (`client/src/pages/admin/AdminDispatchesPage.jsx` & `client/src/components/admin/CitywideDispatchesMap.jsx`):
+  - [x] 50/50 split interface on desktop (>= 1024px): Left half features interactive citywide radar with pulsing SOS breakdown pins, mechanic fleet avatars, and live route polylines; right half features real-time dispatch operational queue with search & filters.
+  - [x] Mobile-first segmented controller on mobile screens (< 1024px): `[ 🗺️ Map Radar ]` | `[ 📋 Dispatch Queue ]` for seamless single-view focus on small viewports without vertical cramming.
+  - [x] Filter dispatches by status (`all`, `active`, `pending`, `en_route`, `arrived`, `in_progress`, `completed`, `cancelled`).
+  - [x] Emergency reassign and manual override workflow (`ReassignDispatchModal.jsx`):
+    - [x] Admin operator modal to select target verified mechanic, enter audit reason, and execute override.
+    - [x] Backend endpoint `PATCH /api/admin/requests/:id/reassign` with role verification, target mechanic verification checks, state transition (`en_route`/`arrived` -> `accepted`), and permanent MongoDB `adminNotes` audit trail.
+    - [x] Socket.IO real-time event broadcasting (`request_reassigned`, `dispatch_alert`, `dispatch_reassigned_away`, `request_status_updated`).
+- [x] **Unified Enterprise Hybrid Admin Operations HQ Redesign (`AdminLayout.jsx` & `AdminOverviewPage.jsx`)**:
+  - [x] Enterprise responsive layout shell with collapsible dark sidebar (`#0F172A`), pulse status beacon, quick telemetry counters, and mobile drawer.
+  - [x] Global navbar suppression on `/admin/*` routes to eliminate redundant consumer double-headers and grant maximum viewport height to mission control.
+  - [x] Persistent navigation highways: `Live Dispatches` (Screen 16 Cockpit), `Executive Overview` (KPIs & 5D Quality Index), `Mechanics Fleet`, `KYC Moderation`, `Incident Audit`, and `Revenue & GST`.
+  - [x] Contextual right-hand slide-over `IncidentDossierDrawer.jsx` replacing old centered modal; displays full breakdown telemetry, live Google routing ETA, itemized financial settlement, `[Emergency Reassign]`, and `[Download Tax Invoice (PDF)]`.
+  - [x] Backward-compatible URL query routing (`/admin?tab=command`, `tab=overview`, `tab=fleet`, `tab=kyc`, `tab=requests`, `tab=revenue`, and `/admin/dispatches`).
+- [x] **Verification & Suite Compliance**:
+  - [x] Day 36 Admin Suite (`test_admin_suite.js`): 5/5 assertions passed (Route registration, Schema audit notes, Rejection invariants, Mechanic suspension guard, Successful reassignment & Socket emissions).
+  - [x] RF-FIN-01 financial test suite (`test_financial_suite.js`): 7/7 assertions passed.
+  - [x] Option B integration test suite (`test_option_b_workflow.js`): 4/4 assertions passed.
+  - [x] ETA Precision & Edge-Case Hardening (`locationService.js`, `CitywideDispatchesMap.jsx`, `IncidentDossierDrawer.jsx`): Real-time `duration_in_traffic` handling, synchronous `setEtaInfo(null)` state reset on unassigned tickets, asynchronous lifecycle guard (`isCurrent`), and uniform `On-Site / Direct` co-located pin (< 10m) badge attribution.
+  - [x] Frontend production build (`npm run build`): 0 errors, 2,203 modules compiled in 389ms. Code-split architecture: initial entry chunk 95.97 kB (gzip: 22.89 kB), largest vendor chunk 419.97 kB (`vendor-pdf`), total 30 chunks (1,647.18 kB combined).
+  - [x] Frontend lint verification (`npm run lint`): Oxlint 1.75.0 passed with 0 errors and 166 non-blocking warnings across 49 files in 24ms.
+  - [x] Runtime Verification Scope: Live Google Directions traffic telemetry verified via real route queries. Full automated end-to-end browser pointer-drag interaction across live multi-incident sessions logged as NOT VERIFIED.
+- [x] Commit and push
 
 ---
 
@@ -1151,15 +1173,15 @@
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
 | Sprint 3 — React UI | Days 16–27 | 11/12 Complete |
-| Sprint 4 — Maps & Tracking | Days 28–37 | 8/10 Complete (Days 28, 29, 30, 31, 32, 33, 34, 35) |
+| Sprint 4 — Maps & Tracking | Days 28–37 | 9/10 Complete (Days 28, 29, 30, 31, 32, 33, 34, 35, 36) |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **34/61 Complete** |
+| **Total** | **61 working days** | **35/61 Complete** |
 
 ---
 
-*Last updated: 28 October 2026 — Sprint 4 (Day 35) Complete: Option B Customer-Driven Payment Confirmation, 5-Dimension Trust Rating, Mechanic Shift Completion Dossier & Direct Client-Side PDF Tax Invoice Generation*
-*Next session: Sprint 4 / Day 36 — Distance Matrix & Citywide Dispatches Matrix (Stitch Screen 16)*
+*Last updated: 29 October 2026 — Sprint 4 (Day 36) Complete: Citywide Dispatches Matrix (Stitch Screen 16), Dual-Engine Radar Map, Persistent Admin Cockpit & Reassignment Governance*
+*Next session: Sprint 4 / Day 37 — Real-Time Edge Cases, Concurrency & State Resilience*
 
 
 

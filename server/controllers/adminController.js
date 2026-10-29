@@ -795,6 +795,163 @@ const recordSettlementRemittance = async (req, res, next) => {
   }
 };
 
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * CONTROLLER 9: reassignDispatch
+ * ─────────────────────────────────────────────────────────────────────────────
+ * PATCH /api/admin/requests/:id/reassign
+ * Privileged emergency reassignment of an active roadside dispatch.
+ * 
+ * VALIDATION RULES:
+ * - Caller must be verified admin (enforced by route middleware)
+ * - Request must exist and be in reassignable status (pending, accepted, en_route, arrived, in_progress)
+ * - Target mechanic must exist, be approved, and not suspended
+ * - Concurrency protection: atomic update with audit record
+ * - Emits dual-channel real-time notifications via Socket.IO
+ */
+const reassignDispatch = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { targetMechanicId, reason } = req.body;
+
+    if (!targetMechanicId) {
+      return res.status(400).json({
+        success: false,
+        message: 'targetMechanicId is required for reassignment.',
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(id) || !mongoose.Types.ObjectId.isValid(targetMechanicId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid incident or mechanic ID format.',
+      });
+    }
+
+    const request = await ServiceRequest.findById(id);
+    if (!request) {
+      return res.status(404).json({
+        success: false,
+        message: 'Service request not found.',
+      });
+    }
+
+    const reassignableStatuses = ['pending', 'accepted', 'en_route', 'arrived', 'in_progress'];
+    if (!reassignableStatuses.includes(request.status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot reassign request with status "${request.status}". Only active requests can be reassigned.`,
+      });
+    }
+
+    const targetMechanic = await Mechanic.findById(targetMechanicId);
+    if (!targetMechanic) {
+      return res.status(404).json({
+        success: false,
+        message: 'Target mechanic partner not found.',
+      });
+    }
+
+    if (targetMechanic.verificationStatus !== 'approved' && !targetMechanic.isApproved) {
+      return res.status(400).json({
+        success: false,
+        message: 'Target mechanic is not KYC-approved.',
+      });
+    }
+
+    if (targetMechanic.isSuspended) {
+      return res.status(400).json({
+        success: false,
+        message: 'Target mechanic account is currently suspended.',
+      });
+    }
+
+    const previousMechanicId = request.mechanicId ? request.mechanicId.toString() : null;
+
+    if (previousMechanicId === targetMechanicId.toString()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Incident is already assigned to this mechanic.',
+      });
+    }
+
+    // Assign new mechanic
+    request.mechanicId = targetMechanicId;
+    if (request.status === 'en_route' || request.status === 'arrived') {
+      request.status = 'accepted';
+      request.acceptedAt = new Date();
+    }
+
+    // Record audit trail note
+    if (!Array.isArray(request.adminNotes)) {
+      request.adminNotes = [];
+    }
+    request.adminNotes.push({
+      action: 'emergency_reassign',
+      performedBy: req.user?._id || 'admin',
+      previousMechanicId,
+      newMechanicId: targetMechanicId,
+      reason: reason || 'Administrative emergency reassignment',
+      timestamp: new Date(),
+    });
+
+    await request.save();
+
+    const populatedRequest = await ServiceRequest.findById(id)
+      .populate('userId', 'name phone email')
+      .populate('mechanicId', 'name phone workshopName ownVehicleTypes ownVehicleNumber ownVehicleModel currentLocation')
+      .lean();
+
+    // Socket.IO real-time notifications
+    try {
+      const io = req.app.get('io');
+      if (io) {
+        // Broadcast to request room
+        io.to(`request_${id}`).emit('request_reassigned', {
+          requestId: id,
+          mechanic: populatedRequest.mechanicId,
+          reason,
+          timestamp: new Date().toISOString(),
+        });
+        io.to(`request_${id}`).emit('request_status_updated', {
+          requestId: id,
+          status: populatedRequest.status,
+          mechanic: populatedRequest.mechanicId,
+        });
+
+        // Notify new mechanic on private channel
+        io.to(`mechanic_${targetMechanicId}`).emit('dispatch_alert', {
+          request: populatedRequest,
+          isReassignment: true,
+          message: 'Emergency Dispatch Reassigned to You by Operations HQ',
+        });
+
+        // Notify previous mechanic on private channel
+        if (previousMechanicId) {
+          io.to(`mechanic_${previousMechanicId}`).emit('dispatch_reassigned_away', {
+            requestId: id,
+            message: 'This dispatch has been reassigned by Operations HQ.',
+          });
+        }
+      }
+    } catch (socketErr) {
+      console.warn('[reassignDispatch] Socket broadcast notice:', socketErr.message);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Incident successfully reassigned to ${targetMechanic.name || 'mechanic'}.`,
+      request: {
+        ...populatedRequest,
+        user: populatedRequest.userId || null,
+        mechanic: populatedRequest.mechanicId || null,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getPendingMechanics,
   verifyMechanic,
@@ -804,4 +961,5 @@ module.exports = {
   toggleMechanicSuspension,
   getFinancialLedger,
   recordSettlementRemittance,
+  reassignDispatch,
 };

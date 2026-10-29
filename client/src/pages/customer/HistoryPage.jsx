@@ -1,10 +1,32 @@
+/**
+ * ============================================================================
+ * FILE: client/src/pages/customer/HistoryPage.jsx
+ * ============================================================================
+ * 
+ * RAPIDFIX CUSTOMER GARAGE & SERVICE TIMELINE (PWA EDITION)
+ * 
+ * ARCHITECTURE & FEATURES:
+ * 1. PWA Segmented Controller:
+ *    [ 🚗 My Garage Fleet ]  |  [ ⏱️ Past Services & Invoices ]
+ * 2. Authentic Indian HSRP License Plate Styling (IND Blue Stripe & Stencil Font).
+ * 3. Primary Vehicle Handshake: Default vehicle auto-fills on roadside dispatches.
+ * 4. Human-Readable Issue Formatting: Translates raw enums (puncture_repair -> Puncture & Tube Repair).
+ * 5. Direct IRDAI GST Tax Invoice Generation via downloadInvoicePdf.
+ * 6. Zero Neon / Master Slate Navy & Crisp Surface Design System.
+ * 7. PWA Bottom Navigation Clearance (pb-24 / 96px).
+ * ============================================================================
+ */
+
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Car,
+  Bike,
+  Truck,
   Plus,
   Trash2,
   CheckCircle2,
+  Star,
   Clock,
   Wrench,
   MapPin,
@@ -15,78 +37,58 @@ import {
   Calendar,
   ShieldCheck,
   X,
-  ChevronRight,
   ArrowLeft,
   RefreshCw,
-  Bike,
-  Truck,
   Zap,
   Flame,
-  BatteryCharging
+  BatteryCharging,
+  ChevronRight,
+  Sparkles
 } from 'lucide-react';
 import { userAPI, requestAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { downloadInvoicePdf } from '../../utils/generateInvoicePdf';
-import CustomSelect from '../../components/ui/CustomSelect';
-import AlertModal from '../../components/ui/AlertModal';
-import Input from '../../components/ui/Input';
-import Card from '../../components/ui/Card';
+
+// Human-friendly mapping for service types
+const ISSUE_TYPE_LABELS = {
+  puncture_repair: 'Puncture & Tubeless Repair',
+  flat_tyre: 'Flat Tyre Replacement',
+  battery_jumpstart: 'Battery Jumpstart & Health Test',
+  dead_battery: 'Battery Replacement & Boost',
+  fuel_delivery: 'Emergency Fuel Delivery',
+  empty_tank: 'Fuel System Bleed & Refill',
+  towing: 'Flatbed Towing & Crane Recovery',
+  minor_repair: 'On-Spot Mechanical Diagnostics',
+  brake_failure: 'Brake Inspection & Fluid Top-Up',
+  engine_overheat: 'Coolant Flush & Overheat Check',
+  lockout: 'Emergency Vehicle Lockout Assistance',
+  general_service: 'Roadside General Assistance'
+};
 
 export default function HistoryPage() {
   const { user } = useAuth();
 
-  // Data state
+  // Active PWA Tab: 'garage' | 'history'
+  const [activeTab, setActiveTab] = useState('garage');
+
+  // Garage & History State
   const [vehicles, setVehicles] = useState([]);
   const [serviceHistory, setServiceHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  const [actionLoading, setActionLoading] = useState(false);
+  const [actionLoadingId, setActionLoadingId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
 
-  // Modal state
+  // Status Filter for History: 'all' | 'completed' | 'cancelled'
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  // Add Vehicle Modal / Drawer State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [modalSuccess, setModalSuccess] = useState('');
+  const [formSubmitting, setFormSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [formSuccess, setFormSuccess] = useState('');
 
-  // Standardized Alert / Warning Modal State
-  const [alertConfig, setAlertConfig] = useState({
-    isOpen: false,
-    title: '',
-    message: '',
-    fieldId: null,
-    type: 'warning',
-  });
-
-  const showAlert = ({ title, message, fieldId = null, type = 'warning' }) => {
-    setAlertConfig({
-      isOpen: true,
-      title,
-      message,
-      fieldId,
-      type,
-    });
-  };
-
-  const closeAlert = () => {
-    setAlertConfig((prev) => ({ ...prev, isOpen: false }));
-  };
-
-  // Category & Fuel Options with strictly Lucide React SVG components
-  const categoryOptions = [
-    { value: 'car', label: 'Car (Sedan / Hatchback)', icon: Car },
-    { value: 'suv', label: 'SUV / Compact SUV', icon: Car },
-    { value: 'bike', label: 'Bike / Motorcycle', icon: Bike },
-    { value: 'scooter', label: 'Scooter / Moped', icon: Bike },
-    { value: 'other', label: 'Commercial / Other', icon: Truck },
-  ];
-
-  const fuelOptions = [
-    { value: 'petrol', label: 'Petrol', icon: Fuel },
-    { value: 'diesel', label: 'Diesel', icon: Fuel },
-    { value: 'electric', label: 'Electric (EV)', icon: Zap },
-    { value: 'cng', label: 'CNG', icon: Flame },
-    { value: 'hybrid', label: 'Hybrid', icon: BatteryCharging },
-  ];
-
-  // Form state
   const [formData, setFormData] = useState({
     make: '',
     model: '',
@@ -98,55 +100,35 @@ export default function HistoryPage() {
     isDefault: false
   });
 
-  const getCategoryDetails = (category) => {
-    switch ((category || '').toLowerCase()) {
-      case 'suv':
-        return { label: 'SUV', icon: <Car size={13} color="#0F172A" /> };
-      case 'bike':
-        return { label: 'Bike', icon: <Bike size={13} color="#0F172A" /> };
-      case 'scooter':
-        return { label: 'Scooter', icon: <Bike size={13} color="#0F172A" /> };
-      case 'other':
-        return { label: 'Commercial / Other', icon: <Truck size={13} color="#0F172A" /> };
-      case 'car':
-      default:
-        return { label: 'Car', icon: <Car size={13} color="#0F172A" /> };
-    }
-  };
-
-  // Filter state for service history
-  const [statusFilter, setStatusFilter] = useState('all');
-
-  // Load vehicles and past service history on mount
+  // Load Vehicles & History
   useEffect(() => {
-    fetchGarageData();
+    loadData();
   }, []);
 
-  const fetchGarageData = async () => {
-    setLoading(true);
+  const loadData = async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     setError(null);
+
     try {
       const [vehiclesRes, historyRes] = await Promise.allSettled([
         userAPI.getVehicles(),
-        requestAPI.getUserHistory(1, 20)
+        requestAPI.getUserHistory(1, 30)
       ]);
 
-      if (vehiclesRes.status === 'fulfilled' && vehiclesRes.value.success) {
+      if (vehiclesRes.status === 'fulfilled' && vehiclesRes.value?.success) {
         setVehicles(vehiclesRes.value.vehicles || []);
-      } else if (vehiclesRes.status === 'rejected') {
-        console.error('Failed to load vehicles:', vehiclesRes.reason);
       }
 
-      if (historyRes.status === 'fulfilled' && historyRes.value.success) {
+      if (historyRes.status === 'fulfilled' && historyRes.value?.success) {
         setServiceHistory(historyRes.value.data || []);
-      } else if (historyRes.status === 'rejected') {
-        console.error('Failed to load service history:', historyRes.reason);
       }
     } catch (err) {
-      console.error('Error fetching garage data:', err);
-      setError('Unable to load garage records. Please check your network connection.');
+      console.error('[HistoryPage] Error loading garage records:', err);
+      setError('Unable to synchronize garage telemetry. Please tap retry.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -156,65 +138,53 @@ export default function HistoryPage() {
       ...prev,
       [name]: type === 'checkbox' ? checked : value
     }));
+    setFormError('');
   };
 
+  // Add Vehicle Handler
   const handleAddVehicle = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    setModalSuccess('');
+    setFormError('');
+    setFormSuccess('');
 
-    // Concise, professional client-side validations with auto-focus
-    if (!formData.make.trim()) {
-      showAlert({
-        title: 'Manufacturer Required',
-        message: 'Please enter the vehicle manufacturer or brand (e.g. Honda, Hyundai, Maruti).',
-        fieldId: 'vehicle-make-input',
-        type: 'warning',
-      });
-      return;
-    }
-    if (!formData.model.trim()) {
-      showAlert({
-        title: 'Model Name Required',
-        message: 'Please enter the vehicle model name (e.g. Creta SX, Activa 6G, Swift).',
-        fieldId: 'vehicle-model-input',
-        type: 'warning',
-      });
-      return;
-    }
+    const make = formData.make.trim();
+    const model = formData.model.trim();
+    const regNo = formData.registrationNo.trim().toUpperCase().replace(/\s+/g, ' ');
     const yearNum = Number(formData.year);
     const currentYear = new Date().getFullYear();
-    if (isNaN(yearNum) || yearNum < 1980 || yearNum > currentYear + 1) {
-      showAlert({
-        title: 'Valid Year Required',
-        message: `Please enter a manufacturing year between 1980 and ${currentYear + 1}.`,
-        fieldId: 'vehicle-year-input',
-        type: 'warning',
-      });
+
+    if (!make) {
+      setFormError('Please specify vehicle brand / manufacturer (e.g. Hyundai, Honda, Tata).');
       return;
     }
-    if (!formData.registrationNo.trim()) {
-      showAlert({
-        title: 'Number Plate Required',
-        message: 'Please enter the vehicle registration plate (e.g. KA-01-AB-1234).',
-        fieldId: 'vehicle-reg-input',
-        type: 'warning',
-      });
+    if (!model) {
+      setFormError('Please specify model name (e.g. Creta SX, Activa 6G, Swift).');
+      return;
+    }
+    if (!regNo) {
+      setFormError('Please enter registration plate number (e.g. KA 01 AB 1234).');
+      return;
+    }
+    if (isNaN(yearNum) || yearNum < 1980 || yearNum > currentYear + 1) {
+      setFormError(`Please enter a valid year between 1980 and ${currentYear + 1}.`);
       return;
     }
 
-    setActionLoading(true);
+    setFormSubmitting(true);
     try {
       const res = await userAPI.addVehicle({
         ...formData,
-        registrationNo: formData.registrationNo.trim().toUpperCase()
+        make,
+        model,
+        registrationNo: regNo,
       });
 
-      if (res.success) {
+      if (res && res.success) {
         setVehicles(res.vehicles || []);
-        setModalSuccess('Vehicle registered to garage successfully!');
+        setFormSuccess('Vehicle added to your verified garage!');
         setTimeout(() => {
           setIsAddModalOpen(false);
-          setModalSuccess('');
+          setFormSuccess('');
           setFormData({
             make: '',
             model: '',
@@ -225,61 +195,67 @@ export default function HistoryPage() {
             category: 'car',
             isDefault: false
           });
-        }, 800);
+        }, 650);
       } else {
-        showAlert({
-          title: 'Could Not Save Vehicle',
-          message: res.message || 'Please check your vehicle details and try again.',
-          type: 'error',
-        });
+        setFormError(res?.message || 'Could not register vehicle. Please try again.');
       }
     } catch (err) {
-      console.error('Add vehicle error:', err);
-      showAlert({
-        title: 'Registration Error',
-        message: err.response?.data?.message || 'Could not register vehicle. Please verify plate number and try again.',
-        type: 'error',
-      });
+      console.error('[HistoryPage] Add vehicle failed:', err);
+      setFormError(err.response?.data?.message || 'Failed to save vehicle. Check plate number.');
     } finally {
-      setActionLoading(false);
+      setFormSubmitting(false);
     }
   };
 
+  // Set Default Primary Vehicle
   const handleSetDefault = async (vehicleId) => {
-    setActionLoading(true);
+    setActionLoadingId(vehicleId);
     try {
       const res = await userAPI.setDefaultVehicle(vehicleId);
-      if (res.success) {
+      if (res && res.success) {
         setVehicles(res.vehicles || []);
       }
     } catch (err) {
-      console.error('Failed to set default vehicle:', err);
-      alert(err.response?.data?.message || 'Could not update default vehicle.');
+      console.error('[HistoryPage] Set default failed:', err);
+      alert(err.response?.data?.message || 'Could not update primary vehicle.');
     } finally {
-      setActionLoading(false);
+      setActionLoadingId(null);
     }
   };
 
-  const handleDeleteVehicle = async (vehicleId, vehicleName) => {
-    if (!window.confirm(`Are you sure you want to remove ${vehicleName} from your garage?`)) {
+  // Delete Vehicle
+  const handleDeleteVehicle = async (vehicleId, name) => {
+    if (!window.confirm(`Are you sure you want to remove ${name} from your garage?`)) {
       return;
     }
-
-    setActionLoading(true);
+    setActionLoadingId(vehicleId);
     try {
       const res = await userAPI.deleteVehicle(vehicleId);
-      if (res.success) {
+      if (res && res.success) {
         setVehicles(res.vehicles || []);
       }
     } catch (err) {
-      console.error('Failed to delete vehicle:', err);
+      console.error('[HistoryPage] Delete vehicle failed:', err);
       alert(err.response?.data?.message || 'Could not remove vehicle.');
     } finally {
-      setActionLoading(false);
+      setActionLoadingId(null);
     }
   };
 
-  // Filtered service requests
+  // Download Invoice PDF
+  const handleDownloadInvoice = async (item) => {
+    setDownloadingId(item._id);
+    try {
+      await downloadInvoicePdf(item);
+    } catch (err) {
+      console.error('[HistoryPage] Invoice download error:', err);
+      alert('Could not generate PDF invoice. Please check network connection.');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  // History filtering
   const filteredHistory = serviceHistory.filter((req) => {
     if (statusFilter === 'all') return true;
     if (statusFilter === 'completed') return req.status === 'completed';
@@ -287,966 +263,1161 @@ export default function HistoryPage() {
     return true;
   });
 
+  const getCategoryIcon = (category) => {
+    switch ((category || '').toLowerCase()) {
+      case 'bike':
+      case 'scooter':
+        return <Bike size={16} />;
+      case 'truck':
+      case 'other':
+        return <Truck size={16} />;
+      case 'car':
+      case 'suv':
+      default:
+        return <Car size={16} />;
+    }
+  };
+
+  const getFuelBadge = (fuel) => {
+    switch ((fuel || '').toLowerCase()) {
+      case 'electric':
+      case 'ev':
+        return { label: 'EV', icon: <Zap size={11} />, color: '#0284C7', bg: '#E0F2FE' };
+      case 'cng':
+        return { label: 'CNG', icon: <Flame size={11} />, color: '#16A34A', bg: '#DCFCE7' };
+      case 'hybrid':
+        return { label: 'Hybrid', icon: <BatteryCharging size={11} />, color: '#7C3AED', bg: '#F3E8FF' };
+      case 'diesel':
+        return { label: 'Diesel', icon: <Fuel size={11} />, color: '#D97706', bg: '#FEF3C7' };
+      case 'petrol':
+      default:
+        return { label: 'Petrol', icon: <Fuel size={11} />, color: '#475569', bg: '#F1F5F9' };
+    }
+  };
+
   return (
     <div style={styles.page}>
       <div style={styles.container}>
-        {/* Breadcrumb / Navigation Header */}
-        <div style={styles.topHeader}>
-          <div style={styles.titleWrap}>
-            <Link to="/services" style={styles.backLink}>
-              <ArrowLeft size={16} /> Services
+        
+        {/* ─── PWA TOP APP BAR ────────────────────────────────────────── */}
+        <header style={styles.topAppBar}>
+          <div style={styles.topBarLeft}>
+            <Link to="/services" style={styles.backButton} aria-label="Back to Services">
+              <ArrowLeft size={18} />
             </Link>
-            <div style={styles.headerTagWrap}>
-              <span style={styles.liveTag}>
-                <span style={styles.liveDot} /> Verified Garage
-              </span>
+            <div>
+              <div style={styles.appBarBreadcrumb}>
+                <span style={styles.statusDot} />
+                <span style={styles.statusText}>RapidFix Garage & History</span>
+              </div>
+              <h1 style={styles.appBarTitle}>Saved Vehicles & Past Trips</h1>
             </div>
-            <h1 style={styles.pageTitle}>Saved Vehicles & Service Garage</h1>
-            <p style={styles.pageSubtitle}>
-              Manage your registered vehicle fleet, inspect verified roadside repair timelines, and retrieve statutory IRDAI GST tax invoices.
-            </p>
           </div>
 
-          <div style={styles.topActions}>
+          <div style={styles.topBarRight}>
             <button
-              onClick={() => setIsAddModalOpen(true)}
-              style={styles.primaryAddBtn}
-              id="btn-add-vehicle-top"
-            >
-              <Plus size={18} /> Add New Vehicle
-            </button>
-            <button
-              onClick={fetchGarageData}
-              disabled={loading}
-              style={styles.refreshBtn}
+              onClick={() => loadData(true)}
+              disabled={loading || refreshing}
+              style={styles.iconButton}
               title="Refresh garage records"
             >
-              <RefreshCw size={16} className={loading ? 'spin-animation' : ''} />
+              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+            </button>
+            <button
+              onClick={() => setIsAddModalOpen(true)}
+              style={styles.addVehicleBtn}
+              id="btn-register-vehicle"
+            >
+              <Plus size={16} />
+              <span>Add Vehicle</span>
             </button>
           </div>
-        </div>
+        </header>
 
+        {/* ─── ERROR BANNER ───────────────────────────────────────────── */}
         {error && (
           <div style={styles.errorBanner}>
             <AlertCircle size={18} color="#DC2626" />
-            <span>{error}</span>
-            <button onClick={fetchGarageData} style={styles.retryBtn}>Retry</button>
+            <span style={{ flex: 1, fontSize: '13px', color: '#991B1B' }}>{error}</span>
+            <button onClick={() => loadData(false)} style={styles.retryBtn}>Retry</button>
           </div>
         )}
 
-        {/* SECTION 1: SAVED VEHICLES FLEET */}
-        <div style={styles.section}>
-          <div style={styles.sectionHeader}>
-            <div>
-              <h2 style={styles.sectionTitle}>
-                <Car size={20} color="#0F172A" /> Registered Vehicles Fleet ({vehicles.length})
-              </h2>
-              <p style={styles.sectionSub}>
-                Your default vehicle automatically fills when launching an emergency breakdown dispatch.
-              </p>
-            </div>
-            <button
-              onClick={() => setIsAddModalOpen(true)}
-              style={styles.secondaryAddBtn}
-              id="btn-add-vehicle-inline"
-            >
-              <Plus size={16} /> Add Vehicle
-            </button>
-          </div>
+        {/* ─── PWA SEGMENTED CONTROLLER TABS ──────────────────────────── */}
+        <nav style={styles.tabNavContainer}>
+          <button
+            type="button"
+            onClick={() => setActiveTab('garage')}
+            style={{
+              ...styles.tabButton,
+              ...(activeTab === 'garage' ? styles.tabButtonActive : {})
+            }}
+          >
+            <Car size={16} />
+            <span>My Garage Fleet ({vehicles.length})</span>
+          </button>
 
-          {loading ? (
-            <div style={styles.skeletonGrid}>
-              {[1, 2].map((i) => (
-                <div key={i} style={styles.skeletonCard} />
-              ))}
-            </div>
-          ) : vehicles.length === 0 ? (
-            <div style={styles.emptyCard}>
-              <div style={styles.emptyIconCircle}>
-                <Car size={36} color="#64748B" />
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            style={{
+              ...styles.tabButton,
+              ...(activeTab === 'history' ? styles.tabButtonActive : {})
+            }}
+          >
+            <Clock size={16} />
+            <span>Past Service Timeline ({serviceHistory.length})</span>
+          </button>
+        </nav>
+
+        {/* ─── TAB 1: REGISTERED VEHICLES FLEET ────────────────────────── */}
+        {activeTab === 'garage' && (
+          <section style={styles.tabSection}>
+            <div style={styles.sectionHeaderRow}>
+              <div>
+                <h2 style={styles.sectionHeading}>Emergency Roadside Fleet</h2>
+                <p style={styles.sectionSub}>
+                  Your primary default vehicle auto-populates when launching instant breakdown rescue.
+                </p>
               </div>
-              <h3 style={styles.emptyTitle}>No Vehicles in Garage Yet</h3>
-              <p style={styles.emptyDesc}>
-                Add your car, motorcycle, or scooter to speed up roadside assistance dispatches and receive GST invoices.
-              </p>
-              <button
-                onClick={() => setIsAddModalOpen(true)}
-                style={styles.emptyCtaBtn}
-              >
-                <Plus size={18} /> Register Your First Vehicle
-              </button>
-            </div>
-          ) : (
-            <div style={styles.vehicleGrid}>
-              {vehicles.map((v) => (
-                <Card
-                  key={v._id}
-                  variant={v.isDefault ? 'selected' : 'default'}
-                  padding="lg"
-                  style={styles.vehicleCard}
-                >
-                  <div style={styles.cardTopRow}>
-                    <div style={styles.vehicleBrandWrap}>
-                      <span style={styles.vehicleMake}>{v.make}</span>
-                      <h3 style={styles.vehicleModel}>{v.model}</h3>
-                    </div>
-                    {v.isDefault ? (
-                      <span style={styles.defaultBadge}>
-                        <CheckCircle2 size={13} /> Primary
-                      </span>
-                    ) : (
-                      <button
-                        onClick={() => handleSetDefault(v._id)}
-                        disabled={actionLoading}
-                        style={styles.setDefaultBtn}
-                        title="Set as primary default vehicle"
-                      >
-                        Make Default
-                      </button>
-                    )}
-                  </div>
-
-                  <div style={styles.plateRow}>
-                    <span style={styles.plateBadge}>
-                      {v.registrationNo || 'NO PLATE'}
-                    </span>
-                    <span style={styles.categoryBadge}>
-                      {getCategoryDetails(v.category).icon} {getCategoryDetails(v.category).label}
-                    </span>
-                    <span style={styles.fuelBadge}>
-                      <Fuel size={12} /> {v.fuelType?.toUpperCase() || 'PETROL'}
-                    </span>
-                    <span style={styles.yearBadge}>
-                      <Calendar size={12} /> {v.year}
-                    </span>
-                  </div>
-
-                  {v.color && (
-                    <p style={styles.colorText}>
-                      Color: <strong>{v.color}</strong>
-                    </p>
-                  )}
-
-                  <div style={styles.cardFooter}>
-                    <span style={styles.vehicleVerifiedNote}>
-                      <ShieldCheck size={14} color="#16A34A" /> FastTag & Insurance Ready
-                    </span>
-                    <button
-                      onClick={() => handleDeleteVehicle(v._id, `${v.make} ${v.model}`)}
-                      disabled={actionLoading}
-                      style={styles.deleteVehicleBtn}
-                      title="Remove vehicle from garage"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* SECTION 2: PAST SERVICE TIMELINE */}
-        <div style={styles.section}>
-          <div style={styles.sectionHeader}>
-            <div>
-              <h2 style={styles.sectionTitle}>
-                <Clock size={20} color="#0F172A" /> Past Service Timeline & Invoices
-              </h2>
-              <p style={styles.sectionSub}>
-                Authorized audit history of emergency breakdown dispatches and official IRDAI insurance reimbursement receipts.
-              </p>
             </div>
 
-            {/* Filter Tabs */}
-            <div style={styles.filterGroup}>
-              {['all', 'completed', 'cancelled'].map((tab) => (
+            {loading ? (
+              <div style={styles.cardGrid}>
+                {[1, 2].map((i) => (
+                  <div key={i} style={styles.skeletonCard} />
+                ))}
+              </div>
+            ) : vehicles.length === 0 ? (
+              <div style={styles.emptyCard}>
+                <div style={styles.emptyIconWrap}>
+                  <Car size={36} color="#64748B" />
+                </div>
+                <h3 style={styles.emptyTitle}>No Vehicles in Your Garage</h3>
+                <p style={styles.emptySub}>
+                  Add your car, motorcycle, or scooter to speed up emergency breakdown dispatches and receive GST tax invoices with registration details.
+                </p>
                 <button
-                  key={tab}
-                  onClick={() => setStatusFilter(tab)}
-                  style={{
-                    ...styles.filterBtn,
-                    ...(statusFilter === tab ? styles.filterBtnActive : {}),
-                  }}
+                  type="button"
+                  onClick={() => setIsAddModalOpen(true)}
+                  style={styles.emptyCtaBtn}
                 >
-                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                  <Plus size={16} /> Register First Vehicle
                 </button>
-              ))}
-            </div>
-          </div>
-
-          {loading ? (
-            <div style={styles.skeletonTimeline}>
-              {[1, 2, 3].map((i) => (
-                <div key={i} style={styles.skeletonTimelineCard} />
-              ))}
-            </div>
-          ) : filteredHistory.length === 0 ? (
-            <div style={styles.emptyCard}>
-              <div style={styles.emptyIconCircle}>
-                <Wrench size={36} color="#64748B" />
               </div>
-              <h3 style={styles.emptyTitle}>
-                {statusFilter === 'all'
-                  ? 'No Breakdown Requests Recorded'
-                  : `No ${statusFilter} Services Found`}
-              </h3>
-              <p style={styles.emptyDesc}>
-                When you request roadside assistance, your verified service records, technician diagnostics, and statutory GST insurance dossiers will appear here.
-              </p>
-              <Link to="/services" style={styles.emptyCtaLink}>
-                Book Roadside Assistance
-              </Link>
-            </div>
-          ) : (
-            <div style={styles.timelineList}>
-              {filteredHistory.map((item) => {
-                const finalAmt = (item.fare && (
-                  (item.fare.finalFare && Number(item.fare.finalFare) > 0)
-                    ? Number(item.fare.finalFare)
-                    : (item.fare.estimatedFare || item.fare.totalFare || 0)
-                )) || 0;
-                const statusColor =
-                  item.status === 'completed' ? '#16A34A' :
-                    item.status === 'cancelled' ? '#DC2626' : '#D97706';
+            ) : (
+              <div style={styles.cardGrid}>
+                {vehicles.map((v) => {
+                  const fuelInfo = getFuelBadge(v.fuelType);
+                  const isPrimary = v.isDefault;
 
-                return (
-                  <Card key={item._id} variant="default" padding="md" style={styles.timelineCard}>
-                    {/* Left Indicator & Date */}
-                    <div style={styles.timelineLeftCol}>
-                      <div style={{ ...styles.timelineDot, backgroundColor: statusColor }} />
-                      <span style={styles.timelineDate}>
-                        {new Date(item.createdAt).toLocaleDateString('en-IN', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric'
-                        })}
-                      </span>
-                      <span style={styles.timelineTime}>
-                        {new Date(item.createdAt).toLocaleTimeString('en-IN', {
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}
-                      </span>
-                      <span
-                        style={{
-                          ...styles.statusBadge,
-                          color: statusColor,
-                          backgroundColor: `${statusColor}14`,
-                          borderColor: `${statusColor}33`
-                        }}
-                      >
-                        {item.status.toUpperCase()}
-                      </span>
-                    </div>
+                  return (
+                    <article
+                      key={v._id}
+                      style={{
+                        ...styles.vehicleCard,
+                        ...(isPrimary ? styles.vehicleCardPrimary : {})
+                      }}
+                    >
+                      {/* Top Plate Row: Authentic Indian HSRP Style */}
+                      <div style={styles.hsrpPlateWrapper}>
+                        <div style={styles.hsrpPlate}>
+                          <div style={styles.hsrpIndStrip}>
+                            <div style={styles.hsrpChakra} />
+                            <span style={styles.hsrpIndText}>IND</span>
+                          </div>
+                          <span style={styles.hsrpPlateNumber}>
+                            {v.registrationNo || 'KA 01 AB 0000'}
+                          </span>
+                        </div>
 
-                    {/* Middle: Service & Mechanic Specs */}
-                    <div style={styles.timelineMidCol}>
-                      <div style={styles.serviceTitleRow}>
-                        <h4 style={styles.serviceName}>
-                          {item.serviceTitle || item.issueType || 'Emergency Breakdown Service'}
-                        </h4>
-                        <span style={styles.amountPill}>
-                          ₹{Number(finalAmt).toLocaleString('en-IN')}
+                        {isPrimary ? (
+                          <span style={styles.primaryBadge}>
+                            <Star size={12} fill="#16A34A" color="#16A34A" /> Primary Dispatch
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleSetDefault(v._id)}
+                            disabled={actionLoadingId === v._id}
+                            style={styles.makeDefaultBtn}
+                          >
+                            Set as Primary
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Vehicle Identity */}
+                      <div style={styles.vehicleInfoWrap}>
+                        <div style={styles.vehicleCategoryIconWrap}>
+                          {getCategoryIcon(v.category)}
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <span style={styles.vehicleMakeTag}>{v.make}</span>
+                          <h3 style={styles.vehicleModelHeading}>{v.model}</h3>
+                        </div>
+                      </div>
+
+                      {/* Spec Badges Row */}
+                      <div style={styles.specBadgesRow}>
+                        <span style={{ ...styles.specBadge, backgroundColor: fuelInfo.bg, color: fuelInfo.color }}>
+                          {fuelInfo.icon} {fuelInfo.label}
+                        </span>
+                        <span style={styles.specBadge}>
+                          <Calendar size={11} /> {v.year || '2024'}
+                        </span>
+                        <span style={styles.specBadge}>
+                          {v.color ? `Color: ${v.color}` : 'Standard Finish'}
                         </span>
                       </div>
 
-                      <div style={styles.timelineMetaGrid}>
-                        {/* Vehicle Spec */}
-                        <div style={styles.metaItem}>
-                          <Car size={14} color="#64748B" />
-                          <span>
-                            {item.vehicle?.make ? `${item.vehicle.make} ${item.vehicle.model}` : 'Registered Vehicle'}
-                            {item.vehicle?.registrationNo ? ` • ${item.vehicle.registrationNo}` : ''}
-                          </span>
-                        </div>
-
-                        {/* Location */}
-                        <div style={styles.metaItem}>
-                          <MapPin size={14} color="#64748B" />
-                          <span style={styles.metaAddress}>
-                            {item.address || item.location?.address || 'Breakdown Location'}
-                          </span>
-                        </div>
-
-                        {/* Mechanic Partner */}
-                        <div style={styles.metaItem}>
-                          <Wrench size={14} color="#64748B" />
-                          <span>
-                            Technician: <strong>{item.mechanicId?.name || 'Assigned Partner'}</strong>
-                            {item.mechanicId?.shopName ? ` (${item.mechanicId.shopName})` : ''}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right: Actions */}
-                    <div style={styles.timelineRightCol}>
-                      {item.status === 'completed' ? (
+                      {/* Card Footer Actions */}
+                      <div style={styles.vehicleCardFooter}>
+                        <span style={styles.insurancePill}>
+                          <ShieldCheck size={13} color="#16A34A" /> FastTag & Insurance Ready
+                        </span>
                         <button
                           type="button"
-                          onClick={() => downloadInvoicePdf(item)}
-                          style={styles.invoiceActionBtn}
-                          title="Download statutory IRDAI GST Tax Invoice (PDF)"
+                          onClick={() => handleDeleteVehicle(v._id, `${v.make} ${v.model}`)}
+                          disabled={actionLoadingId === v._id}
+                          style={styles.deleteVehicleBtn}
+                          aria-label={`Remove ${v.make} ${v.model}`}
                         >
-                          <FileText size={15} />
-                          <span>Download Invoice (PDF)</span>
+                          <Trash2 size={15} />
                         </button>
-                      ) : (
-                        <span style={styles.invoiceUnavailableNote}>
-                          Invoice upon completion
-                        </span>
-                      )}
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* MODAL: ADD NEW VEHICLE */}
-      {isAddModalOpen && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modalContent}>
-            <div style={styles.modalHeader}>
-              <div style={styles.modalTitleWrap}>
-                <Car size={22} color="#0F172A" />
-                <h3 style={styles.modalTitle}>Add Vehicle to Garage</h3>
-              </div>
-              <button
-                onClick={() => setIsAddModalOpen(false)}
-                style={styles.closeModalBtn}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {modalSuccess && (
-              <div style={styles.modalAlertSuccess}>
-                <CheckCircle2 size={16} />
-                <span>{modalSuccess}</span>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
+          </section>
+        )}
 
-            <form onSubmit={handleAddVehicle} noValidate style={styles.form}>
-              <div style={styles.formRow}>
-                <div style={styles.formGroup}>
-                  <Input
-                    label="Manufacturer / Make"
-                    id="vehicle-make-input"
-                    name="make"
-                    value={formData.make}
-                    onChange={handleInputChange}
-                    placeholder="e.g. Hyundai, Honda, Maruti"
-                    required
-                    autoComplete="off"
-                  />
-                </div>
-                <div style={styles.formGroup}>
-                  <Input
-                    label="Model Name"
-                    id="vehicle-model-input"
-                    name="model"
-                    value={formData.model}
-                    onChange={handleInputChange}
-                    placeholder="e.g. Creta SX, Activa 6G"
-                    required
-                    autoComplete="off"
-                  />
-                </div>
+        {/* ─── TAB 2: SERVICE TIMELINE & INVOICES ──────────────────────── */}
+        {activeTab === 'history' && (
+          <section style={styles.tabSection}>
+            <div style={styles.filterBarRow}>
+              <div>
+                <h2 style={styles.sectionHeading}>Roadside Service Audit Ledger</h2>
+                <p style={styles.sectionSub}>
+                  Official breakdown history, technician handshakes, and statutory IRDAI GST tax receipts.
+                </p>
               </div>
 
-              <div style={styles.formRow}>
-                <div style={styles.formGroup}>
-                  <Input
-                    label="Manufacturing Year"
-                    id="vehicle-year-input"
-                    name="year"
-                    type="number"
-                    value={formData.year}
-                    onChange={handleInputChange}
-                    min="1980"
-                    max={new Date().getFullYear() + 1}
-                    required
-                  />
+              {/* Status Filter Chips */}
+              <div style={styles.filterChipGroup}>
+                {['all', 'completed', 'cancelled'].map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setStatusFilter(f)}
+                    style={{
+                      ...styles.filterChip,
+                      ...(statusFilter === f ? styles.filterChipActive : {})
+                    }}
+                  >
+                    {f.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {loading ? (
+              <div style={styles.timelineList}>
+                {[1, 2, 3].map((i) => (
+                  <div key={i} style={styles.skeletonTimelineCard} />
+                ))}
+              </div>
+            ) : filteredHistory.length === 0 ? (
+              <div style={styles.emptyCard}>
+                <div style={styles.emptyIconWrap}>
+                  <Clock size={36} color="#64748B" />
                 </div>
-                <div style={styles.formGroup}>
-                  <Input
-                    label="Registration Number Plate"
-                    id="vehicle-reg-input"
-                    name="registrationNo"
-                    value={formData.registrationNo}
-                    onChange={handleInputChange}
-                    placeholder="e.g. KA-01-AB-1234"
-                    required
-                    inputStyle={{ textTransform: 'uppercase' }}
-                    autoComplete="off"
-                  />
+                <h3 style={styles.emptyTitle}>No Past Roadside Dispatches</h3>
+                <p style={styles.emptySub}>
+                  When you request an emergency breakdown dispatch, your real-time incident dossier, mechanic telemetry, and GST invoice will appear here.
+                </p>
+                <Link to="/services" style={styles.emptyCtaLink}>
+                  <Sparkles size={16} /> Explore Emergency Services
+                </Link>
+              </div>
+            ) : (
+              <div style={styles.timelineList}>
+                {filteredHistory.map((item) => {
+                  const dateStr = item.createdAt
+                    ? new Date(item.createdAt).toLocaleString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: true
+                      })
+                    : 'Recent Dispatch';
+
+                  const isCompleted = item.status === 'completed';
+                  const isCancelled = item.status === 'cancelled';
+                  const technician = item.mechanicId || item.mechanic || {};
+                  const vehicleSnapshot = item.vehicleSnapshot || item.vehicle || {};
+                  const finalFare = Number(
+                    item.fare?.finalFare ??
+                    item.fare?.fareBreakdown?.totalFare ??
+                    item.fare?.financialBreakdown?.grandTotal ??
+                    0
+                  ).toFixed(2);
+
+                  const issueTitle = ISSUE_TYPE_LABELS[item.issueType] || (item.issueType ? item.issueType.replace(/_/g, ' ') : 'Roadside Assistance');
+                  const locationText = item.location?.address || item.userLocation?.addressName || 'Roadside Coordinate Point';
+                  const ticketNumber = item.serviceNumber || item._id?.slice(-6).toUpperCase() || 'UNKNOWN';
+
+                  return (
+                    <article key={item._id} style={styles.timelineCard}>
+                      {/* Timeline Header Row */}
+                      <div style={styles.timelineCardHeader}>
+                        <div style={styles.timelineTicketInfo}>
+                          <span style={styles.ticketPill}>TICKET #{ticketNumber}</span>
+                          <span style={styles.timelineDateText}>{dateStr}</span>
+                        </div>
+
+                        <span
+                          style={{
+                            ...styles.statusBadge,
+                            ...(isCompleted ? styles.statusBadgeCompleted : styles.statusBadgeCancelled)
+                          }}
+                        >
+                          <span style={styles.statusDotInner} />
+                          {item.status?.toUpperCase() || 'COMPLETED'}
+                        </span>
+                      </div>
+
+                      {/* Main Service Details */}
+                      <div style={styles.timelineBody}>
+                        <div style={styles.serviceRow}>
+                          <div style={styles.serviceIconWrap}>
+                            <Wrench size={18} color="#0F172A" />
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <h3 style={styles.serviceTitleText}>{issueTitle}</h3>
+                            <p style={styles.serviceSubText}>
+                              {item.vehicleSnapshot?.make ? `${item.vehicleSnapshot.make} ${item.vehicleSnapshot.model}` : 'Registered Vehicle Dispatch'}
+                              {item.vehicleSnapshot?.registrationNo ? ` • ${item.vehicleSnapshot.registrationNo}` : ''}
+                            </p>
+                          </div>
+                          <div style={styles.fareAmountWrap}>
+                            <span style={styles.fareLabel}>SETTLED FARE</span>
+                            <span style={styles.fareValue}>₹{finalFare}</span>
+                          </div>
+                        </div>
+
+                        {/* Telemetry Row */}
+                        <div style={styles.telemetryGrid}>
+                          <div style={styles.telemetryItem}>
+                            <MapPin size={14} color="#64748B" />
+                            <span style={styles.telemetryText} title={locationText}>
+                              {locationText}
+                            </span>
+                          </div>
+
+                          <div style={styles.telemetryItem}>
+                            <ShieldCheck size={14} color="#16A34A" />
+                            <span style={styles.telemetryText}>
+                              Technician: <strong>{technician.name || 'Verified RapidFix Partner'}</strong>
+                              {technician.workshopName ? ` (${technician.workshopName})` : ''}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Card Footer Actions */}
+                      <div style={styles.timelineFooter}>
+                        <div style={styles.timelineFooterLeft}>
+                          {item.handshakePin && (
+                            <span style={styles.pinRecordPill}>
+                              PIN Verified: <strong>{item.handshakePin}</strong>
+                            </span>
+                          )}
+                          <span style={styles.irdaPill}>IRDAI Compliant</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadInvoice(item)}
+                          disabled={downloadingId === item._id}
+                          style={styles.invoiceDownloadBtn}
+                          title="Download statutory IRDAI GST Tax Invoice (PDF)"
+                        >
+                          {downloadingId === item._id ? (
+                            <>
+                              <RefreshCw size={14} className="animate-spin" />
+                              <span>Generating PDF...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Download size={14} />
+                              <span>Download Tax Invoice (PDF)</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ─── MODAL / BOTTOM SHEET: ADD VEHICLE ───────────────────────── */}
+        {isAddModalOpen && (
+          <div style={styles.modalOverlay} onClick={() => !formSubmitting && setIsAddModalOpen(false)}>
+            <div style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+              <div style={styles.modalHeader}>
+                <div>
+                  <h3 style={styles.modalHeading}>Register Vehicle to Garage</h3>
+                  <p style={styles.modalSub}>
+                    Enables one-tap breakdown dispatching and automated GST invoice tax filing.
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  style={styles.modalCloseBtn}
+                  disabled={formSubmitting}
+                >
+                  <X size={18} />
+                </button>
               </div>
 
-              <div style={styles.formRow}>
-                <div style={styles.formGroup}>
-                  <CustomSelect
-                    label="Vehicle Category"
-                    id="vehicle-category-select"
-                    name="category"
-                    value={formData.category}
-                    onChange={handleInputChange}
-                    options={categoryOptions}
-                    required
-                  />
+              {formError && (
+                <div style={styles.modalErrorBanner}>
+                  <AlertCircle size={15} color="#DC2626" />
+                  <span>{formError}</span>
                 </div>
-                <div style={styles.formGroup}>
-                  <CustomSelect
-                    label="Fuel / Engine Type"
-                    id="vehicle-fuel-select"
-                    name="fuelType"
-                    value={formData.fuelType}
-                    onChange={handleInputChange}
-                    options={fuelOptions}
-                  />
-                </div>
-              </div>
+              )}
 
-              <div style={styles.formRow}>
-                <div style={styles.formGroup}>
-                  <Input
-                    label="Vehicle Color (Optional)"
-                    id="vehicle-color-input"
-                    name="color"
-                    value={formData.color}
-                    onChange={handleInputChange}
-                    placeholder="e.g. White, Red, Black"
-                    autoComplete="off"
-                  />
+              {formSuccess && (
+                <div style={styles.modalSuccessBanner}>
+                  <CheckCircle2 size={15} color="#16A34A" />
+                  <span>{formSuccess}</span>
                 </div>
-              </div>
+              )}
 
-              <div style={styles.checkboxGroup}>
-                <label style={styles.checkboxLabel}>
+              <form onSubmit={handleAddVehicle} style={styles.formContainer}>
+                {/* Plate Number */}
+                <div style={styles.formGroup}>
+                  <label style={styles.formLabel}>
+                    REGISTRATION NUMBER PLATE *
+                  </label>
+                  <div style={styles.plateInputWrap}>
+                    <span style={styles.platePrefixInd}>IND</span>
+                    <input
+                      type="text"
+                      name="registrationNo"
+                      value={formData.registrationNo}
+                      onChange={handleInputChange}
+                      placeholder="e.g. KA 01 AB 1234"
+                      maxLength={15}
+                      style={styles.plateInputField}
+                      autoFocus
+                    />
+                  </div>
+                </div>
+
+                {/* Make & Model */}
+                <div style={styles.formRow}>
+                  <div style={{ flex: 1 }}>
+                    <label style={styles.formLabel}>MANUFACTURER / BRAND *</label>
+                    <input
+                      type="text"
+                      name="make"
+                      value={formData.make}
+                      onChange={handleInputChange}
+                      placeholder="e.g. Hyundai, Honda, Tata"
+                      style={styles.formInput}
+                    />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <label style={styles.formLabel}>MODEL VARIANT *</label>
+                    <input
+                      type="text"
+                      name="model"
+                      value={formData.model}
+                      onChange={handleInputChange}
+                      placeholder="e.g. Creta SX, Activa 6G"
+                      style={styles.formInput}
+                    />
+                  </div>
+                </div>
+
+                {/* Category & Fuel */}
+                <div style={styles.formRow}>
+                  <div style={{ flex: 1 }}>
+                    <label style={styles.formLabel}>VEHICLE TYPE</label>
+                    <select
+                      name="category"
+                      value={formData.category}
+                      onChange={handleInputChange}
+                      style={styles.formSelect}
+                    >
+                      <option value="car">Car (Hatchback / Sedan)</option>
+                      <option value="suv">SUV / Crossover</option>
+                      <option value="bike">Bike / Motorcycle</option>
+                      <option value="scooter">Scooter / Moped</option>
+                      <option value="other">Commercial / Truck</option>
+                    </select>
+                  </div>
+
+                  <div style={{ flex: 1 }}>
+                    <label style={styles.formLabel}>FUEL TYPE</label>
+                    <select
+                      name="fuelType"
+                      value={formData.fuelType}
+                      onChange={handleInputChange}
+                      style={styles.formSelect}
+                    >
+                      <option value="petrol">Petrol</option>
+                      <option value="diesel">Diesel</option>
+                      <option value="electric">Electric (EV)</option>
+                      <option value="cng">CNG</option>
+                      <option value="hybrid">Hybrid</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Year & Color */}
+                <div style={styles.formRow}>
+                  <div style={{ flex: 1 }}>
+                    <label style={styles.formLabel}>MFG YEAR</label>
+                    <input
+                      type="number"
+                      name="year"
+                      value={formData.year}
+                      onChange={handleInputChange}
+                      min="1980"
+                      max={new Date().getFullYear() + 1}
+                      style={styles.formInput}
+                    />
+                  </div>
+
+                  <div style={{ flex: 1 }}>
+                    <label style={styles.formLabel}>VEHICLE COLOR (OPTIONAL)</label>
+                    <input
+                      type="text"
+                      name="color"
+                      value={formData.color}
+                      onChange={handleInputChange}
+                      placeholder="e.g. Polar White"
+                      style={styles.formInput}
+                    />
+                  </div>
+                </div>
+
+                {/* Default Toggle Checkbox */}
+                <label style={styles.checkboxRow}>
                   <input
                     type="checkbox"
                     name="isDefault"
                     checked={formData.isDefault}
                     onChange={handleInputChange}
-                    style={styles.checkbox}
+                    style={styles.checkboxInput}
                   />
-                  <span>Set as primary default vehicle for breakdown dispatches</span>
+                  <div>
+                    <span style={styles.checkboxHeading}>Set as Primary Breakdown Vehicle</span>
+                    <p style={styles.checkboxSub}>
+                      Automatically selects this vehicle when you request emergency roadside assistance.
+                    </p>
+                  </div>
                 </label>
-              </div>
 
-              <div style={styles.modalActions}>
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  style={styles.cancelBtn}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  style={styles.submitBtn}
-                >
-                  {actionLoading ? 'Saving Vehicle...' : 'Save Vehicle to Garage'}
-                </button>
-              </div>
-            </form>
+                {/* Submit Buttons */}
+                <div style={styles.modalActionRow}>
+                  <button
+                    type="button"
+                    onClick={() => setIsAddModalOpen(false)}
+                    disabled={formSubmitting}
+                    style={styles.modalCancelBtn}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={formSubmitting}
+                    style={styles.modalSubmitBtn}
+                  >
+                    {formSubmitting ? 'Saving...' : 'Add to Garage'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Standardized RapidFix Alert / Warning Popup Modal */}
-      <AlertModal
-        isOpen={alertConfig.isOpen}
-        onClose={closeAlert}
-        type={alertConfig.type}
-        title={alertConfig.title}
-        message={alertConfig.message}
-        fieldId={alertConfig.fieldId}
-      />
+      </div>
     </div>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DESIGN SYSTEM STYLES (Midnight Slate #0F172A, Canvas #F8FAFC)
+// RAPIDFIX MODERN MASTER DESIGN SYSTEM STYLES
 // ─────────────────────────────────────────────────────────────────────────────
 const styles = {
   page: {
     minHeight: '100vh',
     backgroundColor: '#F8FAFC',
     color: '#0F172A',
-    padding: '1.25rem 1rem 5.5rem 1rem',
     fontFamily: 'var(--font-body)',
+    paddingBottom: '96px', // PWA bottom nav clearance
   },
   container: {
     width: '100%',
-    maxWidth: '100%',
+    maxWidth: '860px',
     margin: '0 auto',
+    padding: '16px 16px 32px 16px',
   },
-  topHeader: {
+  topAppBar: {
     display: 'flex',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    gap: '1.25rem',
-    marginBottom: '2rem',
-    paddingBottom: '1.5rem',
+    gap: '12px',
+    paddingBottom: '16px',
     borderBottom: '1px solid #E2E8F0',
+    marginBottom: '16px',
+    flexWrap: 'wrap',
   },
-  titleWrap: {
-    flex: '1 1 500px',
-  },
-  backLink: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.4rem',
-    fontSize: '0.85rem',
-    color: '#64748B',
-    textDecoration: 'none',
-    fontWeight: '500',
-    marginBottom: '0.5rem',
-  },
-  headerTagWrap: {
+  topBarLeft: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.6rem',
-    marginBottom: '0.5rem',
+    gap: '12px',
   },
-  screenTag: {
-    fontSize: '0.75rem',
-    fontWeight: '700',
-    color: '#475569',
-    backgroundColor: '#E2E8F0',
-    padding: '0.2rem 0.55rem',
-    borderRadius: '4px',
-    textTransform: 'uppercase',
-    letterSpacing: '0.04em',
-  },
-  liveTag: {
-    display: 'inline-flex',
+  backButton: {
+    display: 'flex',
     alignItems: 'center',
-    gap: '0.35rem',
-    fontSize: '0.75rem',
-    fontWeight: '600',
-    color: '#16A34A',
-    backgroundColor: '#DCFCE7',
-    padding: '0.2rem 0.55rem',
-    borderRadius: '999px',
+    justifyContent: 'center',
+    width: '36px',
+    height: '36px',
+    borderRadius: '10px',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    color: '#0F172A',
+    textDecoration: 'none',
+    transition: 'all 0.15s ease',
   },
-  liveDot: {
-    width: '6px',
-    height: '6px',
+  appBarBreadcrumb: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+  },
+  statusDot: {
+    width: '7px',
+    height: '7px',
     borderRadius: '50%',
     backgroundColor: '#16A34A',
   },
-  pageTitle: {
-    fontSize: '1.45rem',
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: '-0.025em',
-    margin: '0 0 0.35rem 0',
-  },
-  pageSubtitle: {
-    fontSize: '0.85rem',
+  statusText: {
+    fontSize: '11px',
+    fontWeight: 600,
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
     color: '#64748B',
-    lineHeight: '1.45',
-    margin: 0,
-    maxWidth: '680px',
   },
-  topActions: {
+  appBarTitle: {
+    fontSize: '18px',
+    fontWeight: 700,
+    color: '#0F172A',
+    margin: '2px 0 0 0',
+    letterSpacing: '-0.02em',
+  },
+  topBarRight: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.6rem',
+    gap: '8px',
   },
-  primaryAddBtn: {
-    display: 'inline-flex',
+  iconButton: {
+    display: 'flex',
     alignItems: 'center',
-    gap: '0.5rem',
+    justifyContent: 'center',
+    width: '36px',
+    height: '36px',
+    borderRadius: '10px',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    color: '#0F172A',
+    cursor: 'pointer',
+  },
+  addVehicleBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    height: '36px',
+    padding: '0 14px',
+    borderRadius: '10px',
     backgroundColor: '#0F172A',
     color: '#FFFFFF',
     border: 'none',
-    borderRadius: '8px',
-    padding: '0.7rem 1.15rem',
-    fontSize: '0.875rem',
-    fontWeight: '600',
+    fontSize: '13px',
+    fontWeight: 600,
     cursor: 'pointer',
-    boxShadow: '0 1px 3px rgba(15,23,42,0.12)',
-    transition: 'background-color 0.15s ease',
-  },
-  refreshBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '40px',
-    height: '40px',
-    backgroundColor: '#FFFFFF',
-    color: '#475569',
-    border: '1px solid #CBD5E1',
-    borderRadius: '8px',
-    cursor: 'pointer',
+    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.12)',
   },
   errorBanner: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.75rem',
-    backgroundColor: '#FEF2F2',
-    color: '#991B1B',
-    border: '1px solid #FCA5A5',
-    borderRadius: '8px',
-    padding: '0.85rem 1rem',
-    marginBottom: '1.5rem',
-    fontSize: '0.875rem',
+    gap: '10px',
+    padding: '12px 14px',
+    backgroundColor: '#FEE2E2',
+    border: '1px solid #FECACA',
+    borderRadius: '12px',
+    marginBottom: '16px',
   },
   retryBtn: {
-    marginLeft: 'auto',
-    backgroundColor: '#991B1B',
+    padding: '4px 10px',
+    backgroundColor: '#DC2626',
     color: '#FFFFFF',
     border: 'none',
-    borderRadius: '4px',
-    padding: '0.35rem 0.75rem',
-    fontSize: '0.8rem',
-    cursor: 'pointer',
-  },
-  section: {
-    marginBottom: '3rem',
-  },
-  sectionHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    flexWrap: 'wrap',
-    gap: '0.75rem',
-    marginBottom: '1.25rem',
-  },
-  sectionTitle: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    fontSize: '1.15rem',
-    fontWeight: '700',
-    color: '#0F172A',
-    margin: '0 0 0.25rem 0',
-  },
-  sectionSub: {
-    fontSize: '0.85rem',
-    color: '#64748B',
-    margin: 0,
-  },
-  secondaryAddBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.35rem',
-    backgroundColor: '#FFFFFF',
-    color: '#0F172A',
-    border: '1px solid #CBD5E1',
     borderRadius: '6px',
-    padding: '0.45rem 0.85rem',
-    fontSize: '0.8rem',
-    fontWeight: '600',
+    fontSize: '12px',
+    fontWeight: 600,
     cursor: 'pointer',
   },
-  filterGroup: {
+
+  // ─── PWA Tab Switcher ───────────────────────────────────────────────────────
+  tabNavContainer: {
     display: 'flex',
-    backgroundColor: '#E2E8F0',
-    padding: '3px',
-    borderRadius: '8px',
+    gap: '6px',
+    backgroundColor: '#F1F5F9',
+    padding: '4px',
+    borderRadius: '14px',
+    marginBottom: '20px',
   },
-  filterBtn: {
+  tabButton: {
+    flex: 1,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '8px',
+    padding: '10px 14px',
     border: 'none',
+    borderRadius: '10px',
     backgroundColor: 'transparent',
     color: '#64748B',
-    fontSize: '0.8rem',
-    fontWeight: '600',
-    padding: '0.35rem 0.75rem',
-    borderRadius: '6px',
+    fontSize: '13px',
+    fontWeight: 600,
     cursor: 'pointer',
+    transition: 'all 0.18s ease',
   },
-  filterBtnActive: {
+  tabButtonActive: {
     backgroundColor: '#FFFFFF',
     color: '#0F172A',
-    boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
+    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.08)',
   },
-  vehicleGrid: {
+
+  // ─── Tab Section ────────────────────────────────────────────────────────────
+  tabSection: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '14px',
+  },
+  sectionHeaderRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: '4px',
+  },
+  sectionHeading: {
+    fontSize: '16px',
+    fontWeight: 700,
+    color: '#0F172A',
+    margin: 0,
+    letterSpacing: '-0.01em',
+  },
+  sectionSub: {
+    fontSize: '13px',
+    color: '#64748B',
+    margin: '3px 0 0 0',
+  },
+
+  // ─── Cards Grid ─────────────────────────────────────────────────────────────
+  cardGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-    gap: '0.85rem',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+    gap: '14px',
   },
   vehicleCard: {
     backgroundColor: '#FFFFFF',
     border: '1px solid #E2E8F0',
-    borderRadius: '12px',
-    padding: '1.25rem',
-    boxShadow: '0 1px 3px rgba(15,23,42,0.04)',
+    borderRadius: '16px',
+    padding: '16px',
     display: 'flex',
     flexDirection: 'column',
-    gap: '1rem',
-    position: 'relative',
+    gap: '12px',
+    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.03)',
     transition: 'border-color 0.15s ease',
   },
-  vehicleCardDefault: {
-    borderColor: '#16A34A',
-    boxShadow: '0 2px 6px rgba(22,163,74,0.08)',
+  vehicleCardPrimary: {
+    borderColor: '#93C5FD',
+    backgroundColor: '#FAFCFF',
   },
-  cardTopRow: {
+
+  // ─── Indian HSRP License Plate Styling ───────────────────────────────────────
+  hsrpPlateWrapper: {
     display: 'flex',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    gap: '10px',
   },
-  vehicleBrandWrap: {
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  vehicleMake: {
-    fontSize: '0.75rem',
-    textTransform: 'uppercase',
-    color: '#64748B',
-    fontWeight: '700',
-    letterSpacing: '0.04em',
-  },
-  vehicleModel: {
-    fontSize: '1.2rem',
-    fontWeight: '800',
-    color: '#0F172A',
-    margin: '0.15rem 0 0 0',
-  },
-  defaultBadge: {
+  hsrpPlate: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '0.3rem',
-    fontSize: '0.75rem',
-    fontWeight: '700',
-    color: '#16A34A',
-    backgroundColor: '#DCFCE7',
-    padding: '0.25rem 0.6rem',
-    borderRadius: '999px',
-  },
-  setDefaultBtn: {
-    backgroundColor: '#F1F5F9',
-    color: '#475569',
-    border: '1px solid #E2E8F0',
-    borderRadius: '6px',
-    padding: '0.25rem 0.55rem',
-    fontSize: '0.75rem',
-    fontWeight: '600',
-    cursor: 'pointer',
-  },
-  plateRow: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '0.5rem',
-  },
-  plateBadge: {
-    fontFamily: 'monospace',
-    fontWeight: '700',
-    fontSize: '0.9rem',
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     border: '1.5px solid #0F172A',
-    borderRadius: '4px',
-    padding: '0.25rem 0.55rem',
-    letterSpacing: '0.05em',
-  },
-  categoryBadge: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.35rem',
-    fontSize: '0.75rem',
-    fontWeight: '700',
-    color: '#0369A1',
-    backgroundColor: '#E0F2FE',
-    border: '1px solid #BAE6FD',
-    borderRadius: '4px',
-    padding: '0.25rem 0.55rem',
-    letterSpacing: '0.02em',
-  },
-  fuelBadge: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.25rem',
-    fontSize: '0.75rem',
-    fontWeight: '600',
-    color: '#0F172A',
-    backgroundColor: '#F1F5F9',
-    padding: '0.25rem 0.5rem',
-    borderRadius: '4px',
-  },
-  yearBadge: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.25rem',
-    fontSize: '0.75rem',
-    fontWeight: '600',
-    color: '#64748B',
-    backgroundColor: '#F1F5F9',
-    padding: '0.25rem 0.5rem',
-    borderRadius: '4px',
-  },
-  colorText: {
-    fontSize: '0.8rem',
-    color: '#64748B',
-    margin: 0,
-  },
-  cardFooter: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTop: '1px solid #F1F5F9',
-    paddingTop: '0.75rem',
-    marginTop: 'auto',
-  },
-  vehicleVerifiedNote: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.35rem',
-    fontSize: '0.75rem',
-    color: '#16A34A',
-    fontWeight: '600',
-  },
-  deleteVehicleBtn: {
-    backgroundColor: 'transparent',
-    color: '#94A3B8',
-    border: 'none',
-    cursor: 'pointer',
-    padding: '0.3rem',
-    borderRadius: '4px',
-    transition: 'color 0.15s ease',
-  },
-  timelineList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
-  },
-  timelineCard: {
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #E2E8F0',
-    borderRadius: '12px',
-    padding: '1.25rem',
-    boxShadow: '0 1px 3px rgba(15,23,42,0.04)',
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: '1.5rem',
-    flexWrap: 'wrap',
-  },
-  timelineLeftCol: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: '0.25rem',
-    minWidth: '110px',
-  },
-  timelineDot: {
-    width: '10px',
-    height: '10px',
-    borderRadius: '50%',
-    marginBottom: '0.2rem',
-  },
-  timelineDate: {
-    fontSize: '0.85rem',
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  timelineTime: {
-    fontSize: '0.75rem',
-    color: '#64748B',
-    marginBottom: '0.25rem',
-  },
-  statusBadge: {
-    fontSize: '0.7rem',
-    fontWeight: '800',
-    padding: '0.2rem 0.45rem',
-    borderRadius: '4px',
-    border: '1px solid transparent',
-    letterSpacing: '0.04em',
-  },
-  timelineMidCol: {
-    flex: '1 1 320px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.65rem',
-  },
-  serviceTitleRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  serviceName: {
-    fontSize: '1.05rem',
-    fontWeight: '700',
-    color: '#0F172A',
-    margin: 0,
-  },
-  amountPill: {
-    fontSize: '1.05rem',
-    fontWeight: '800',
-    color: '#0F172A',
-    backgroundColor: '#F1F5F9',
-    padding: '0.25rem 0.65rem',
     borderRadius: '6px',
-  },
-  timelineMetaGrid: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.4rem',
-  },
-  metaItem: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    fontSize: '0.825rem',
-    color: '#475569',
-  },
-  metaAddress: {
-    color: '#64748B',
-    whiteSpace: 'nowrap',
     overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    maxWidth: '240px',
+    boxShadow: '0 1px 2px rgba(15, 23, 42, 0.06)',
   },
-  timelineRightCol: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    minWidth: '150px',
-    marginLeft: 'auto',
-  },
-  invoiceActionBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.45rem',
-    backgroundColor: '#0F172A',
+  hsrpIndStrip: {
+    backgroundColor: '#0284C7',
     color: '#FFFFFF',
-    border: 'none',
-    cursor: 'pointer',
-    textDecoration: 'none',
-    fontSize: '0.8rem',
-    fontWeight: '600',
-    padding: '0.6rem 0.95rem',
-    borderRadius: '8px',
-    boxShadow: '0 1px 2px rgba(15,23,42,0.1)',
-  },
-  invoiceUnavailableNote: {
-    fontSize: '0.75rem',
-    color: '#94A3B8',
-    fontStyle: 'italic',
-  },
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    border: '1px dashed #CBD5E1',
-    borderRadius: '12px',
-    padding: '3rem 1.5rem',
-    textAlign: 'center',
+    padding: '4px 6px',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyIconCircle: {
+  hsrpChakra: {
+    width: '6px',
+    height: '6px',
+    borderRadius: '50%',
+    border: '1px solid #FFFFFF',
+  },
+  hsrpIndText: {
+    fontSize: '7px',
+    fontWeight: 800,
+    letterSpacing: '0.05em',
+    marginTop: '1px',
+  },
+  hsrpPlateNumber: {
+    padding: '4px 10px',
+    fontSize: '13px',
+    fontWeight: 800,
+    color: '#0F172A',
+    letterSpacing: '0.08em',
+    fontFamily: 'monospace',
+  },
+  primaryBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    padding: '4px 8px',
+    borderRadius: '8px',
+    backgroundColor: '#DCFCE7',
+    color: '#15803D',
+    fontSize: '11px',
+    fontWeight: 700,
+  },
+  makeDefaultBtn: {
+    padding: '4px 10px',
+    borderRadius: '8px',
+    backgroundColor: '#F1F5F9',
+    color: '#475569',
+    border: '1px solid #E2E8F0',
+    fontSize: '11px',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+
+  // ─── Vehicle Info ───────────────────────────────────────────────────────────
+  vehicleInfoWrap: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+  },
+  vehicleCategoryIconWrap: {
+    width: '38px',
+    height: '38px',
+    borderRadius: '10px',
+    backgroundColor: '#F1F5F9',
+    color: '#0F172A',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vehicleMakeTag: {
+    fontSize: '11px',
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    color: '#64748B',
+    letterSpacing: '0.04em',
+  },
+  vehicleModelHeading: {
+    fontSize: '16px',
+    fontWeight: 700,
+    color: '#0F172A',
+    margin: '1px 0 0 0',
+  },
+
+  // ─── Spec Badges Row ────────────────────────────────────────────────────────
+  specBadgesRow: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '6px',
+  },
+  specBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    padding: '3px 8px',
+    borderRadius: '6px',
+    backgroundColor: '#F1F5F9',
+    color: '#475569',
+    fontSize: '11px',
+    fontWeight: 600,
+  },
+
+  // ─── Card Footer ────────────────────────────────────────────────────────────
+  vehicleCardFooter: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: '8px',
+    borderTop: '1px solid #F1F5F9',
+  },
+  insurancePill: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '4px',
+    fontSize: '11px',
+    color: '#15803D',
+    fontWeight: 600,
+  },
+  deleteVehicleBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '30px',
+    height: '30px',
+    borderRadius: '8px',
+    backgroundColor: '#FEE2E2',
+    color: '#DC2626',
+    border: 'none',
+    cursor: 'pointer',
+    transition: 'opacity 0.15s ease',
+  },
+
+  // ─── Filter Bar ─────────────────────────────────────────────────────────────
+  filterBarRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '12px',
+    flexWrap: 'wrap',
+    marginBottom: '4px',
+  },
+  filterChipGroup: {
+    display: 'flex',
+    gap: '6px',
+  },
+  filterChip: {
+    padding: '5px 10px',
+    borderRadius: '8px',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    color: '#64748B',
+    fontSize: '11px',
+    fontWeight: 700,
+    cursor: 'pointer',
+  },
+  filterChipActive: {
+    backgroundColor: '#0F172A',
+    color: '#FFFFFF',
+    borderColor: '#0F172A',
+  },
+
+  // ─── Timeline List ──────────────────────────────────────────────────────────
+  timelineList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '14px',
+  },
+  timelineCard: {
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    borderRadius: '16px',
+    padding: '16px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
+    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.03)',
+  },
+  timelineCardHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: '10px',
+    borderBottom: '1px solid #F1F5F9',
+  },
+  timelineTicketInfo: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+  },
+  ticketPill: {
+    padding: '2px 6px',
+    borderRadius: '6px',
+    backgroundColor: '#EFF6FF',
+    color: '#1D4ED8',
+    fontSize: '10px',
+    fontWeight: 700,
+    letterSpacing: '0.04em',
+  },
+  timelineDateText: {
+    fontSize: '12px',
+    color: '#64748B',
+    fontWeight: 500,
+  },
+  statusBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    padding: '3px 8px',
+    borderRadius: '8px',
+    fontSize: '11px',
+    fontWeight: 700,
+    letterSpacing: '0.04em',
+  },
+  statusBadgeCompleted: {
+    backgroundColor: '#DCFCE7',
+    color: '#15803D',
+  },
+  statusBadgeCancelled: {
+    backgroundColor: '#FEE2E2',
+    color: '#B91C1C',
+  },
+  statusDotInner: {
+    width: '6px',
+    height: '6px',
+    borderRadius: '50%',
+    backgroundColor: 'currentColor',
+  },
+  timelineBody: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
+  },
+  serviceRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+  },
+  serviceIconWrap: {
+    width: '38px',
+    height: '38px',
+    borderRadius: '10px',
+    backgroundColor: '#EFF6FF',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  serviceTitleText: {
+    fontSize: '15px',
+    fontWeight: 700,
+    color: '#0F172A',
+    margin: 0,
+  },
+  serviceSubText: {
+    fontSize: '12px',
+    color: '#64748B',
+    margin: '2px 0 0 0',
+  },
+  fareAmountWrap: {
+    textAlign: 'right',
+  },
+  fareLabel: {
+    display: 'block',
+    fontSize: '9px',
+    fontWeight: 700,
+    color: '#94A3B8',
+    letterSpacing: '0.05em',
+  },
+  fareValue: {
+    fontSize: '16px',
+    fontWeight: 800,
+    color: '#0F172A',
+    fontVariantNumeric: 'tabular-nums',
+  },
+  telemetryGrid: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+    padding: '10px 12px',
+    backgroundColor: '#F8FAFC',
+    borderRadius: '10px',
+  },
+  telemetryItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+  },
+  telemetryText: {
+    fontSize: '12px',
+    color: '#475569',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  timelineFooter: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: '8px',
+    borderTop: '1px solid #F1F5F9',
+    gap: '8px',
+    flexWrap: 'wrap',
+  },
+  timelineFooterLeft: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+  },
+  pinRecordPill: {
+    fontSize: '11px',
+    color: '#64748B',
+  },
+  irdaPill: {
+    fontSize: '10px',
+    color: '#15803D',
+    fontWeight: 600,
+    backgroundColor: '#DCFCE7',
+    padding: '2px 6px',
+    borderRadius: '4px',
+  },
+  invoiceDownloadBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '7px 14px',
+    borderRadius: '8px',
+    backgroundColor: '#0F172A',
+    color: '#FFFFFF',
+    border: 'none',
+    fontSize: '12px',
+    fontWeight: 600,
+    cursor: 'pointer',
+    transition: 'background-color 0.15s ease',
+  },
+
+  // ─── Empty & Skeletons ──────────────────────────────────────────────────────
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    border: '1px dashed #CBD5E1',
+    borderRadius: '16px',
+    padding: '36px 20px',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+  },
+  emptyIconWrap: {
     width: '64px',
     height: '64px',
     borderRadius: '50%',
@@ -1254,223 +1425,255 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: '1rem',
+    marginBottom: '12px',
   },
   emptyTitle: {
-    fontSize: '1.15rem',
-    fontWeight: '700',
+    fontSize: '16px',
+    fontWeight: 700,
     color: '#0F172A',
-    margin: '0 0 0.5rem 0',
+    margin: 0,
   },
-  emptyDesc: {
-    fontSize: '0.875rem',
+  emptySub: {
+    fontSize: '13px',
     color: '#64748B',
-    maxWidth: '440px',
-    lineHeight: '1.5',
-    margin: '0 0 1.25rem 0',
+    maxWidth: '380px',
+    margin: '6px 0 16px 0',
+    lineHeight: 1.45,
   },
   emptyCtaBtn: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '0.4rem',
+    gap: '6px',
+    padding: '9px 18px',
+    borderRadius: '10px',
     backgroundColor: '#0F172A',
     color: '#FFFFFF',
     border: 'none',
-    borderRadius: '8px',
-    padding: '0.65rem 1.1rem',
-    fontSize: '0.875rem',
-    fontWeight: '600',
+    fontSize: '13px',
+    fontWeight: 600,
     cursor: 'pointer',
   },
   emptyCtaLink: {
     display: 'inline-flex',
     alignItems: 'center',
+    gap: '6px',
+    padding: '9px 18px',
+    borderRadius: '10px',
     backgroundColor: '#0F172A',
     color: '#FFFFFF',
     textDecoration: 'none',
-    borderRadius: '8px',
-    padding: '0.65rem 1.1rem',
-    fontSize: '0.875rem',
-    fontWeight: '600',
-  },
-  skeletonGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-    gap: '1.25rem',
+    fontSize: '13px',
+    fontWeight: 600,
   },
   skeletonCard: {
     height: '160px',
+    borderRadius: '16px',
     backgroundColor: '#E2E8F0',
-    borderRadius: '12px',
-    animation: 'pulse 1.5s infinite',
-  },
-  skeletonTimeline: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
+    animation: 'pulse 1.5s ease-in-out infinite',
   },
   skeletonTimelineCard: {
-    height: '110px',
+    height: '140px',
+    borderRadius: '16px',
     backgroundColor: '#E2E8F0',
-    borderRadius: '12px',
-    animation: 'pulse 1.5s infinite',
+    animation: 'pulse 1.5s ease-in-out infinite',
   },
+
+  // ─── Modal / Bottom Sheet ───────────────────────────────────────────────────
   modalOverlay: {
     position: 'fixed',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    backdropFilter: 'blur(3px)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: '1rem',
+    padding: '16px',
     zIndex: 9999,
-    backdropFilter: 'blur(3px)',
   },
-  modalContent: {
+  modalCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: '14px',
-    maxWidth: '540px',
+    borderRadius: '20px',
     width: '100%',
-    padding: '1.75rem',
-    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+    maxWidth: '480px',
+    padding: '24px',
+    boxShadow: '0 20px 25px -5px rgba(15, 23, 42, 0.15)',
     maxHeight: '90vh',
     overflowY: 'auto',
   },
   modalHeader: {
     display: 'flex',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '1.25rem',
+    alignItems: 'flex-start',
+    marginBottom: '16px',
   },
-  modalTitleWrap: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-  },
-  modalTitle: {
-    fontSize: '1.25rem',
-    fontWeight: '800',
+  modalHeading: {
+    fontSize: '17px',
+    fontWeight: 700,
     color: '#0F172A',
     margin: 0,
   },
-  closeModalBtn: {
-    backgroundColor: 'transparent',
+  modalSub: {
+    fontSize: '12px',
+    color: '#64748B',
+    margin: '3px 0 0 0',
+  },
+  modalCloseBtn: {
+    width: '32px',
+    height: '32px',
+    borderRadius: '8px',
     border: 'none',
+    backgroundColor: '#F1F5F9',
     color: '#64748B',
     cursor: 'pointer',
-    padding: '0.25rem',
-  },
-  modalAlertError: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.5rem',
-    backgroundColor: '#FEF2F2',
+    justifyContent: 'center',
+  },
+  modalErrorBanner: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '10px 12px',
+    backgroundColor: '#FEE2E2',
     color: '#991B1B',
-    border: '1px solid #FCA5A5',
-    borderRadius: '6px',
-    padding: '0.65rem 0.85rem',
-    fontSize: '0.825rem',
-    marginBottom: '1rem',
+    borderRadius: '8px',
+    fontSize: '12px',
+    fontWeight: 500,
+    marginBottom: '14px',
   },
-  modalAlertSuccess: {
+  modalSuccessBanner: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.5rem',
-    backgroundColor: '#F0FDF4',
-    color: '#166534',
-    border: '1px solid #86EFAC',
-    borderRadius: '6px',
-    padding: '0.65rem 0.85rem',
-    fontSize: '0.825rem',
-    marginBottom: '1rem',
+    gap: '8px',
+    padding: '10px 12px',
+    backgroundColor: '#DCFCE7',
+    color: '#15803D',
+    borderRadius: '8px',
+    fontSize: '12px',
+    fontWeight: 600,
+    marginBottom: '14px',
   },
-  form: {
+  formContainer: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '1rem',
+    gap: '14px',
+  },
+  formGroup: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+  },
+  formLabel: {
+    fontSize: '11px',
+    fontWeight: 700,
+    color: '#475569',
+    letterSpacing: '0.04em',
+  },
+  plateInputWrap: {
+    display: 'flex',
+    alignItems: 'center',
+    border: '1.5px solid #0F172A',
+    borderRadius: '8px',
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+  },
+  platePrefixInd: {
+    backgroundColor: '#0284C7',
+    color: '#FFFFFF',
+    fontWeight: 800,
+    fontSize: '10px',
+    padding: '10px 10px',
+    letterSpacing: '0.05em',
+  },
+  plateInputField: {
+    flex: 1,
+    border: 'none',
+    padding: '10px 12px',
+    fontSize: '14px',
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    color: '#0F172A',
+    letterSpacing: '0.08em',
+    outline: 'none',
   },
   formRow: {
     display: 'flex',
-    gap: '1rem',
-    flexWrap: 'wrap',
+    gap: '12px',
   },
-  formGroup: {
-    flex: '1 1 220px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.35rem',
-  },
-  label: {
-    fontSize: '0.8rem',
-    fontWeight: '700',
-    color: '#334155',
-  },
-  input: {
+  formInput: {
     width: '100%',
-    padding: '0.65rem 0.85rem',
-    fontSize: '0.875rem',
-    borderRadius: '6px',
+    padding: '10px 12px',
+    borderRadius: '8px',
     border: '1px solid #CBD5E1',
-    backgroundColor: '#F8FAFC',
+    fontSize: '13px',
     color: '#0F172A',
-    outline: 'none',
-    boxSizing: 'border-box',
-  },
-  select: {
-    width: '100%',
-    padding: '0.65rem 0.85rem',
-    fontSize: '0.875rem',
-    borderRadius: '6px',
-    border: '1px solid #CBD5E1',
-    backgroundColor: '#F8FAFC',
-    color: '#0F172A',
-    outline: 'none',
-    boxSizing: 'border-box',
-  },
-  checkboxGroup: {
-    padding: '0.5rem 0',
-  },
-  checkboxLabel: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    fontSize: '0.85rem',
-    color: '#334155',
-    cursor: 'pointer',
-  },
-  checkbox: {
-    width: '16px',
-    height: '16px',
-    cursor: 'pointer',
-  },
-  modalActions: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    gap: '0.75rem',
-    marginTop: '0.75rem',
-  },
-  cancelBtn: {
     backgroundColor: '#FFFFFF',
-    color: '#64748B',
+    boxSizing: 'border-box',
+    outline: 'none',
+  },
+  formSelect: {
+    width: '100%',
+    padding: '10px 12px',
+    borderRadius: '8px',
     border: '1px solid #CBD5E1',
-    borderRadius: '6px',
-    padding: '0.6rem 1rem',
-    fontSize: '0.85rem',
-    fontWeight: '600',
+    fontSize: '13px',
+    color: '#0F172A',
+    backgroundColor: '#FFFFFF',
+    boxSizing: 'border-box',
+    outline: 'none',
+  },
+  checkboxRow: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '10px',
+    padding: '10px 12px',
+    backgroundColor: '#F8FAFC',
+    borderRadius: '10px',
     cursor: 'pointer',
   },
-  submitBtn: {
+  checkboxInput: {
+    marginTop: '3px',
+    accentColor: '#0F172A',
+  },
+  checkboxHeading: {
+    fontSize: '13px',
+    fontWeight: 600,
+    color: '#0F172A',
+  },
+  checkboxSub: {
+    fontSize: '11px',
+    color: '#64748B',
+    margin: '2px 0 0 0',
+  },
+  modalActionRow: {
+    display: 'flex',
+    gap: '10px',
+    marginTop: '10px',
+  },
+  modalCancelBtn: {
+    flex: 1,
+    padding: '10px',
+    borderRadius: '10px',
+    border: '1px solid #CBD5E1',
+    backgroundColor: '#FFFFFF',
+    color: '#475569',
+    fontSize: '13px',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  modalSubmitBtn: {
+    flex: 2,
+    padding: '10px',
+    borderRadius: '10px',
+    border: 'none',
     backgroundColor: '#0F172A',
     color: '#FFFFFF',
-    border: 'none',
-    borderRadius: '6px',
-    padding: '0.6rem 1.25rem',
-    fontSize: '0.85rem',
-    fontWeight: '600',
+    fontSize: '13px',
+    fontWeight: 600,
     cursor: 'pointer',
-    boxShadow: '0 1px 3px rgba(15,23,42,0.15)',
+    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.1)',
   },
 };

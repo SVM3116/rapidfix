@@ -19,13 +19,14 @@
  * ============================================================================
  */
 
-import { mechanicAPI } from './api';
+// (Removed unused mechanicAPI import to maintain strict zero-warning hygiene)
 
 let googleMapsPromise = null;
 
 /**
  * Dynamically loads the Google Maps JavaScript API script.
- * Caches the load promise so it is injected only once.
+ * Uses loading=async and global callback bootstrap to satisfy Google's loading requirements.
+ * Caches the load promise so it is injected only once across concurrent callers.
  */
 export const loadGoogleMaps = () => {
   if (typeof window === 'undefined') return Promise.reject(new Error('Window not available'));
@@ -39,11 +40,21 @@ export const loadGoogleMaps = () => {
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_KEY || import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
   if (!apiKey) {
-    console.warn('[LocationService] VITE_GOOGLE_MAPS_KEY / VITE_GOOGLE_MAPS_API_KEY not configured. Falling back to OpenStreetMap.');
+    console.warn('[LocationService] VITE_GOOGLE_MAPS_KEY / VITE_GOOGLE_MAPS_API_KEY not configured. Falling back to OpenStreetMap & Haversine.');
     return Promise.reject(new Error('Google Maps API key not found'));
   }
 
   googleMapsPromise = new Promise((resolve, reject) => {
+    // Define global callback invoked by Google Maps API once initialized
+    window.__rapidfixGoogleMapsLoaded = () => {
+      if (window.google && window.google.maps) {
+        resolve(window.google.maps);
+      } else {
+        googleMapsPromise = null;
+        reject(new Error('Google Maps script loaded but window.google.maps is undefined'));
+      }
+    };
+
     // Check if script element already exists in DOM
     const existingScript = document.getElementById('rapidfix-google-maps-script');
     if (existingScript) {
@@ -51,28 +62,23 @@ export const loadGoogleMaps = () => {
         resolve(window.google.maps);
         return;
       }
-      existingScript.addEventListener('load', () => resolve(window.google.maps));
-      existingScript.addEventListener('error', (e) => reject(e));
+      existingScript.addEventListener('error', (e) => {
+        googleMapsPromise = null;
+        reject(e);
+      });
       return;
     }
 
     const script = document.createElement('script');
     script.id = 'rapidfix-google-maps-script';
     script.type = 'text/javascript';
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&loading=async&callback=__rapidfixGoogleMapsLoaded`;
     script.async = true;
     script.defer = true;
 
-    script.onload = () => {
-      if (window.google && window.google.maps) {
-        resolve(window.google.maps);
-      } else {
-        reject(new Error('Google Maps script loaded but window.google.maps is undefined'));
-      }
-    };
-
     script.onerror = (err) => {
-      console.error('[LocationService] Google Maps script load error:', err);
+      console.warn('[LocationService] Google Maps script load error (network or quota):', err);
+      googleMapsPromise = null; // Reset promise so retry is possible
       reject(err);
     };
 
@@ -413,13 +419,14 @@ export const normalizeCoordinates = (coord) => {
  * Calculates genuine road-route driving ETA and distance between origin (mechanic)
  * and destination (customer breakdown spot).
  *
- * Multi-Tier Strategy:
- * 1. Primary: Calls backend /api/mechanics/route-eta (backed by server-side Google Directions API).
- * 2. Secondary fallback: If backend is unreachable or offline, calls client-side window.google.maps.DirectionsService.
+ * Architecture:
+ * 1. Primary: Client-side Google Maps DirectionsService (traffic-aware, direct from browser).
+ * 2. Fallback: Straight-line Haversine calculation with city speed estimation (~30 km/h).
+ * Explicitly labeled so operators and users clearly know the source of the estimate.
  *
  * @param {Object|Array} origin - Mechanic location
  * @param {Object|Array} destination - Customer breakdown location
- * @returns {Promise<{durationMinutes: number, durationText: string, distanceKm: number, distanceText: string, routeSummary: string, provider: string}|null>}
+ * @returns {Promise<{durationMinutes: number, durationText: string, distanceKm: number, distanceText: string, routeSummary: string, provider: string, isTrafficAware: boolean}|null>}
  */
 export const getDrivingRouteEta = async (origin, destination) => {
   const normOrigin = normalizeCoordinates(origin);
@@ -439,68 +446,106 @@ export const getDrivingRouteEta = async (origin, destination) => {
       durationText: '1 min',
       distanceKm: 0.1,
       distanceText: '0.1 km',
-      routeSummary: 'Arrived at spot',
+      routeSummary: 'Arrived at destination spot',
       provider: 'direct',
+      isTrafficAware: false,
     };
   }
 
-  // 1. Primary: Secure Backend Route Endpoint
-  try {
-    const res = await mechanicAPI.getRouteEta({
-      originLat: normOrigin.lat,
-      originLng: normOrigin.lng,
-      destLat: normDest.lat,
-      destLng: normDest.lng,
-    });
-
-    if (res && res.success && res.data) {
-      return res.data;
-    }
-  } catch (backendError) {
-    console.warn('[LocationService] Backend route-eta call failed, attempting client DirectionsService fallback:', backendError.message);
-  }
-
-  // 2. Client-side fallback via Google Maps DirectionsService
+  // 1. Primary Engine: Client-side Google Maps DirectionsService (with traffic-aware routing where supported)
   try {
     const maps = await loadGoogleMaps();
     if (maps && maps.DirectionsService) {
       const directionsService = new maps.DirectionsService();
-      const clientResult = await new Promise((resolve, reject) => {
-        directionsService.route(
-          {
-            origin: { lat: normOrigin.lat, lng: normOrigin.lng },
-            destination: { lat: normDest.lat, lng: normDest.lng },
-            travelMode: maps.TravelMode.DRIVING,
-          },
-          (result, status) => {
+
+      // Configure route request with real-time driving departure time
+      const routeRequest = {
+        origin: { lat: normOrigin.lat, lng: normOrigin.lng },
+        destination: { lat: normDest.lat, lng: normDest.lng },
+        travelMode: maps.TravelMode.DRIVING,
+        drivingOptions: {
+          departureTime: new Date(),
+          trafficModel: maps.TrafficModel?.BEST_GUESS || 'bestguess',
+        },
+      };
+
+      let clientResult = null;
+      try {
+        clientResult = await new Promise((resolve, reject) => {
+          directionsService.route(routeRequest, (result, status) => {
             if (status === maps.DirectionsStatus.OK && result && result.routes?.length > 0) {
               resolve(result);
             } else {
               reject(new Error(`DirectionsService status: ${status}`));
             }
-          }
-        );
-      });
+          });
+        });
+      } catch (trafficErr) {
+        // Safe fallback retry without drivingOptions in case traffic model is unavailable on this key/region
+        clientResult = await new Promise((resolve, reject) => {
+          directionsService.route(
+            {
+              origin: { lat: normOrigin.lat, lng: normOrigin.lng },
+              destination: { lat: normDest.lat, lng: normDest.lng },
+              travelMode: maps.TravelMode.DRIVING,
+            },
+            (result, status) => {
+              if (status === maps.DirectionsStatus.OK && result && result.routes?.length > 0) {
+                resolve(result);
+              } else {
+                reject(new Error(`DirectionsService fallback status: ${status}`));
+              }
+            }
+          );
+        });
+      }
 
-      const leg = clientResult.routes[0]?.legs?.[0];
+      const leg = clientResult?.routes?.[0]?.legs?.[0];
       if (leg) {
-        const durationSec = leg.duration?.value || 60;
+        // Truthful traffic awareness check: duration_in_traffic is only provided if live traffic was factored
+        const durationObj = leg.duration_in_traffic || leg.duration;
+        const isTrafficAware = Boolean(leg.duration_in_traffic && typeof leg.duration_in_traffic.value === 'number');
+        const durationSec = durationObj?.value || leg.duration?.value || 60;
         const durationMinutes = Math.max(1, Math.round(durationSec / 60));
         const distanceMeters = leg.distance?.value || 100;
         const distanceKm = Math.round((distanceMeters / 1000) * 10) / 10;
 
+        const summarySuffix = isTrafficAware ? 'Live traffic' : 'Standard route';
+        const routeSummary = clientResult.routes[0]?.summary
+          ? `Via ${clientResult.routes[0].summary} (${summarySuffix})`
+          : `Driving route (${summarySuffix})`;
+
         return {
           durationMinutes,
-          durationText: leg.duration?.text || `${durationMinutes} mins`,
+          durationText: durationObj?.text || leg.duration?.text || `${durationMinutes} mins`,
           distanceKm,
           distanceText: leg.distance?.text || `${distanceKm} km`,
-          routeSummary: clientResult.routes[0]?.summary || 'Fastest road route',
-          provider: 'google_directions_client',
+          routeSummary,
+          provider: 'google_directions',
+          isTrafficAware,
         };
       }
     }
   } catch (clientMapsError) {
-    console.warn('[LocationService] Client DirectionsService failed or unavailable:', clientMapsError.message);
+    // Graceful fallback to Haversine calculation below
+  }
+
+  // 2. Reliable Fallback: Straight-line Haversine math with city speed heuristic
+  const straightLineKm = calculateDistanceKm(normOrigin.lat, normOrigin.lng, normDest.lat, normDest.lng);
+  if (straightLineKm != null) {
+    const roundedDist = Math.max(0.1, Math.round(straightLineKm * 10) / 10);
+    // Average urban speed ~30 km/h + 2 min dispatch buffer
+    const estMinutes = Math.max(2, Math.round((roundedDist / 30) * 60) + 2);
+
+    return {
+      durationMinutes: estMinutes,
+      durationText: `~${estMinutes} mins`,
+      distanceKm: roundedDist,
+      distanceText: `${roundedDist} km`,
+      routeSummary: 'Direct line estimate (Haversine math)',
+      provider: 'haversine_fallback',
+      isTrafficAware: false,
+    };
   }
 
   return null;
