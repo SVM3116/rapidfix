@@ -55,6 +55,7 @@ import { useLocation as useLocationContext } from '../../context/LocationContext
 import { mechanicAPI, requestAPI, authAPI } from '../../services/api';
 import { loadGoogleMaps, calculateDistanceKm, getDrivingRouteEta } from '../../services/locationService';
 import { joinRequestRoom, leaveRequestRoom, subscribeToStatusUpdates } from '../../services/socket';
+import { formatVehicleName, parseVehicleInput } from '../../utils/vehicleUtils';
 
 /**
  * Trust Score color and badge evaluation
@@ -627,14 +628,18 @@ export default function RadarPage() {
     const gst = incomingState.gst || Math.round((basePrice + platformFee) * 0.18);
     const totalFare = incomingState.totalFare || (basePrice + platformFee + gst);
 
-    // Determine vehicle snapshot
+    // Determine vehicle snapshot (Strictly database & state driven, zero hardcoded fallback brands)
     const defaultSavedVehicle = customerVehicles.find((v) => v.isDefault) || customerVehicles[0] || {};
+    const parsedIncoming = parseVehicleInput(
+      incomingState.vehicleModel || incomingState.vehicle?.model || defaultSavedVehicle.model || '',
+      incomingState.vehicleCategory || defaultSavedVehicle.category || 'car'
+    );
     const vehicleSnapshot = {
-      make: incomingState.vehicle?.make || defaultSavedVehicle.make || 'Toyota',
-      model: incomingState.vehicleModel || incomingState.vehicle?.model || defaultSavedVehicle.model || 'Innova Crysta',
-      registrationNo: (incomingState.vehicleNumber || incomingState.vehicle?.registrationNo || defaultSavedVehicle.registrationNo || 'KA-01-MJ-2026').toUpperCase(),
+      make: incomingState.vehicle?.make || defaultSavedVehicle.make || parsedIncoming.make || '',
+      model: parsedIncoming.model || incomingState.vehicle?.model || defaultSavedVehicle.model || '',
+      registrationNo: (incomingState.vehicleNumber || incomingState.vehicle?.registrationNo || defaultSavedVehicle.registrationNo || '').toUpperCase(),
       vehicleCategory: incomingState.vehicleCategory || defaultSavedVehicle.category || 'car',
-      fuelType: incomingState.fuelType || defaultSavedVehicle.fuelType || 'diesel',
+      fuelType: incomingState.fuelType || defaultSavedVehicle.fuelType || 'petrol',
     };
 
     const payload = {
@@ -791,23 +796,22 @@ export default function RadarPage() {
 
   // Vehicle Snapshot: resolved from MongoDB active request or customer's saved vehicles collection
   const defaultSavedVehicle = customerVehicles.find((v) => v.isDefault) || customerVehicles[0] || {};
-  const resolvedVehicleModel = activeDatabaseRequest?.vehicle?.model
-    ? `${activeDatabaseRequest.vehicle.make ? activeDatabaseRequest.vehicle.make + ' ' : ''}${activeDatabaseRequest.vehicle.model}`
-    : incomingState.vehicleModel ||
-      (incomingState.vehicle?.model
-        ? `${incomingState.vehicle?.make ? incomingState.vehicle.make + ' ' : ''}${incomingState.vehicle.model}`
-        : null) ||
-      (defaultSavedVehicle.model
-        ? `${defaultSavedVehicle.make ? defaultSavedVehicle.make + ' ' : ''}${defaultSavedVehicle.model}`
-        : 'Registered Vehicle');
+  const resolvedVehicleModel = formatVehicleName(
+    activeDatabaseRequest?.vehicleSnapshot ||
+    activeDatabaseRequest?.vehicle ||
+    incomingState.vehicle ||
+    defaultSavedVehicle,
+    incomingState.vehicleModel || 'Registered Vehicle'
+  );
 
   const resolvedVehiclePlate = (
+    activeDatabaseRequest?.vehicleSnapshot?.registrationNo ||
     activeDatabaseRequest?.vehicle?.registrationNo ||
     incomingState.vehicleNumber ||
     incomingState.vehicle?.registrationNo ||
     defaultSavedVehicle.registrationNo ||
     defaultSavedVehicle.vehicleNumber ||
-    'DL/KA Plate'
+    ''
   ).toUpperCase();
 
   const resolvedVehicleCategory = (

@@ -48,6 +48,7 @@ import {
 import { userAPI, requestAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { downloadInvoicePdf } from '../../utils/generateInvoicePdf';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 
 // Human-friendly mapping for service types
 const ISSUE_TYPE_LABELS = {
@@ -453,8 +454,14 @@ export default function HistoryPage() {
                           {getCategoryIcon(v.category)}
                         </div>
                         <div style={{ flex: 1 }}>
-                          <span style={styles.vehicleMakeTag}>{v.make}</span>
-                          <h3 style={styles.vehicleModelHeading}>{v.model}</h3>
+                          {v.model && v.model.toLowerCase() !== v.make.toLowerCase() ? (
+                            <>
+                              <span style={styles.vehicleMakeTag}>{v.make}</span>
+                              <h3 style={styles.vehicleModelHeading}>{v.model}</h3>
+                            </>
+                          ) : (
+                            <h3 style={styles.vehicleModelHeading}>{v.make}</h3>
+                          )}
                         </div>
                       </div>
 
@@ -478,10 +485,10 @@ export default function HistoryPage() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleDeleteVehicle(v._id, `${v.make} ${v.model}`)}
+                          onClick={() => handleDeleteVehicle(v._id, formatVehicleName(v))}
                           disabled={actionLoadingId === v._id}
                           style={styles.deleteVehicleBtn}
-                          aria-label={`Remove ${v.make} ${v.model}`}
+                          aria-label={`Remove ${formatVehicleName(v)}`}
                         >
                           <Trash2 size={15} />
                         </button>
@@ -600,8 +607,8 @@ export default function HistoryPage() {
                           <div style={{ flex: 1 }}>
                             <h3 style={styles.serviceTitleText}>{issueTitle}</h3>
                             <p style={styles.serviceSubText}>
-                              {item.vehicleSnapshot?.make ? `${item.vehicleSnapshot.make} ${item.vehicleSnapshot.model}` : 'Registered Vehicle Dispatch'}
-                              {item.vehicleSnapshot?.registrationNo ? ` • ${item.vehicleSnapshot.registrationNo}` : ''}
+                              {formatVehicleName(item.vehicleSnapshot || item.vehicle, 'Registered Vehicle Dispatch')}
+                              {item.vehicleSnapshot?.registrationNo || item.vehicle?.registrationNo ? ` • ${item.vehicleSnapshot?.registrationNo || item.vehicle?.registrationNo}` : ''}
                             </p>
                           </div>
                           <div style={styles.fareAmountWrap}>

@@ -35,6 +35,7 @@
  */
 
 const mongoose = require('mongoose');
+const crypto = require('crypto');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const ServiceRequest = require('../models/ServiceRequest');
@@ -875,27 +876,104 @@ const reassignDispatch = async (req, res, next) => {
       });
     }
 
-    // Assign new mechanic
-    request.mechanicId = targetMechanicId;
-    if (request.status === 'en_route' || request.status === 'arrived') {
-      request.status = 'accepted';
-      request.acceptedAt = new Date();
+    // ── DAY 37: 3-STEP ATOMIC REASSIGNMENT WITH ATTEMPT GUARD & COMPENSATION ──
+    const assignmentAttemptId = crypto.randomUUID();
+    const leaseExpiry = new Date(Date.now() + 15000);
+
+    // Step 1: Atomically reserve target mechanic
+    const reservedTarget = await Mechanic.findOneAndUpdate(
+      {
+        _id: targetMechanicId,
+        isOnline: true,
+        verificationStatus: 'approved',
+        isOnDuty: false,
+        $or: [{ activeJobId: null }, { activeJobId: { $exists: false } }],
+      },
+      {
+        $set: {
+          isOnDuty: true,
+          activeJobId: id,
+          assignmentAttemptId,
+          reservationExpiresAt: leaseExpiry,
+        },
+      },
+      { new: true }
+    );
+
+    if (!reservedTarget) {
+      return res.status(400).json({
+        success: false,
+        message: 'Target mechanic is currently on duty with another active job or offline.',
+      });
     }
 
-    // Record audit trail note
-    if (!Array.isArray(request.adminNotes)) {
-      request.adminNotes = [];
+    // Step 2: Atomically pivot ServiceRequest to new mechanic
+    const pivotQuery = {
+      _id: id,
+      status: { $in: reassignableStatuses },
+    };
+    if (previousMechanicId) {
+      pivotQuery.mechanicId = previousMechanicId;
     }
-    request.adminNotes.push({
-      action: 'emergency_reassign',
-      performedBy: req.user?._id || 'admin',
-      previousMechanicId,
-      newMechanicId: targetMechanicId,
-      reason: reason || 'Administrative emergency reassignment',
-      timestamp: new Date(),
-    });
 
-    await request.save();
+    const nextStatus = (request.status === 'en_route' || request.status === 'arrived') ? 'accepted' : request.status;
+    const updatedRequest = await ServiceRequest.findOneAndUpdate(
+      pivotQuery,
+      {
+        $set: {
+          mechanicId: targetMechanicId,
+          assignmentAttemptId,
+          status: nextStatus,
+          acceptedAt: new Date(),
+        },
+        $push: {
+          adminNotes: {
+            action: 'emergency_reassign',
+            performedBy: req.user?._id || 'admin',
+            previousMechanicId,
+            newMechanicId: targetMechanicId,
+            reason: reason || 'Administrative emergency reassignment',
+            timestamp: new Date(),
+          },
+        },
+      },
+      { new: true }
+    );
+
+    if (!updatedRequest) {
+      // Pivot failed: state changed or cancelled. Roll back target mechanic reservation!
+      await Mechanic.findOneAndUpdate(
+        { _id: targetMechanicId, activeJobId: id, assignmentAttemptId },
+        { $set: { isOnDuty: false, activeJobId: null, assignmentAttemptId: null, reservationExpiresAt: null } }
+      );
+
+      return res.status(409).json({
+        success: false,
+        message: 'Reassignment conflict: request state changed or was cancelled by user.',
+      });
+    }
+
+    // Finalize lease on target mechanic
+    await Mechanic.findOneAndUpdate(
+      { _id: targetMechanicId, activeJobId: id, assignmentAttemptId },
+      { $set: { reservationExpiresAt: null } }
+    );
+
+    // Step 3: Release previous mechanic safely (only if no other active job exists)
+    if (previousMechanicId) {
+      const hasOther = await ServiceRequest.exists({
+        _id: { $ne: id },
+        mechanicId: previousMechanicId,
+        status: { $in: ['accepted', 'en_route', 'arrived', 'in_progress', 'payment_pending'] },
+      });
+
+      if (!hasOther) {
+        await Mechanic.findOneAndUpdate(
+          { _id: previousMechanicId, activeJobId: id },
+          { $set: { isOnDuty: false, activeJobId: null, assignmentAttemptId: null, reservationExpiresAt: null } }
+        );
+      }
+    }
 
     const populatedRequest = await ServiceRequest.findById(id)
       .populate('userId', 'name phone email')

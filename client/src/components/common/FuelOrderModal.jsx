@@ -22,7 +22,8 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
+import { formatVehicleName, parseVehicleInput } from '../../utils/vehicleUtils';
+import {
   Fuel, 
   MapPin, 
   X, 
@@ -56,7 +57,7 @@ export default function FuelOrderModal({ isOpen, onClose }) {
   const [fuelType, setFuelType] = useState('petrol');
   const [quantity, setQuantity] = useState(5);
   const [vehicleReg, setVehicleReg] = useState(user?.vehicleNumber || user?.vehicles?.[0]?.registrationNo || '');
-  const [vehicleModel, setVehicleModel] = useState(user?.vehicleModel || user?.vehicles?.[0]?.model || '');
+  const [vehicleModel, setVehicleModel] = useState(formatVehicleName(user?.vehicles?.[0] || user?.vehicleModel, ''));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -82,8 +83,8 @@ export default function FuelOrderModal({ isOpen, onClose }) {
         issueDescription: `Emergency Roadside Fuel Delivery: ${quantity}L ${fuelType.toUpperCase()}${vehicleReg ? ` for vehicle ${vehicleReg}` : ''}${vehicleModel ? ` (${vehicleModel})` : ''}`,
         urgencyLevel: 'high',
         vehicle: {
-          make: vehicleModel || 'Vehicle',
-          model: vehicleModel || 'Vehicle',
+          make: parseVehicleInput(vehicleModel, 'car').make || vehicleModel || 'Vehicle',
+          model: parseVehicleInput(vehicleModel, 'car').model || '',
           registrationNo: (vehicleReg || '').trim(),
           fuelType,
         },

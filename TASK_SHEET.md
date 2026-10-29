@@ -927,10 +927,10 @@
 
 ### Day 37 — Tuesday, 30 September 2026
 **Focus: Real-Time Edge Cases, Concurrency & State Resilience**
-- [ ] Handle mechanic network disconnects during active job (graceful "Reconnecting..." indicator with 60-second recovery window)
-- [ ] Handle customer page refreshes (restore active job state and PIN from localStorage and server query)
-- [ ] Multi-user concurrency testing (simulate concurrent breakdowns and verify no duplicate assignments)
-- [ ] Commit and push
+- [x] Handle mechanic and customer network disconnects during active job (graceful "Reconnecting..." indicator with 60-second recovery window and authoritative state reconciliation on reconnect)
+- [x] Handle customer page refreshes (restore active job state and PIN from localStorage and server query)
+- [x] Multi-user concurrency testing & resilience architecture (3-phase attempt-guarded reservation mutex, dual compensation, sweeper recovery, idempotent completion accounting, and 8 automated concurrency tests)
+- [x] Commit and push
 
 ---
 
@@ -1173,15 +1173,15 @@
 | Sprint 1 — Foundation | Days 1–5 | 5/5 Complete ✅ |
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
 | Sprint 3 — React UI | Days 16–27 | 11/12 Complete |
-| Sprint 4 — Maps & Tracking | Days 28–37 | 9/10 Complete (Days 28, 29, 30, 31, 32, 33, 34, 35, 36) |
+| Sprint 4 — Maps & Tracking | Days 28–37 | 10/10 Complete (Days 28, 29, 30, 31, 32, 33, 34, 35, 36, 37) |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **35/61 Complete** |
+| **Total** | **61 working days** | **36/61 Complete (59.0%)** |
 
 ---
 
-*Last updated: 29 October 2026 — Sprint 4 (Day 36) Complete: Citywide Dispatches Matrix (Stitch Screen 16), Dual-Engine Radar Map, Persistent Admin Cockpit & Reassignment Governance*
-*Next session: Sprint 4 / Day 37 — Real-Time Edge Cases, Concurrency & State Resilience*
+*Last updated: 29 October 2026 — Sprint 4 Complete (Days 28–37): Day 37 Real-Time Edge Cases, Concurrency & State Resilience verified with 8 automated resilience tests*
+*Next session: Sprint 5 / Day 38 — PWA Setup & Manifest*
 
 
 

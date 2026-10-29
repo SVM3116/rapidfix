@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { requestAPI } from '../../services/api';
 import { joinRequestRoom } from '../../services/socket';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 
 export default function AlertPage() {
   const [secondsLeft, setSecondsLeft] = useState(30);
@@ -52,7 +53,8 @@ export default function AlertPage() {
   const state = routerLocation.state || {};
 
   const requestId = state.requestId || state._id || null;
-  const vehicleModel = state.vehicleModel || state.vehicle?.model || 'Vehicle in distress';
+  const vehicle = state.vehicleSnapshot || state.vehicle || {};
+  const vehicleModel = formatVehicleName(vehicle, state.vehicleModel || 'Vehicle in distress');
   const vehicleNumber = state.vehicleNumber || state.vehicle?.registrationNo || state.registrationNo || 'Plate Not Provided';
   const vehiclePlatePhoto = state.vehiclePlatePhoto || state.vehicle?.platePhoto || state.vehiclePhoto || null;
   const issueTitle = state.serviceTitle || state.issueType || 'Emergency Breakdown';

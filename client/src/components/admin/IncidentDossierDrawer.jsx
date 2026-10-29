@@ -28,6 +28,7 @@ import {
   CheckCircle2,
   Navigation,
 } from 'lucide-react';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 import { downloadInvoicePdf } from '../../utils/generateInvoicePdf';
 import { normalizeCoordinates, getDrivingRouteEta } from '../../services/locationService';
 
@@ -110,9 +111,7 @@ export default function IncidentDossierDrawer({
     0
   ).toFixed(2);
 
-  const vehicleDisplayModel = vehicle.make
-    ? `${vehicle.make} ${vehicle.model || ''}`.trim()
-    : vehicle.model || vehicle.brand || 'Registered Vehicle';
+  const vehicleDisplayModel = formatVehicleName(vehicle, 'Registered Vehicle');
 
   const registrationPlate =
     vehicle.licensePlate ||

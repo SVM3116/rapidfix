@@ -21,7 +21,9 @@ const app = express();
 const server = http.createServer(app); // Wrap Express in HTTP server for Socket.IO
 
 // ─── Connect to MongoDB Atlas ────────────────────────────────────────────────
-connectDB();
+if (process.env.NODE_ENV !== 'test') {
+  connectDB();
+}
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
 
@@ -126,9 +128,16 @@ app.use(notFound);       // Catches any undefined route
 app.use(errorHandler);   // Handles all errors passed via next(err)
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
-const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => {
-  logger.info(`RapidFix server running on port ${PORT}`);
-  logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
-});
-// Nodemon reloaded for local MongoDB connection
+if (process.env.NODE_ENV !== 'test') {
+  const PORT = process.env.PORT || 5000;
+  server.listen(PORT, () => {
+    logger.info(`RapidFix server running on port ${PORT}`);
+    logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
+
+    // Day 37: Initialize Concurrency Reconciliation Sweeper (Boot check + 60s background lease sweep)
+    const { startReconciliationSweeper } = require('./services/reconciliationService');
+    startReconciliationSweeper();
+  });
+}
+
+module.exports = { app, server, io };

@@ -311,7 +311,7 @@ export default function ServicesPage() {
                 </span>
               </div>
               <p style={styles.garageVehicleTitle}>
-                {user?.vehicleModel || user?.vehicles?.[0]?.model || 'No Vehicle Registered Yet'}
+                {formatVehicleName(user?.vehicles?.[0] || user?.vehicleModel, 'No Vehicle Registered Yet')}
               </p>
               <p style={styles.garageVehicleSub}>
                 {user?.vehicleNumber || user?.vehicles?.[0]?.registrationNo ? `${user?.vehicleNumber || user?.vehicles?.[0]?.registrationNo} • ` : ''}Active for 1-Tap Roadside Dispatch

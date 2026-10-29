@@ -59,7 +59,9 @@ import {
   emitMechanicLocation,
   subscribeToStatusUpdates,
   unsubscribeFromStatusUpdates,
+  subscribeToConnectionStatus,
 } from '../../services/socket';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 
 /**
  * Creates an animated SVG breakdown marker for customer distress spot.
@@ -222,6 +224,10 @@ export default function NavigationPage() {
   const [pinError, setPinError] = useState(null);
   const [pinSuccess, setPinSuccess] = useState(false);
 
+  // Day 37: Network Disconnection & 60-Second Recovery State
+  const [networkStatus, setNetworkStatus] = useState(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'disconnected' : 'connected'));
+  const [recoveryCountdown, setRecoveryCountdown] = useState(60);
+
   // ── Refs ───────────────────────────────────────────────────────────────────
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -255,8 +261,14 @@ export default function NavigationPage() {
         const currentUserId = user?._id || user?.id;
 
         if (assignedMechId && currentUserId && String(assignedMechId) !== String(currentUserId)) {
-          setLoadError('Unauthorized: You are not the assigned mechanic partner for this job.');
-          setIsLoading(false);
+          alert('Emergency Dispatch Notice: This incident was reassigned to another partner.');
+          navigate('/mechanic/dashboard', { replace: true });
+          return;
+        }
+
+        if (reqData.status === 'cancelled') {
+          alert('Customer or emergency dispatch coordinator has cancelled this breakdown request.');
+          navigate('/mechanic/dashboard', { replace: true });
           return;
         }
 
@@ -287,6 +299,61 @@ export default function NavigationPage() {
   useEffect(() => {
     fetchRequestDetails();
   }, [fetchRequestDetails]);
+
+  // ── Step 1b: Day 37 Network Disconnection Monitoring & 60-Second Recovery ───
+  useEffect(() => {
+    let isMounted = true;
+
+    const handleConnectionChange = (status) => {
+      if (!isMounted) return;
+      if (status === 'connected' && (typeof navigator === 'undefined' || navigator.onLine)) {
+        setNetworkStatus('connected');
+        setRecoveryCountdown(60);
+        // Authoritative reconciliation on reconnect!
+        fetchRequestDetails();
+      } else {
+        setNetworkStatus('reconnecting');
+      }
+    };
+
+    const handleOnline = () => {
+      handleConnectionChange('connected');
+    };
+
+    const handleOffline = () => {
+      setNetworkStatus('reconnecting');
+      setRecoveryCountdown(60);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    const unsubscribeSocket = subscribeToConnectionStatus(handleConnectionChange);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      unsubscribeSocket();
+    };
+  }, [fetchRequestDetails]);
+
+  // 60-second recovery countdown interval
+  useEffect(() => {
+    if (networkStatus === 'connected') return;
+
+    const timer = setInterval(() => {
+      setRecoveryCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [networkStatus]);
 
   // ── Extract Customer Destination Coordinates ────────────────────────────────
   const customerCoords = useMemo(() => {
@@ -646,7 +713,7 @@ export default function NavigationPage() {
   const issueLabel = (request?.issueType || 'Breakdown Service').replace(/_/g, ' ').toUpperCase();
 
   const vehicle = request?.vehicleSnapshot || request?.vehicle || {};
-  const vehicleMakeModel = `${vehicle.make || ''} ${vehicle.model || ''}`.trim() || 'Vehicle';
+  const vehicleMakeModel = formatVehicleName(vehicle, 'Vehicle');
   const vehiclePlate = vehicle.registrationNo || 'Plate Not Provided';
   const vehicleCategory = (vehicle.vehicleCategory || vehicle.category || 'Vehicle').toUpperCase();
   const vehicleColor = vehicle.color || '';
@@ -685,6 +752,11 @@ export default function NavigationPage() {
   // ── Step 8: "I Have Arrived at Location" Action ─────────────────────────────
   const handleArrivedAction = async () => {
     if (isArriving) return;
+
+    if (networkStatus !== 'connected' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      setArrivalError('Network connection lost. Reconnecting to RapidFix network to confirm arrival…');
+      return;
+    }
 
     // If outside 350m geofence, prompt for confirmation
     if (!isWithinGeofence && !showArrivalConfirm) {
@@ -780,6 +852,12 @@ export default function NavigationPage() {
   // ── Step 8D: In-Place Customer Handshake PIN Verification ───────────────────
   const handleVerifyArrivalPin = async () => {
     if (pinInput.length !== 4 || isVerifyingPin) return;
+
+    if (networkStatus !== 'connected' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      setPinError('Network connection lost. Reconnecting to RapidFix network to verify PIN…');
+      return;
+    }
+
     setIsVerifyingPin(true);
     setPinError(null);
 
@@ -872,6 +950,28 @@ export default function NavigationPage() {
           </div>
         </div>
       </header>
+
+      {/* ── Day 37: Real-Time Network Interruption & 60-Second Recovery HUD ── */}
+      {networkStatus !== 'connected' && (
+        <div style={styles.reconnectBanner}>
+          <div style={styles.reconnectLeft}>
+            <span style={styles.reconnectPulse} />
+            <div>
+              <span style={styles.reconnectTitle}>NETWORK DISCONNECTED — RECONNECTING…</span>
+              <p style={styles.reconnectSubtitle}>
+                Active dispatch preserved. Signal recovery window active ({recoveryCountdown}s remaining).
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchRequestDetails()}
+            style={styles.reconnectRetryBtn}
+          >
+            Retry Now
+          </button>
+        </div>
+      )}
 
       {/* ── 2. Arrived Notice Strip (Only Visible When Physical Arrival is Confirmed) ─ */}
       {request?.status === 'arrived' && (
@@ -1390,6 +1490,57 @@ const styles = {
     paddingBottom: '130px',
     boxSizing: 'border-box',
     overflowX: 'hidden',
+  },
+  reconnectBanner: {
+    backgroundColor: 'var(--demo, #FEF3C7)',
+    border: '1px solid var(--border, #E2E8F0)',
+    borderRadius: 'var(--radius-xl, 16px)',
+    margin: '12px 16px 0 16px',
+    padding: '12px 14px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '12px',
+    boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.04))',
+  },
+  reconnectLeft: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    flex: 1,
+    minWidth: 0,
+  },
+  reconnectPulse: {
+    width: '10px',
+    height: '10px',
+    borderRadius: '50%',
+    backgroundColor: 'var(--demo-foreground, #78350F)',
+    flexShrink: 0,
+  },
+  reconnectTitle: {
+    display: 'block',
+    fontSize: '0.75rem',
+    fontWeight: 800,
+    letterSpacing: '0.04em',
+    color: 'var(--demo-foreground, #78350F)',
+    margin: 0,
+  },
+  reconnectSubtitle: {
+    fontSize: '0.725rem',
+    color: 'var(--slate-700, #334155)',
+    margin: '2px 0 0 0',
+    lineHeight: 1.3,
+  },
+  reconnectRetryBtn: {
+    backgroundColor: 'var(--background, #FFFFFF)',
+    border: '1px solid var(--border, #E2E8F0)',
+    color: 'var(--demo-foreground, #78350F)',
+    borderRadius: 'var(--radius-sm, 8px)',
+    fontSize: '0.75rem',
+    fontWeight: 700,
+    padding: '6px 12px',
+    cursor: 'pointer',
+    flexShrink: 0,
   },
   loadingContainer: {
     display: 'flex',

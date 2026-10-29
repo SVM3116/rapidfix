@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { requestAPI } from '../../services/api';
 import { joinRequestRoom } from '../../services/socket';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 
 /**
  * Calculates straight-line distance in kilometers using the Haversine formula.
@@ -104,7 +105,7 @@ export default function DispatchAlertModal({
   // Optional chaining while evaluating dispatch fields
   const requestId = dispatch?.requestId || dispatch?._id;
   const vehicle = dispatch?.vehicleSnapshot || {};
-  const vehicleModel = vehicle.model || vehicle.make || 'Customer Vehicle';
+  const vehicleModel = formatVehicleName(vehicle, 'Customer Vehicle');
   const vehiclePlate = vehicle.registrationNo || 'Plate Not Provided';
   const vehicleCategory = vehicle.vehicleCategory || vehicle.category || 'Vehicle';
   const vehiclePlatePhoto = dispatch?.vehiclePlatePhoto || vehicle.vehiclePlatePhoto || null;

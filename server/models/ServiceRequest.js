@@ -436,6 +436,22 @@ const ServiceRequestSchema = new mongoose.Schema(
       // Gets filled when a mechanic taps "Accept"
     },
 
+    // ── Day 37: Real-Time Concurrency, Attempt Tracking & Accounting Fields ──
+    assignmentAttemptId: {
+      type: String,
+      default: null,
+      index: true,
+      // Unique UUID for the specific assignment/claim attempt to prevent stale rollbacks
+    },
+
+    metricSettlementStatus: {
+      type: String,
+      enum: ['unsettled', 'pending_increment', 'applied'],
+      default: 'unsettled',
+      index: true,
+      // Recoverable accounting state machine ensuring mechanic totalJobsDone increments exactly once
+    },
+
     // ── SECTION 2: STATUS ─────────────────────────────────────────────────────
     /**
      * THE STATUS LIFECYCLE — most important field to understand.

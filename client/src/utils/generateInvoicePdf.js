@@ -18,6 +18,7 @@
 
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { requestAPI } from '../services/api';
+import { formatVehicleName } from './vehicleUtils';
 
 /**
  * Format currency in compliant ISO format for standard WinAnsi Type 1 fonts
@@ -162,10 +163,9 @@ export async function downloadInvoicePdf(requestOrId) {
 
     const custName = req.userId?.name || req.customerName || 'Registered Customer';
     const custPhone = req.userId?.phone || req.customerPhone || 'Confidential';
-    const vehMake = req.vehicle?.make || '';
-    const vehModel = req.vehicle?.model || '';
-    const vehPlate = req.vehicle?.registrationNo || req.vehicle?.regNo || 'N/A';
-    const vehFull = [vehMake, vehModel].filter(Boolean).join(' ') || 'Registered Vehicle';
+    const vehSnapshot = req.vehicleSnapshot || req.vehicle || {};
+    const vehFull = formatVehicleName(vehSnapshot, 'Registered Vehicle');
+    const vehPlate = vehSnapshot.registrationNo || vehSnapshot.regNo || 'N/A';
     const spot = String(req.address || req.location?.address || 'Roadside Breakdown Spot').slice(0, 36);
 
     page.drawText('CUSTOMER & VEHICLE DETAILS', { x: 50, y: curY - 16, size: 8, font: fontBold, color: cMuted });

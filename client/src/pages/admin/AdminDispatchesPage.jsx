@@ -27,6 +27,7 @@ import AdminLayout from '../../components/admin/AdminLayout';
 import CitywideDispatchesMap from '../../components/admin/CitywideDispatchesMap';
 import IncidentDossierDrawer from '../../components/admin/IncidentDossierDrawer';
 import ReassignDispatchModal from '../../components/admin/ReassignDispatchModal';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 import {
   Radio,
   Search,
@@ -394,7 +395,7 @@ export default function AdminDispatchesPage() {
                           <div style={styles.cardInfoCol}>
                             <span style={styles.cardLabel}>Driver / Vehicle</span>
                             <strong style={styles.cardVal}>
-                              {customer.name || 'Customer'} • {vehicle.model || 'Vehicle'} ({vehicle.registrationNo || 'No Plate'})
+                              {customer.name || 'Customer'} • {formatVehicleName(vehicle, 'Vehicle')} ({vehicle.registrationNo || 'No Plate'})
                             </strong>
                           </div>
 

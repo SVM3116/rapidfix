@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import { requestAPI } from '../../services/api';
 import { downloadInvoicePdf } from '../../utils/generateInvoicePdf';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 import {
   joinRequestRoom,
   leaveRequestRoom,
@@ -487,7 +488,7 @@ export default function BillPage() {
 
   const mechanicName = request?.mechanicId?.name || 'RapidFix Certified Partner';
   const mechanicShop = request?.mechanicId?.shopName || 'Rapid Response Unit';
-  const vehicleName = request?.vehicle?.make ? `${request.vehicle.make} ${request.vehicle.model}` : 'Registered Vehicle';
+  const vehicleName = formatVehicleName(request?.vehicleSnapshot || request?.vehicle, 'Registered Vehicle');
   const issueName = (request?.issueType || 'Roadside Assistance').replace(/_/g, ' ').toUpperCase();
 
   return (

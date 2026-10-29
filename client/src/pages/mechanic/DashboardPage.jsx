@@ -56,7 +56,8 @@ import {
 import DispatchAlertModal from '../../components/mechanic/DispatchAlertModal';
 import {
   subscribeToIncomingDispatches,
-  subscribeToDispatchClaimed
+  subscribeToDispatchClaimed,
+  subscribeToConnectionStatus,
 } from '../../services/socket';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
@@ -164,6 +165,9 @@ export default function DashboardPage() {
 
   // ─── 3. Active Ongoing Job State (Day 34) ──────────────────────────────────
   const [activeJob, setActiveJob] = useState(null);
+
+  // Day 37: Real-Time Network Connection State
+  const [networkStatus, setNetworkStatus] = useState(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'disconnected' : 'connected'));
 
   // ─── 4. Geolocation & Map State ───────────────────────────────────────────
   const [coords, setCoords] = useState(null); // { latitude, longitude }
@@ -382,6 +386,36 @@ export default function DashboardPage() {
       unsubscribeClaimed();
     };
   }, [isOnline]);
+
+  // Day 37: Reconnect & Offline Lifecycle Handler
+  useEffect(() => {
+    let isMounted = true;
+
+    const handleConnectionChange = (status) => {
+      if (!isMounted) return;
+      if (status === 'connected' && (typeof navigator === 'undefined' || navigator.onLine)) {
+        setNetworkStatus('connected');
+        loadDashboardData();
+      } else {
+        setNetworkStatus('reconnecting');
+      }
+    };
+
+    const handleOnline = () => handleConnectionChange('connected');
+    const handleOffline = () => setNetworkStatus('reconnecting');
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    const unsubscribeSocket = subscribeToConnectionStatus(handleConnectionChange);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      unsubscribeSocket();
+    };
+  }, [loadDashboardData]);
 
   // Viewport scroll lock during dispatch modal
   useEffect(() => {
@@ -750,6 +784,28 @@ export default function DashboardPage() {
               <span style={styles.errorTag}>DUTY ACCESS NOTICE</span>
               <p style={styles.errorText}>{toggleError}</p>
             </div>
+          </div>
+        )}
+
+        {/* ─── Day 37: Real-Time Network Interruption Notice ───────────────── */}
+        {networkStatus !== 'connected' && (
+          <div style={styles.reconnectBanner}>
+            <div style={styles.reconnectLeft}>
+              <span style={styles.reconnectPulse} />
+              <div>
+                <span style={styles.reconnectTitle}>NETWORK DISCONNECTED - RECONNECTING</span>
+                <p style={styles.reconnectSubtitle}>
+                  Real-time dispatch telemetry interrupted. Reconnecting to RapidFix network...
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadDashboardData()}
+              style={styles.reconnectRetryBtn}
+            >
+              Retry Now
+            </button>
           </div>
         )}
 
@@ -1298,6 +1354,56 @@ const styles = {
     color: '#991B1B',
     margin: 0,
     lineHeight: 1.4,
+  },
+
+  reconnectBanner: {
+    backgroundColor: 'var(--demo, #FEF3C7)',
+    border: '1px solid var(--border, #E2E8F0)',
+    borderRadius: '16px',
+    padding: '12px 14px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '12px',
+    boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.04))',
+  },
+  reconnectLeft: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+  },
+  reconnectPulse: {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    backgroundColor: 'var(--demo-foreground, #78350F)',
+    animation: 'rfPulse 1.5s infinite',
+    flexShrink: 0,
+  },
+  reconnectTitle: {
+    fontSize: '11px',
+    fontWeight: '800',
+    letterSpacing: '0.06em',
+    color: 'var(--demo-foreground, #78350F)',
+    textTransform: 'uppercase',
+    display: 'block',
+  },
+  reconnectSubtitle: {
+    fontSize: '12px',
+    color: '#334155',
+    margin: '2px 0 0 0',
+    lineHeight: 1.3,
+  },
+  reconnectRetryBtn: {
+    padding: '6px 12px',
+    borderRadius: '8px',
+    border: '1px solid #E2E8F0',
+    backgroundColor: '#FFFFFF',
+    color: '#1E293B',
+    fontSize: '11px',
+    fontWeight: '700',
+    cursor: 'pointer',
+    flexShrink: 0,
   },
 
   // Active Ongoing Job Banner (Day 34)

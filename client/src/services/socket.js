@@ -28,6 +28,47 @@ const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
 let socketInstance = null;
 const activeRooms = new Set();
 let currentToken = null;
+const connectionStatusListeners = new Set();
+
+const notifyConnectionStatus = (status, payload = {}) => {
+  connectionStatusListeners.forEach((listener) => {
+    try {
+      listener(status, payload);
+    } catch (err) {
+      console.warn('[Socket.IO Client] Status listener error:', err);
+    }
+  });
+};
+
+/**
+ * Checks whether the shared Socket.IO instance is currently connected.
+ */
+export const isSocketConnected = () => {
+  return Boolean(socketInstance && socketInstance.connected);
+};
+
+/**
+ * Subscribes a callback to Socket.IO connection status transitions:
+ * 'connected' | 'reconnecting' | 'disconnected' | 'error'
+ *
+ * @param {Function} callback - (status: string, details: Object) => void
+ * @returns {Function} Unsubscribe cleanup function
+ */
+export const subscribeToConnectionStatus = (callback) => {
+  if (typeof callback !== 'function') return () => {};
+  connectionStatusListeners.add(callback);
+
+  // Immediately notify caller with initial status
+  if (socketInstance && socketInstance.connected) {
+    callback('connected', { id: socketInstance.id });
+  } else {
+    callback('disconnected', { reason: 'initial' });
+  }
+
+  return () => {
+    connectionStatusListeners.delete(callback);
+  };
+};
 
 /**
  * Retrieves the current authentication token from browser storage.
@@ -112,6 +153,7 @@ export const connectSocket = (tokenOverride = null) => {
     if (import.meta.env.DEV) {
       console.log(`[Socket.IO Client] Connected successfully (ID: ${socketInstance.id})`);
     }
+    notifyConnectionStatus('connected', { id: socketInstance.id });
 
     // Automatically recover active request rooms on network reconnect
     if (activeRooms.size > 0) {
@@ -129,6 +171,8 @@ export const connectSocket = (tokenOverride = null) => {
     if (import.meta.env.DEV) {
       console.warn(`[Socket.IO Client] Disconnected: ${reason}`);
     }
+    notifyConnectionStatus('disconnected', { reason });
+
     if (reason === 'io server disconnect') {
       // Server rejected connection (e.g., token expired/invalid); try to reconnect if token updated
       socketInstance.connect();
@@ -139,12 +183,18 @@ export const connectSocket = (tokenOverride = null) => {
     if (import.meta.env.DEV) {
       console.warn(`[Socket.IO Client] Connection error: ${error.message}`);
     }
+    notifyConnectionStatus('reconnecting', { error: error.message });
   });
 
   socketInstance.on('reconnect', (attemptNumber) => {
     if (import.meta.env.DEV) {
       console.log(`[Socket.IO Client] Reconnected on attempt ${attemptNumber}`);
     }
+    notifyConnectionStatus('connected', { attemptNumber });
+  });
+
+  socketInstance.io.on('reconnect_attempt', (attempt) => {
+    notifyConnectionStatus('reconnecting', { attempt });
   });
 
   return socketInstance;
@@ -453,4 +503,6 @@ export default {
   unsubscribeFromPartApproval,
   subscribeToPaymentMode,
   subscribeToPaymentConfirmed,
+  subscribeToConnectionStatus,
+  isSocketConnected,
 };

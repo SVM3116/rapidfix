@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import { useLocation as useLocationContext } from '../../context/LocationContext';
 import { requestAPI } from '../../services/api';
+import { parseVehicleInput } from '../../utils/vehicleUtils';
 
 const URGENCY_OPTIONS = [
   {
@@ -233,8 +234,8 @@ export default function ConfirmPage() {
       issueDescription: notes && serviceTitle && notes !== serviceTitle ? `${serviceTitle}, Note: ${notes}` : (serviceTitle || notes || 'Emergency Roadside Breakdown'),
       urgencyLevel,
       vehicle: {
-        make: vehicleModel,
-        model: vehicleModel,
+        make: parseVehicleInput(vehicleModel, vehicleCategory).make,
+        model: parseVehicleInput(vehicleModel, vehicleCategory).model,
         registrationNo: vehicleNumber,
         vehicleCategory,
         vehiclePlatePhoto,

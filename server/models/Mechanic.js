@@ -541,6 +541,36 @@ const MechanicSchema = new mongoose.Schema(
       // Changes to true when they accept a request, false when job completes
     },
 
+    // ── Day 37: Real-Time Concurrency, Lease & Accounting Fields ───────────
+    activeJobId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ServiceRequest',
+      default: null,
+      index: true,
+      // References the currently active service request to prevent double-assignments
+    },
+
+    assignmentAttemptId: {
+      type: String,
+      default: null,
+      index: true,
+      // Unique UUID for the specific assignment/claim attempt to prevent stale rollbacks
+    },
+
+    reservationExpiresAt: {
+      type: Date,
+      default: null,
+      index: true,
+      // Time-bounded lease expiry (15s) for in-flight reservation recovery
+    },
+
+    processedJobIds: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ServiceRequest',
+      index: true,
+      // Idempotent completion ledger ensuring totalJobsDone increments exactly once
+    }],
+
     fcmToken: {
       type: String,
       // Firebase Cloud Messaging token — for push notifications

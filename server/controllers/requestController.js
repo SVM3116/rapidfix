@@ -172,9 +172,28 @@ const createRequest = async (req, res, next) => {
 
     // ── Step 3: Extract or fetch vehicle snapshot & identification photo ──
     const vehicleInput = req.body.vehicle || req.body.vehicleSnapshot || {};
+    let rawMake = (vehicleInput.make || '').trim();
+    let rawModel = (vehicleInput.model || req.body.vehicleModel || '').trim();
+
+    const genericCategories = ['bike', 'motorcycle', 'scooter', 'car', 'suv', 'auto', 'vehicle'];
+
+    // Deduplicate if make and model are identical or if model redundantly includes make
+    if (rawMake && rawModel) {
+      if (rawMake.toLowerCase() === rawModel.toLowerCase()) {
+        rawModel = '';
+      } else if (rawModel.toLowerCase().startsWith(rawMake.toLowerCase())) {
+        rawModel = rawModel.slice(rawMake.length).trim();
+      } else if (rawMake.toLowerCase().endsWith(rawModel.toLowerCase())) {
+        rawModel = '';
+      }
+    }
+
+    if (genericCategories.includes(rawMake.toLowerCase())) rawMake = '';
+    if (genericCategories.includes(rawModel.toLowerCase())) rawModel = '';
+
     let vehicleSnapshot = {
-      make: vehicleInput.make || '',
-      model: vehicleInput.model || req.body.vehicleModel || '',
+      make: rawMake,
+      model: rawModel,
       year: vehicleInput.year || undefined,
       color: vehicleInput.color || '',
       registrationNo: (vehicleInput.registrationNo || req.body.registrationNo || req.body.vehicleNumber || '').toUpperCase().trim(),
@@ -598,26 +617,96 @@ const updateRequestStatus = async (req, res, next) => {
           return res.status(409).json({ success: false, message: `Request is already '${currentStatus}', cannot accept.` });
         }
 
-        // Atomic conditional update to prevent double-acceptance race condition
+        // DAY 37: 3-Phase Token-Guarded Concurrency Mutex
+        const assignmentAttemptId = crypto.randomUUID();
+        const leaseExpiry = new Date(Date.now() + 15000);
+
+        // Phase 1: Duty lock on Mechanic
+        const reservedMechanic = await Mechanic.findOneAndUpdate(
+          {
+            _id: currentUserId,
+            isOnline: true,
+            isOnDuty: false,
+            $or: [{ activeJobId: null }, { activeJobId: { $exists: false } }],
+          },
+          {
+            $set: {
+              isOnDuty: true,
+              activeJobId: id,
+              assignmentAttemptId,
+              reservationExpiresAt: leaseExpiry,
+            },
+          },
+          { new: true }
+        );
+
+        if (!reservedMechanic) {
+          return res.status(400).json({
+            success: false,
+            message: 'You are currently on duty with another active job or offline.',
+          });
+        }
+
+        // Phase 2: Atomic Claim on ServiceRequest
         const atomicAccepted = await ServiceRequest.findOneAndUpdate(
-          { _id: id, status: 'pending' },
-          { $set: { status: 'accepted', mechanicId: currentUserId, acceptedAt: new Date() } },
+          {
+            _id: id,
+            status: 'pending',
+            $or: [
+              { mechanicId: null },
+              { mechanicId: { $exists: false } },
+              { mechanicId: currentUserId },
+            ],
+          },
+          {
+            $set: {
+              status: 'accepted',
+              mechanicId: currentUserId,
+              assignmentAttemptId,
+              acceptedAt: new Date(),
+              metricSettlementStatus: 'unsettled',
+            },
+          },
           { new: true }
         );
 
         if (!atomicAccepted) {
+          // Roll back Phase 1 lock on Mechanic strictly scoped to assignmentAttemptId
+          await Mechanic.findOneAndUpdate(
+            { _id: currentUserId, activeJobId: id, assignmentAttemptId },
+            { $set: { isOnDuty: false, activeJobId: null, assignmentAttemptId: null, reservationExpiresAt: null } }
+          );
+
           return res.status(409).json({
             success: false,
             message: 'This service request was already claimed by another partner or cancelled.',
           });
         }
 
+        // Phase 3: Finalize on Mechanic
+        const finalizedMechanic = await Mechanic.findOneAndUpdate(
+          { _id: currentUserId, activeJobId: id, assignmentAttemptId },
+          { $set: { reservationExpiresAt: null } },
+          { new: true }
+        );
+
+        if (!finalizedMechanic) {
+          // Token lost/expired before Phase 3: dual compensation on ServiceRequest
+          await ServiceRequest.findOneAndUpdate(
+            { _id: id, status: 'accepted', mechanicId: currentUserId, assignmentAttemptId },
+            { $set: { status: 'pending', mechanicId: null, assignmentAttemptId: null, acceptedAt: null } }
+          );
+
+          return res.status(409).json({
+            success: false,
+            message: 'Acceptance reservation lease expired prior to finalization. Request reset.',
+          });
+        }
+
         serviceRequest.mechanicId = currentUserId;
         serviceRequest.status = 'accepted';
         serviceRequest.acceptedAt = atomicAccepted.acceptedAt;
-
-        // Mark mechanic as on-duty
-        await Mechanic.findByIdAndUpdate(currentUserId, { isOnDuty: true });
+        serviceRequest.assignmentAttemptId = assignmentAttemptId;
 
         // Dismiss modal for competing mechanics
         if (req.io && serviceRequest.broadcastedTo && serviceRequest.broadcastedTo.length > 0) {
@@ -878,11 +967,43 @@ const updateRequestStatus = async (req, res, next) => {
           serviceRequest.fare.settlementStatus = 'collected';
         }
 
-        // Release mechanic back to available status
-        await Mechanic.findByIdAndUpdate(currentUserId, {
-          isOnDuty: false,
-          $inc: { totalJobsDone: 1 },
-        });
+        // Release mechanic back to available status with separated idempotent metric increment and guarded duty release
+        await Mechanic.findOneAndUpdate(
+          {
+            _id: currentUserId,
+            processedJobIds: { $ne: serviceRequest._id },
+          },
+          {
+            $addToSet: { processedJobIds: serviceRequest._id },
+            $inc: { totalJobsDone: 1 },
+          }
+        );
+
+        // Guarded duty release: release ONLY if mechanic is still assigned to THIS exact job and attempt
+        const releaseFilter = {
+          _id: currentUserId,
+          activeJobId: serviceRequest._id,
+        };
+        if (serviceRequest.assignmentAttemptId) {
+          releaseFilter.assignmentAttemptId = serviceRequest.assignmentAttemptId;
+        } else {
+          releaseFilter.$or = [
+            { assignmentAttemptId: null },
+            { assignmentAttemptId: { $exists: false } },
+          ];
+        }
+        await Mechanic.findOneAndUpdate(
+          releaseFilter,
+          {
+            $set: {
+              isOnDuty: false,
+              activeJobId: null,
+              assignmentAttemptId: null,
+              reservationExpiresAt: null,
+            },
+          }
+        );
+        serviceRequest.metricSettlementStatus = 'applied';
 
         // Increment user total requests count
         if (serviceRequest.userId) {
@@ -893,14 +1014,61 @@ const updateRequestStatus = async (req, res, next) => {
 
       // ── Transition F: 'cancelled' ─────────────────────────────────────────
       case 'cancelled': {
-        serviceRequest.status = 'cancelled';
-        serviceRequest.cancelledAt = new Date();
-        serviceRequest.cancelledBy = userRole === 'mechanic' ? 'mechanic' : 'user';
-        serviceRequest.cancellationReason = cancellationReason || 'Cancelled by participant';
+        // Atomic status transition on ServiceRequest to capture true latest mechanicId
+        const updatedCancel = await ServiceRequest.findOneAndUpdate(
+          {
+            _id: serviceRequest._id,
+            status: { $nin: ['completed', 'cancelled'] },
+          },
+          {
+            $set: {
+              status: 'cancelled',
+              cancelledAt: new Date(),
+              cancelledBy: userRole === 'mechanic' ? 'mechanic' : 'user',
+              cancellationReason: cancellationReason || 'Cancelled by participant',
+            },
+          },
+          { new: true }
+        );
 
-        // If a mechanic was assigned, free them up
-        if (serviceRequest.mechanicId) {
-          await Mechanic.findByIdAndUpdate(serviceRequest.mechanicId, { isOnDuty: false });
+        if (!updatedCancel) {
+          return res.status(409).json({
+            success: false,
+            message: `Cannot cancel request: request is already ${serviceRequest.status}.`,
+          });
+        }
+
+        serviceRequest.status = 'cancelled';
+        serviceRequest.cancelledAt = updatedCancel.cancelledAt;
+        serviceRequest.cancelledBy = updatedCancel.cancelledBy;
+        serviceRequest.cancellationReason = updatedCancel.cancellationReason;
+        serviceRequest.mechanicId = updatedCancel.mechanicId;
+
+        // If a mechanic was assigned, free them up safely without touching other jobs
+        const assignedMechId = updatedCancel.mechanicId || serviceRequest.mechanicId;
+        if (assignedMechId) {
+          const hasOther = await ServiceRequest.exists({
+            _id: { $ne: serviceRequest._id },
+            mechanicId: assignedMechId,
+            status: { $in: ['accepted', 'en_route', 'arrived', 'in_progress', 'payment_pending'] },
+          });
+
+          if (!hasOther) {
+            await Mechanic.findOneAndUpdate(
+              {
+                _id: assignedMechId,
+                activeJobId: serviceRequest._id,
+              },
+              {
+                $set: {
+                  isOnDuty: false,
+                  activeJobId: null,
+                  assignmentAttemptId: null,
+                  reservationExpiresAt: null,
+                },
+              }
+            );
+          }
         }
 
         // If cancelled by user, track cancel metric
@@ -911,7 +1079,9 @@ const updateRequestStatus = async (req, res, next) => {
       }
     }
 
-    await serviceRequest.save();
+    if (serviceRequest.status !== 'cancelled') {
+      await serviceRequest.save();
+    }
 
     // ── Step 3: Broadcast Socket.IO State Change Event ────────────────────
     if (req.io) {
@@ -1035,22 +1205,58 @@ const acceptRequest = async (req, res, next) => {
       });
     }
 
-    // ── ATOMIC CONDITIONAL CLAIM ───────────────────────────────────────────
-    // Preserve existing customer arrival PIN; do NOT overwrite! Backfill only if missing.
+    // ── DAY 37: ATOMIC 3-PHASE CONCURRENCY RESERVATION WITH ATTEMPT GUARD ──
+    const assignmentAttemptId = crypto.randomUUID();
+    const leaseExpiry = new Date(Date.now() + 15000); // 15-second bounded lease
+
+    // Phase 1: Atomically acquire duty lock on Mechanic using single-document mutex
+    const reservedMechanic = await Mechanic.findOneAndUpdate(
+      {
+        _id: currentUserId,
+        isOnline: true,
+        isOnDuty: false,
+        $or: [{ activeJobId: null }, { activeJobId: { $exists: false } }],
+      },
+      {
+        $set: {
+          isOnDuty: true,
+          activeJobId: id,
+          assignmentAttemptId: assignmentAttemptId,
+          reservationExpiresAt: leaseExpiry,
+        },
+      },
+      { new: true }
+    );
+
+    if (!reservedMechanic) {
+      return res.status(400).json({
+        success: false,
+        message: 'You are currently on duty with another active job or offline.',
+      });
+    }
+
+    // Phase 2: Atomically claim ServiceRequest with attempt binding
     const persistentOtp = existingReq.arrivalOtp || generateArrivalPin();
     const updatedRequest = await ServiceRequest.findOneAndUpdate(
       {
         _id: id,
         status: 'pending',
+        $or: [
+          { mechanicId: null },
+          { mechanicId: { $exists: false } },
+          { mechanicId: currentUserId },
+        ],
       },
       {
         $set: {
           status: 'accepted',
           mechanicId: currentUserId,
+          assignmentAttemptId: assignmentAttemptId,
           acceptedAt: new Date(),
           arrivalOtp: persistentOtp,
           arrivalOtpVerified: false,
           arrivalOtpAt: existingReq.arrivalOtpAt || new Date(),
+          metricSettlementStatus: 'unsettled',
         },
       },
       { new: true }
@@ -1059,14 +1265,70 @@ const acceptRequest = async (req, res, next) => {
       .populate('mechanicId', 'name phone shopName workshopName profilePhoto skills trustScore ownVehicleType ownVehicleNumber totalJobsDone isVerified currentLocation');
 
     if (!updatedRequest) {
+      // Phase 1 Compensation: Claim on request failed (won by another partner or cancelled).
+      // Roll back Mechanic reservation strictly scoped to this assignmentAttemptId!
+      await Mechanic.findOneAndUpdate(
+        {
+          _id: currentUserId,
+          activeJobId: id,
+          assignmentAttemptId: assignmentAttemptId,
+        },
+        {
+          $set: {
+            isOnDuty: false,
+            activeJobId: null,
+            assignmentAttemptId: null,
+            reservationExpiresAt: null,
+          },
+        }
+      );
+
       return res.status(409).json({
         success: false,
         message: 'Job was already claimed by another partner or cancelled.',
       });
     }
 
-    // Mark winning mechanic on-duty
-    await Mechanic.findByIdAndUpdate(currentUserId, { isOnDuty: true });
+    // Phase 3: Finalize on Mechanic conditional on matching assignmentAttemptId
+    const finalizedMechanic = await Mechanic.findOneAndUpdate(
+      {
+        _id: currentUserId,
+        activeJobId: id,
+        assignmentAttemptId: assignmentAttemptId,
+      },
+      {
+        $set: {
+          reservationExpiresAt: null, // Lease converted into permanent active assignment
+        },
+      },
+      { new: true }
+    );
+
+    if (!finalizedMechanic) {
+      // Sweeper or newer operation revoked lease before Phase 3 could finalize.
+      // DUAL COMPENSATION: Roll back ServiceRequest claim to avoid orphaning the ticket!
+      await ServiceRequest.findOneAndUpdate(
+        {
+          _id: id,
+          status: 'accepted',
+          mechanicId: currentUserId,
+          assignmentAttemptId: assignmentAttemptId,
+        },
+        {
+          $set: {
+            status: 'pending',
+            mechanicId: null,
+            assignmentAttemptId: null,
+            acceptedAt: null,
+          },
+        }
+      );
+
+      return res.status(409).json({
+        success: false,
+        message: 'Acceptance reservation lease expired prior to finalization. Request reset.',
+      });
+    }
 
     // ── REAL-TIME SOCKET.IO NOTIFICATIONS ──────────────────────────────────
     if (req.io) {
@@ -1494,12 +1756,44 @@ const confirmCustomerPayment = async (req, res, next) => {
 
     await serviceRequest.save();
 
-    // Release mechanic back to available status
+    // Release mechanic back to available status with separated idempotent metric increment and guarded duty release
     if (serviceRequest.mechanicId) {
-      await Mechanic.findByIdAndUpdate(serviceRequest.mechanicId, {
-        isOnDuty: false,
-        $inc: { totalJobsDone: 1 },
-      });
+      await Mechanic.findOneAndUpdate(
+        {
+          _id: serviceRequest.mechanicId,
+          processedJobIds: { $ne: serviceRequest._id },
+        },
+        {
+          $addToSet: { processedJobIds: serviceRequest._id },
+          $inc: { totalJobsDone: 1 },
+        }
+      );
+
+      const releaseFilter = {
+        _id: serviceRequest.mechanicId,
+        activeJobId: serviceRequest._id,
+      };
+      if (serviceRequest.assignmentAttemptId) {
+        releaseFilter.assignmentAttemptId = serviceRequest.assignmentAttemptId;
+      } else {
+        releaseFilter.$or = [
+          { assignmentAttemptId: null },
+          { assignmentAttemptId: { $exists: false } },
+        ];
+      }
+      await Mechanic.findOneAndUpdate(
+        releaseFilter,
+        {
+          $set: {
+            isOnDuty: false,
+            activeJobId: null,
+            assignmentAttemptId: null,
+            reservationExpiresAt: null,
+          },
+        }
+      );
+      serviceRequest.metricSettlementStatus = 'applied';
+      await serviceRequest.save();
     }
 
     // Increment user total requests count

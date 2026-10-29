@@ -57,7 +57,9 @@ import {
   subscribeToStatusUpdates,
   subscribeToPartApproval,
   unsubscribeFromPartApproval,
+  subscribeToConnectionStatus,
 } from '../../services/socket';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 import EmergencySosModal from '../../components/common/EmergencySosModal';
 
 // 5-Stage Milestone Progress Configuration (Day 32 Requirement - Image 5 Reference)
@@ -255,6 +257,10 @@ export default function TrackingPage() {
   const [isLiveStreamConnected, setIsLiveStreamConnected] = useState(false);
   const [lastLiveLocationTime, setLastLiveLocationTime] = useState(null);
 
+  // Day 37: Real-Time Connection Interruption & 60-Second Recovery
+  const [networkStatus, setNetworkStatus] = useState(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'disconnected' : 'connected'));
+  const [recoveryCountdown, setRecoveryCountdown] = useState(60);
+
   const [mapsLoaded, setMapsLoaded] = useState(() => Boolean(window.google?.maps));
   const [mapError, setMapError] = useState(null);
 
@@ -381,81 +387,125 @@ export default function TrackingPage() {
     return null;
   }, []);
 
-  // ── Step 1: Authoritative Request Fetching ───────────────────────────────────
-  useEffect(() => {
-    let isMounted = true;
-    if (!activeRequest) {
+  // ── Step 1: Authoritative Request Fetching & Reconnect Re-Sync ─────────────
+  const fetchRequestData = useCallback(async (isInitial = false) => {
+    if (isInitial && !activeRequest) {
       setIsLoadingRequest(true);
     }
     setLoadError(null);
 
-    const loadRequest = async () => {
-      try {
-        let reqData = null;
+    try {
+      let reqData = null;
 
-        if (id && id !== 'test-req-1') {
-          const res = await requestAPI.getRequestById(id);
-          reqData = res.request || res.data?.request || res.data || res;
-        } else {
-          const activeRes = await requestAPI.getActiveRequest();
-          reqData = activeRes.request || activeRes.data?.request || activeRes.data || null;
-        }
+      if (id && id !== 'test-req-1') {
+        const res = await requestAPI.getRequestById(id);
+        reqData = res.request || res.data?.request || res.data || res;
+      } else {
+        const activeRes = await requestAPI.getActiveRequest();
+        reqData = activeRes.request || activeRes.data?.request || activeRes.data || null;
+      }
 
-        if (!isMounted) return;
-
-        if (reqData && (reqData._id || reqData.id)) {
-          // If status is completed, payment_pending or cancelled, handle accordingly
-          if (['completed', 'payment_pending', 'cancelled'].includes(reqData.status)) {
-            localStorage.removeItem('rapidfix_active_booking');
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
-            }
-            if (reqData.status === 'completed' || reqData.status === 'payment_pending') {
-              navigate(`/request/${reqData._id || reqData.id}/bill`, { replace: true });
-              return;
-            }
-          }
-          setActiveRequest(reqData);
-
-          // Restore pending part approval prompt if active
-          if (Array.isArray(reqData.consumableParts)) {
-            const pending = reqData.consumableParts.find((p) => p.status === 'pending');
-            if (pending) setPendingPartApproval(pending);
-          }
-          setLoadError(null);
-        } else {
-          // No active request in database - purge stale localStorage cache permanently
+      if (reqData && (reqData._id || reqData.id)) {
+        // If status is completed, payment_pending or cancelled, handle accordingly
+        if (['completed', 'payment_pending', 'cancelled'].includes(reqData.status)) {
           localStorage.removeItem('rapidfix_active_booking');
           if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
           }
-          setActiveRequest(null);
-          setLoadError('No active service request found in the system.');
-        }
-      } catch (err) {
-        if (!isMounted) return;
-        console.warn('[TrackingPage] Fetch request warning:', err.message);
-        if (err.response?.status === 404) {
-          localStorage.removeItem('rapidfix_active_booking');
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+          if (reqData.status === 'completed' || reqData.status === 'payment_pending') {
+            navigate(`/request/${reqData._id || reqData.id}/bill`, { replace: true });
+            return;
           }
-          setActiveRequest(null);
-          setLoadError('This service request no longer exists or was removed from the database.');
-        } else {
-          setLoadError(err.response?.data?.message || err.message || 'Could not load request.');
         }
-      } finally {
-        if (isMounted) setIsLoadingRequest(false);
+        setActiveRequest(reqData);
+
+        // Restore pending part approval prompt if active
+        if (Array.isArray(reqData.consumableParts)) {
+          const pending = reqData.consumableParts.find((p) => p.status === 'pending');
+          if (pending) setPendingPartApproval(pending);
+        }
+        setLoadError(null);
+      } else {
+        // No active request in database - purge stale localStorage cache permanently
+        localStorage.removeItem('rapidfix_active_booking');
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+        }
+        setActiveRequest(null);
+        setLoadError('No active service request found in the system.');
+      }
+    } catch (err) {
+      console.warn('[TrackingPage] Fetch request warning:', err.message);
+      if (err.response?.status === 404) {
+        localStorage.removeItem('rapidfix_active_booking');
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
+        }
+        setActiveRequest(null);
+        setLoadError('This service request no longer exists or was removed from the database.');
+      } else {
+        setLoadError(err.response?.data?.message || err.message || 'Could not load request.');
+      }
+    } finally {
+      setIsLoadingRequest(false);
+    }
+  }, [id, navigate, activeRequest]);
+
+  useEffect(() => {
+    fetchRequestData(true);
+  }, [id]);
+
+  // Day 37: Reconnect & Offline Lifecycle Handler
+  useEffect(() => {
+    let isMounted = true;
+
+    const handleConnectionChange = (status) => {
+      if (!isMounted) return;
+      if (status === 'connected' && (typeof navigator === 'undefined' || navigator.onLine)) {
+        setNetworkStatus('connected');
+        setRecoveryCountdown(60);
+        // Authoritative reconciliation on reconnect!
+        fetchRequestData(false);
+      } else {
+        setNetworkStatus('reconnecting');
       }
     };
 
-    loadRequest();
+    const handleOnline = () => handleConnectionChange('connected');
+    const handleOffline = () => {
+      setNetworkStatus('reconnecting');
+      setRecoveryCountdown(60);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    const unsubscribeSocket = subscribeToConnectionStatus(handleConnectionChange);
 
     return () => {
       isMounted = false;
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      unsubscribeSocket();
     };
-  }, [id]);
+  }, [fetchRequestData]);
+
+  // 60-Second Recovery countdown timer
+  useEffect(() => {
+    if (networkStatus === 'connected') return;
+
+    const timer = setInterval(() => {
+      setRecoveryCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [networkStatus]);
 
   // ── Step 2: Socket.IO Room Subscription & Live Telemetry ───────────────────
   useEffect(() => {
@@ -924,9 +974,11 @@ export default function TrackingPage() {
   // Breakdown Details
   const breakdownAddress = activeRequest?.userLocation?.address || activeRequest?.address || '';
   const landmark = activeRequest?.userLocation?.landmark || activeRequest?.landmark || '';
-  const vehicleModel = activeRequest?.vehicleSnapshot
-    ? `${activeRequest.vehicleSnapshot.make || ''} ${activeRequest.vehicleSnapshot.model || ''} (${activeRequest.vehicleSnapshot.registrationNo || activeRequest.vehicleSnapshot.plateNumber || ''})`.trim()
-    : activeRequest?.vehicle?.model || '';
+  const formattedVehicle = formatVehicleName(activeRequest?.vehicleSnapshot || activeRequest?.vehicle, '');
+  const vehiclePlateNumber = activeRequest?.vehicleSnapshot?.registrationNo || activeRequest?.vehicleSnapshot?.plateNumber || activeRequest?.vehicle?.registrationNo || '';
+  const vehicleModel = formattedVehicle
+    ? (vehiclePlateNumber ? `${formattedVehicle} (${vehiclePlateNumber})` : formattedVehicle)
+    : (vehiclePlateNumber ? `Vehicle (${vehiclePlateNumber})` : '');
 
   // ── Active Repair & Live Cost Calculations (Zero Hardcoded Foreign Schemes) ─
   const isInProgress = activeRequest?.status === 'in_progress';
@@ -1070,6 +1122,28 @@ export default function TrackingPage() {
             </button>
           </div>
         </div>
+
+        {/* ── Day 37: Real-Time Network Interruption & 60-Second Recovery Banner ── */}
+        {networkStatus !== 'connected' && (
+          <div style={styles.reconnectBanner}>
+            <div style={styles.reconnectLeft}>
+              <span style={styles.reconnectPulse} />
+              <div>
+                <span style={styles.reconnectTitle}>NETWORK DISCONNECTED - RECONNECTING</span>
+                <p style={styles.reconnectSubtitle}>
+                  Live telemetry paused. Signal recovery window active ({recoveryCountdown}s remaining).
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => fetchRequestData(false)}
+              style={styles.reconnectRetryBtn}
+            >
+              Retry Now
+            </button>
+          </div>
+        )}
 
         {/* ── Google Maps Canvas with Floating ETA Pill (Hidden during Active Repair) ── */}
         {!isInProgress && (
@@ -1707,6 +1781,56 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: '0.75rem',
+  },
+  reconnectBanner: {
+    backgroundColor: 'var(--demo, #FEF3C7)',
+    border: '1px solid var(--border, #E2E8F0)',
+    borderRadius: 'var(--radius-xl, 16px)',
+    marginBottom: '12px',
+    padding: '12px 14px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '12px',
+    boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.04))',
+  },
+  reconnectLeft: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+  },
+  reconnectPulse: {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    backgroundColor: 'var(--demo-foreground, #78350F)',
+    animation: 'rfPulse 1.5s infinite',
+    flexShrink: 0,
+  },
+  reconnectTitle: {
+    fontSize: '0.72rem',
+    fontWeight: 800,
+    letterSpacing: '0.06em',
+    color: 'var(--demo-foreground, #78350F)',
+    textTransform: 'uppercase',
+    display: 'block',
+  },
+  reconnectSubtitle: {
+    fontSize: '0.74rem',
+    color: 'var(--slate-700, #334155)',
+    margin: '2px 0 0 0',
+    lineHeight: 1.3,
+  },
+  reconnectRetryBtn: {
+    padding: '6px 12px',
+    borderRadius: 'var(--radius-md, 8px)',
+    border: '1px solid var(--border, #E2E8F0)',
+    backgroundColor: '#FFFFFF',
+    color: 'var(--slate-800, #1E293B)',
+    fontSize: '0.72rem',
+    fontWeight: 700,
+    cursor: 'pointer',
+    flexShrink: 0,
   },
   backBtn: {
     width: '36px',

@@ -51,6 +51,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { requestAPI } from '../../services/api';
 import { downloadInvoicePdf } from '../../utils/generateInvoicePdf';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 import {
   joinRequestRoom,
   leaveRequestRoom,
@@ -507,7 +508,7 @@ export default function ActiveRepairPage() {
     request?.phone ||
     '';
   const vehicle = request?.vehicleSnapshot || request?.vehicle || {};
-  const vehicleMakeModel = `${vehicle.make || ''} ${vehicle.model || ''}`.trim() || 'Customer Vehicle';
+  const vehicleMakeModel = formatVehicleName(vehicle, 'Customer Vehicle');
   const vehiclePlate = vehicle.registrationNo || vehicle.licensePlate || vehicle.registrationNumber || '';
   const vehicleCategory = (vehicle.vehicleCategory || vehicle.category || 'Vehicle').toUpperCase();
   const vehicleColor = vehicle.color || '';

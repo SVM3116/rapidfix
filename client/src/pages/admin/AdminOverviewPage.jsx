@@ -23,6 +23,7 @@ import AdminLayout from '../../components/admin/AdminLayout';
 import CitywideDispatchesMap from '../../components/admin/CitywideDispatchesMap';
 import IncidentDossierDrawer from '../../components/admin/IncidentDossierDrawer';
 import ReassignDispatchModal from '../../components/admin/ReassignDispatchModal';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 import {
   Activity,
   Radio,
@@ -462,8 +463,8 @@ export default function AdminOverviewPage() {
                                   {req.issueType ? req.issueType.replace('_', ' ') : 'Roadside Assistance'}
                                 </strong>
                                 <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
-                                  {req.vehicle?.model || req.vehicle?.type || 'Standard Vehicle'}
-                                  {req.vehicle?.registrationNo ? ` • ${req.vehicle.registrationNo}` : ''}
+                                  {formatVehicleName(req.vehicleSnapshot || req.vehicle, 'Standard Vehicle')}
+                                  {req.vehicle?.registrationNo || req.vehicleSnapshot?.registrationNo ? ` • ${req.vehicle?.registrationNo || req.vehicleSnapshot?.registrationNo}` : ''}
                                 </span>
                               </div>
                             </td>

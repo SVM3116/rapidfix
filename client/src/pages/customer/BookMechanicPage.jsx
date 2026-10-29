@@ -200,7 +200,7 @@ export default function BookMechanicPage() {
     activeDraft.vehicleNumber || user?.vehicleNumber || user?.vehicles?.[0]?.registrationNo || ''
   );
   const [vehicleModelName, setVehicleModelName] = useState(
-    activeDraft.vehicleModel || user?.vehicleModel || user?.vehicles?.[0]?.model || ''
+    formatVehicleName(user?.vehicles?.[0] || activeDraft.vehicleModel || user?.vehicleModel, '')
   );
   const [vehiclePlatePhoto, setVehiclePlatePhoto] = useState(() => {
     if (activeDraft.vehiclePlatePhoto) {

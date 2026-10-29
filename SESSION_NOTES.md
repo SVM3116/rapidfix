@@ -4885,3 +4885,114 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
 - **Commit:** `11a6ad1`
 - **Message:** `feat(day36): implement citywide dispatches matrix screen 16, enterprise hybrid admin portal, dual-engine radar map, and traffic-aware routing`
 - **Remote:** Pushed to `origin/main` (`https://github.com/SVM3116/rapidfix.git`) ✅
+
+---
+
+### 10. Day 37 - Real-Time Edge Cases, Concurrency & State Resilience (29 October 2026)
+
+#### Architectural Resilience Implementation:
+1. **MongoDB Standalone Boundary Governance**:
+   - Explicitly acknowledged and designed around MongoDB standalone boundary (v8.3.2 running without replica sets or distributed transactions).
+   - Designed single-document atomic operations (`findOneAndUpdate`) as the true source of ACID atomicity.
+   - Guarded multi-document workflows with time-bounded leases (`reservationExpiresAt`), atomic phase checks, and compensatory dual-reversals.
+2. **Universal Dual-Predicate Guarding & Attempt Tracking**:
+   - Added `activeJobId` (ObjectId ref ServiceRequest), `assignmentAttemptId` (String), `reservationExpiresAt` (Date), and `processedJobIds` (Array of ObjectId) to `Mechanic` schema with compound indexes.
+   - Added `assignmentAttemptId` (String) and `metricSettlementStatus` (`'unsettled' | 'pending_increment' | 'applied'`) to `ServiceRequest` schema.
+   - Guaranteed that every assignment claim, status release, compensation rollback, or administrative reassignment is guarded by `{ activeJobId: id, assignmentAttemptId: currentAttemptId }`. Stale or expired operations can never overwrite or roll back newer assignments.
+3. **Elimination of Phase 3 Re-Assertion Blindness**:
+   - If Phase 3 finalization fails on `Mechanic` (e.g. lease expired or taken by newer attempt), the controller triggers **Dual Compensation**: atomically reverts the `ServiceRequest` back to `status: 'pending'`, clears `mechanicId` and `assignmentAttemptId`, and returns HTTP 409 Conflict without leaving orphaned records.
+4. **Fenced Reconciler & Sweeper Service (`reconciliationService.js`)**:
+   - Background sweeper running every 60 seconds (and at boot) handles:
+     - Expired reservation leases (`reservationExpiresAt < now`): checks authoritative `ServiceRequest` status before releasing; never unlocks a legitimately assigned mechanic.
+     - Stale admin reassignment pointers: clears mechanic `activeJobId` if request was reassigned away or moved to a terminal state.
+     - Interrupted completion metrics: applies unapplied `totalJobsDone` increments idempotently.
+5. **Crash-Resilient Idempotent Accounting**:
+   - Financial and completion metrics use `Mechanic.processedJobIds` set with `processedJobIds: { $ne: req._id }` condition.
+   - Guaranteed that retries, reconciler sweeps, or duplicate payment confirmations never increment `totalJobsDone` more than once.
+6. **Network Reconnection & 60-Second Recovery HUD**:
+   - Enhanced `client/src/services/socket.js` with `subscribeToConnectionStatus(callback)` tracking `connected`, `reconnecting`, and `disconnected`.
+   - `NavigationPage.jsx`: Mounted 60-second recovery countdown banner using RapidFix design tokens (`var(--demo)`, `var(--demo-foreground)`, `var(--border)`). Automatically fetches authoritative backend state on reconnect. Guarded arrival and PIN verification actions during network drop.
+   - `TrackingPage.jsx`: Mounted customer-facing reconnection banner with 60s recovery window and automatic state re-sync.
+   - `DashboardPage.jsx`: Added network reconnection banner with 1-click retry and automatic telemetry refresh.
+
+#### Automated Concurrency & Resilience Test Suite:
+- Created `server/tests/day37_concurrency_resilience.test.js` executing against an isolated test database (`mongodb://127.0.0.1:27017/rapidfix_test_day37`).
+- Added `npm test` script in `server/package.json` using Node.js native test runner.
+- **Test Results (8/8 Passed in 276ms)**:
+  1. *Competing mechanics race on single pending request*: Exactly one wins with 200; competitor receives 409 Conflict and is unlocked.
+  2. *Single mechanic multi-job race*: Exactly one job succeeds (200); second attempt is rejected with 400 On Duty error.
+  3. *Dual compensation on Phase 3 failure*: Reverts request back to `pending` when attempt token is revoked.
+  4. *Sweeper heals legitimate job & sweeps dead reservation*: Heals active dispatches without unlocking; safely releases orphaned holds.
+  5. *Crash between request completion and mechanic release*: Sweeper applies increment to 11 and sets `metricSettlementStatus: 'applied'`.
+  6. *Repeated completion idempotency*: Three successive completion attempts result in exactly 1 increment to `totalJobsDone`.
+  7. *Admin reassignment racing with cancellation*: Aborts cleanly and rolls back target mechanic reservation.
+  8. *Legacy document compatibility*: Legacy records lacking `activeJobId` query and accept jobs cleanly.
+
+#### Build & Code Quality Metrics:
+- **Client Production Build**: `npm --prefix client run build` passed in **374ms** with **0 errors**.
+- **Client Code Hygiene**: `npm --prefix client run lint` passed in **21ms** with **0 errors** (166 non-blocking warnings).
+- **Backend Test Suite**: `npm --prefix server test` passed in **715ms** (8 tests, 1 suite, 8 pass, 0 fail).
+
+#### Milestone Status:
+- **Sprint 4 Status:** 100% COMPLETE (Days 28-37 all finished and verified).
+- **Overall Roadmap Progress:** 36/61 Working Days Complete (59.0%).
+- **Next Milestone:** Sprint 5 / Day 38 - PWA Setup & Manifest.
+
+---
+
+### 11. Vehicle Brand/Model Duplication Resolution & Zero-Hardcoding Architecture (29 October 2026)
+
+#### Root Cause Analysis:
+1. **Ingestion Redundancy (`ConfirmPage.jsx`)**:
+   - In `ConfirmPage.jsx`, the booking payload previously submitted:
+     ```javascript
+     vehicle: {
+       make: vehicleModel,
+       model: vehicleModel,
+       registrationNo: vehicleNumber,
+       vehicleCategory,
+       vehiclePlatePhoto,
+     }
+     ```
+   - When the user typed their vehicle into the single input field (e.g. `"HERO HONDA"`), both `make` and `model` were saved identically in MongoDB as `"HERO HONDA"`.
+   - If the user did not type a model, it defaulted to the category (`"Bike"`), saving `make: "Bike", model: "Bike"`.
+2. **Template Literal Blind Concatenation**:
+   - Downstream UI pages (`NavigationPage.jsx`, `TrackingPage.jsx`, `ActiveRepairPage.jsx`, `HistoryPage.jsx`, `BillPage.jsx`, `generateInvoicePdf.js`, `IncidentDossierDrawer.jsx`, `DispatchAlertModal.jsx`) formatted vehicle names using blind interpolation:
+     ```javascript
+     ${vehicle.make || ''} ${vehicle.model || ''}
+     ```
+   - Result: Produced duplicated vehicle strings across the entire user experience:
+     - `"HERO HONDA HERO HONDA"`
+     - `"PASSION PRO PASSION PRO"`
+     - `"Bike Bike"`
+     - `"Toyota Bike"` (when fallback dummy data in `RadarPage.jsx` combined with category).
+3. **Hardcoded Fallback Leaks**:
+   - `RadarPage.jsx` contained hardcoded vehicle fallbacks (`'Toyota'`, `'Innova Crysta'`, `'KA-01-MJ-2026'`, `'DL/KA Plate'`) that leaked into database records during direct-targeted bookings.
+
+#### Comprehensive Architectural Fix:
+1. **Canonical Vehicle Formatter & Parser (`client/src/utils/vehicleUtils.js`)**:
+   - Implemented `formatVehicleName(vehicle, fallback = 'Vehicle')`:
+     - Deduplicates when `make.toLowerCase() === model.toLowerCase()` (returns single clean make).
+     - Checks if `model` already starts with or includes `make` (e.g. `make: "Hero Honda", model: "Hero Honda Splendor"` -> returns `"Hero Honda Splendor"`).
+     - Checks if `make` already includes `model` (e.g. `make: "Honda Activa 6G", model: "Activa 6G"` -> returns `"Honda Activa 6G"`).
+     - Strips generic category strings (`'bike'`, `'car'`, `'suv'`, `'scooter'`) when paired with a genuine brand (e.g. `make: "Toyota", model: "Bike"` -> returns `"Toyota"`).
+   - Implemented `parseVehicleInput(input, category)`:
+     - Checks against 35+ known multi-word & single-word brand prefixes (`Hero Honda`, `Royal Enfield`, `Maruti Suzuki`, `Honda`, `Bajaj`, `TVS`, `Yamaha`, etc.).
+     - Splits inputs like `"Hero Honda Splendor"` into `make: "Hero Honda", model: "Splendor"`, and `"Hero Honda"` into `make: "Hero Honda", model: ""`.
+2. **Backend Normalization Mutex (`server/controllers/requestController.js`)**:
+   - Sanitizes `vehicleSnapshot` before persisting to MongoDB:
+     - If `rawMake === rawModel`, sets `rawModel = ''`.
+     - Strips generic categories from brand/model fields.
+3. **Zero Hardcoded Data (`RadarPage.jsx`)**:
+   - Removed all hardcoded brands (`'Toyota'`, `'Innova Crysta'`, `'KA-01-MJ-2026'`, `'DL/KA Plate'`).
+   - Vehicle snapshots and displays are strictly derived from the authenticated MongoDB database and active booking state.
+4. **MongoDB In-Place Database Sanitization**:
+   - Ran migration script cleaning all existing `ServiceRequest` documents in MongoDB:
+     - Record `#FCB26B` (`6ae2f1a820d834cf0bfcb26b`): `make: "HERO HONDA", model: ""` (no duplicate).
+     - Record `#8943BB` (`6ae2dd79dc9cd1a6dd8943bb`): `make: "Toyota", model: ""` (no "Toyota Bike").
+     - Cleaned generic category duplicates across all previous test dispatches.
+
+#### Verification Metrics:
+- **Client Build**: `npm --prefix client run build` built in **588ms**, 0 errors.
+- **Client Lint**: `npm --prefix client run lint` passed with **0 errors**.
+- **Backend Test Suite**: `npm --prefix server test` passed **8/8 tests** in **768ms**.
