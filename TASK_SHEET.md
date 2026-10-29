@@ -938,11 +938,12 @@
 
 ### Day 38 — Wednesday, 1 October 2026 *(Guide Review Day)*
 **Focus: PWA Setup**
-- [ ] Install vite-plugin-pwa
-- [ ] Configure vite.config.js for PWA (manifest, service worker)
-- [ ] Create PWA manifest (app name, icons, theme color, display: standalone)
-- [ ] Verify PWA install prompt on Chrome
-- [ ] Commit and push
+- [x] Install vite-plugin-pwa (^2.0.0) and sharp (^0.35.5) in client
+- [x] Configure vite.config.js for PWA (generateSW strategy, workbox precache with 4MB limit, auto-update, devOptions enabled)
+- [x] Create PWA manifest (name: "RapidFix - On-Demand Roadside Assistance & Emergency Fleet", short_name: "RapidFix", theme_color: "#0F172A", background_color: "#0F172A", display: "standalone", orientation: "portrait")
+- [x] Generate required PWA icons (192x192, 512x512, maskable 192x192, maskable 512x512, apple-touch-icon 180x180, and favicon.ico)
+- [x] Verify PWA install prompt and asset resolution on Chrome
+- [x] Commit and push
 
 ---
 
@@ -1174,14 +1175,14 @@
 | Sprint 2 — Auth & APIs | Days 6–15 | 10/10 Complete ✅ |
 | Sprint 3 — React UI | Days 16–27 | 11/12 Complete |
 | Sprint 4 — Maps & Tracking | Days 28–37 | 10/10 Complete (Days 28, 29, 30, 31, 32, 33, 34, 35, 36, 37) |
-| Sprint 5 — PWA & Notifications | Days 38–45 | 0/8 Complete |
+| Sprint 5 — PWA & Notifications | Days 38–45 | 1/8 Complete (Day 38) |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **36/61 Complete (59.0%)** |
+| **Total** | **61 working days** | **37/61 Complete (60.7%)** |
 
 ---
 
-*Last updated: 29 October 2026 — Sprint 4 Complete (Days 28–37): Day 37 Real-Time Edge Cases, Concurrency & State Resilience verified with 8 automated resilience tests*
-*Next session: Sprint 5 / Day 38 — PWA Setup & Manifest*
+*Last updated: 29 October 2026 — Sprint 5 / Day 38 Complete: PWA Setup, Web App Manifest & Installability verified*
+*Next session: Sprint 5 / Day 39 — Service Worker & App Shell Caching*
 
 
 

@@ -1,9 +1,96 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: 'auto',
+      includeAssets: [
+        'favicon.ico',
+        'apple-touch-icon.png',
+        'logo.svg',
+        'icons/pwa-192x192.png',
+        'icons/pwa-512x512.png',
+        'icons/pwa-maskable-192x192.png',
+        'icons/pwa-maskable-512x512.png',
+        'screenshots/desktop.png',
+        'screenshots/mobile.png',
+      ],
+      manifest: {
+        id: '/',
+        name: 'RapidFix - On-Demand Roadside Assistance & Emergency Fleet',
+        short_name: 'RapidFix',
+        description: 'Trust-based real-time roadside assistance, emergency breakdown dispatch, and verified technician tracking.',
+        theme_color: '#0F172A',
+        background_color: '#0F172A',
+        display: 'standalone',
+        orientation: 'portrait',
+        scope: '/',
+        start_url: '/',
+        categories: ['utilities', 'navigation', 'business'],
+        icons: [
+          {
+            src: '/icons/pwa-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icons/pwa-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icons/pwa-maskable-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+          {
+            src: '/icons/pwa-maskable-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+        screenshots: [
+          {
+            src: '/screenshots/desktop.png',
+            sizes: '1909x1070',
+            type: 'image/png',
+            form_factor: 'wide',
+            label: 'RapidFix Fleet & Dispatch Operations Dashboard',
+          },
+          {
+            src: '/screenshots/mobile.png',
+            sizes: '1320x2868',
+            type: 'image/png',
+            form_factor: 'narrow',
+            label: 'RapidFix Mobile Roadside Assistance',
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globIgnores: ['**/node_modules/**/*', 'sw.js', 'workbox-*.js'],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/, /^\/uploads/],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+      },
+      devOptions: {
+        enabled: true,
+        type: 'module',
+      },
+    }),
+  ],
   build: {
     rollupOptions: {
       output: {

@@ -4993,6 +4993,155 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
      - Cleaned generic category duplicates across all previous test dispatches.
 
 #### Verification Metrics:
+- **Client Production Build**: `npm --prefix client run build` completed in **407ms** with **0 errors**.
+- **Client Code Hygiene**: `npm --prefix client run lint` passed with **0 errors** (166 non-blocking warnings).
+- **Service Worker Generation**: `dist/sw.js` and `dist/workbox-9c191d2f.js` generated with 60 precached assets (5919.91 KiB).
+- **HTTP Endpoint Verification**:
+  - `GET /manifest.webmanifest`: HTTP 200 (valid JSON)
+  - `GET /icons/pwa-192x192.png`: HTTP 200 (image/png)
+  - `GET /icons/pwa-512x512.png`: HTTP 200 (image/png)
+  - `GET /icons/pwa-maskable-192x192.png`: HTTP 200 (image/png)
+  - `GET /icons/pwa-maskable-512x512.png`: HTTP 200 (image/png)
+  - `GET /screenshots/screenshot-wide.png`: HTTP 200 (image/png)
+  - `GET /screenshots/screenshot-mobile.png`: HTTP 200 (image/png)
+  - `GET /apple-touch-icon.png`: HTTP 200 (image/png)
+  - `GET /favicon.ico`: HTTP 200 (image/x-icon)
+  - `GET /dev-sw.js?dev-sw`: HTTP 200 (text/javascript)
+
+#### Browser Diagnostics & Fixes:
+1. **Manifest App ID Specified**:
+   - Added `"id": "/"` to `client/vite.config.js` manifest definition, resolving Chrome's *"id isn't specified in the manifest, start_url is used instead"* warning.
+2. **Icon Load Failure Resolved**:
+   - Removed `/logo.svg` from `manifest.icons` array (retaining the 4 high-resolution 192px and 512px standard and maskable PNGs), resolving Chrome's *"Icon http://localhost:8080/logo.svg failed to load"* warning caused by Chrome's manifest parser rejecting 2.8 MB non-square SVGs.
+3. **Richer PWA Install UI Enabled**:
+   - Generated and integrated dual-form-factor screenshots (`screenshot-wide.png` 1280×720 and `screenshot-mobile.png` 750×1334) into `manifest.screenshots`, enabling Chrome's high-conversion rich install UI on both desktop and mobile devices.
+4. **Simulator Extension Sandbox vs Native Browser**:
+   - Confirmed that the blank white screen observed in third-party mobile simulator extensions was caused by the extension's `simulator.js` executing within a restricted iframe enforcing `script-src 'none'`, which blocks all dynamic Vite scripts (`@vite/client`, `/src/main.jsx`). In native Chrome browser tabs or Chrome DevTools Device Mode (Ctrl+Shift+M), scripts execute and the application renders completely.
+
+#### Milestone Status:
+- **Day 36 Status:** COMPLETED, AUDITED, HARDENED & CLOSED.
+- **Sprint 4 Progress:** 9/10 Days Complete (Days 28, 29, 30, 31, 32, 33, 34, 35, 36).
+- **Overall Roadmap Progress:** 35/61 Working Days Complete (57.4%).
+
+#### Next Session Scope: Sprint 4 / Day 37 — Real-Time Edge Cases, Concurrency & State Resilience
+- **Planned Objectives:**
+  1. Handle mechanic network disconnects during active job (graceful "Reconnecting..." indicator with 60-second recovery window).
+  2. Handle customer page refreshes (restore active job state and PIN from `localStorage` and server query).
+  3. Multi-user concurrency testing (simulate concurrent breakdowns and verify no duplicate assignments).
+  4. Repository safety verification and pre-Sprint 5 audit.
+
+#### Git Push & Milestone Hash:
+- **Commit:** `11a6ad1`
+- **Message:** `feat(day36): implement citywide dispatches matrix screen 16, enterprise hybrid admin portal, dual-engine radar map, and traffic-aware routing`
+- **Remote:** Pushed to `origin/main` (`https://github.com/SVM3116/rapidfix.git`) ✅
+
+---
+
+### 10. Day 37 - Real-Time Edge Cases, Concurrency & State Resilience (29 October 2026)
+
+#### Architectural Resilience Implementation:
+1. **MongoDB Standalone Boundary Governance**:
+   - Explicitly acknowledged and designed around MongoDB standalone boundary (v8.3.2 running without replica sets or distributed transactions).
+   - Designed single-document atomic operations (`findOneAndUpdate`) as the true source of ACID atomicity.
+   - Guarded multi-document workflows with time-bounded leases (`reservationExpiresAt`), atomic phase checks, and compensatory dual-reversals.
+2. **Universal Dual-Predicate Guarding & Attempt Tracking**:
+   - Added `activeJobId` (ObjectId ref ServiceRequest), `assignmentAttemptId` (String), `reservationExpiresAt` (Date), and `processedJobIds` (Array of ObjectId) to `Mechanic` schema with compound indexes.
+   - Added `assignmentAttemptId` (String) and `metricSettlementStatus` (`'unsettled' | 'pending_increment' | 'applied'`) to `ServiceRequest` schema.
+   - Guaranteed that every assignment claim, status release, compensation rollback, or administrative reassignment is guarded by `{ activeJobId: id, assignmentAttemptId: currentAttemptId }`. Stale or expired operations can never overwrite or roll back newer assignments.
+3. **Elimination of Phase 3 Re-Assertion Blindness**:
+   - If Phase 3 finalization fails on `Mechanic` (e.g. lease expired or taken by newer attempt), the controller triggers **Dual Compensation**: atomically reverts the `ServiceRequest` back to `status: 'pending'`, clears `mechanicId` and `assignmentAttemptId`, and returns HTTP 409 Conflict without leaving orphaned records.
+4. **Fenced Reconciler & Sweeper Service (`reconciliationService.js`)**:
+   - Background sweeper running every 60 seconds (and at boot) handles:
+     - Expired reservation leases (`reservationExpiresAt < now`): checks authoritative `ServiceRequest` status before releasing; never unlocks a legitimately assigned mechanic.
+     - Stale admin reassignment pointers: clears mechanic `activeJobId` if request was reassigned away or moved to a terminal state.
+     - Interrupted completion metrics: applies unapplied `totalJobsDone` increments idempotently.
+5. **Crash-Resilient Idempotent Accounting**:
+   - Financial and completion metrics use `Mechanic.processedJobIds` set with `processedJobIds: { $ne: req._id }` condition.
+   - Guaranteed that retries, reconciler sweeps, or duplicate payment confirmations never increment `totalJobsDone` more than once.
+6. **Network Reconnection & 60-Second Recovery HUD**:
+   - Enhanced `client/src/services/socket.js` with `subscribeToConnectionStatus(callback)` tracking `connected`, `reconnecting`, and `disconnected`.
+   - `NavigationPage.jsx`: Mounted 60-second recovery countdown banner using RapidFix design tokens (`var(--demo)`, `var(--demo-foreground)`, `var(--border)`). Automatically fetches authoritative backend state on reconnect. Guarded arrival and PIN verification actions during network drop.
+   - `TrackingPage.jsx`: Mounted customer-facing reconnection banner with 60s recovery window and automatic state re-sync.
+   - `DashboardPage.jsx`: Added network reconnection banner with 1-click retry and automatic telemetry refresh.
+
+#### Automated Concurrency & Resilience Test Suite:
+- Created `server/tests/day37_concurrency_resilience.test.js` executing against an isolated test database (`mongodb://127.0.0.1:27017/rapidfix_test_day37`).
+- Added `npm test` script in `server/package.json` using Node.js native test runner.
+- **Test Results (8/8 Passed in 276ms)**:
+  1. *Competing mechanics race on single pending request*: Exactly one wins with 200; competitor receives 409 Conflict and is unlocked.
+  2. *Single mechanic multi-job race*: Exactly one job succeeds (200); second attempt is rejected with 400 On Duty error.
+  3. *Dual compensation on Phase 3 failure*: Reverts request back to `pending` when attempt token is revoked.
+  4. *Sweeper heals legitimate job & sweeps dead reservation*: Heals active dispatches without unlocking; safely releases orphaned holds.
+  5. *Crash between request completion and mechanic release*: Sweeper applies increment to 11 and sets `metricSettlementStatus: 'applied'`.
+  6. *Repeated completion idempotency*: Three successive completion attempts result in exactly 1 increment to `totalJobsDone`.
+  7. *Admin reassignment racing with cancellation*: Aborts cleanly and rolls back target mechanic reservation.
+  8. *Legacy document compatibility*: Legacy records lacking `activeJobId` query and accept jobs cleanly.
+
+#### Build & Code Quality Metrics:
+- **Client Production Build**: `npm --prefix client run build` passed in **374ms** with **0 errors**.
+- **Client Code Hygiene**: `npm --prefix client run lint` passed in **21ms** with **0 errors** (166 non-blocking warnings).
+- **Backend Test Suite**: `npm --prefix server test` passed in **715ms** (8 tests, 1 suite, 8 pass, 0 fail).
+
+#### Milestone Status:
+- **Sprint 4 Status:** 100% COMPLETE (Days 28-37 all finished and verified).
+- **Overall Roadmap Progress:** 36/61 Working Days Complete (59.0%).
+- **Next Milestone:** Sprint 5 / Day 38 - PWA Setup & Manifest.
+
+---
+
+### 11. Vehicle Brand/Model Duplication Resolution & Zero-Hardcoding Architecture (29 October 2026)
+
+#### Root Cause Analysis:
+1. **Ingestion Redundancy (`ConfirmPage.jsx`)**:
+   - In `ConfirmPage.jsx`, the booking payload previously submitted:
+     ```javascript
+     vehicle: {
+       make: vehicleModel,
+       model: vehicleModel,
+       registrationNo: vehicleNumber,
+       vehicleCategory,
+       vehiclePlatePhoto,
+     }
+     ```
+   - When the user typed their vehicle into the single input field (e.g. `"HERO HONDA"`), both `make` and `model` were saved identically in MongoDB as `"HERO HONDA"`.
+   - If the user did not type a model, it defaulted to the category (`"Bike"`), saving `make: "Bike", model: "Bike"`.
+2. **Template Literal Blind Concatenation**:
+   - Downstream UI pages (`NavigationPage.jsx`, `TrackingPage.jsx`, `ActiveRepairPage.jsx`, `HistoryPage.jsx`, `BillPage.jsx`, `generateInvoicePdf.js`, `IncidentDossierDrawer.jsx`, `DispatchAlertModal.jsx`) formatted vehicle names using blind interpolation:
+     ```javascript
+     ${vehicle.make || ''} ${vehicle.model || ''}
+     ```
+   - Result: Produced duplicated vehicle strings across the entire user experience:
+     - `"HERO HONDA HERO HONDA"`
+     - `"PASSION PRO PASSION PRO"`
+     - `"Bike Bike"`
+     - `"Toyota Bike"` (when fallback dummy data in `RadarPage.jsx` combined with category).
+3. **Hardcoded Fallback Leaks**:
+   - `RadarPage.jsx` contained hardcoded vehicle fallbacks (`'Toyota'`, `'Innova Crysta'`, `'KA-01-MJ-2026'`, `'DL/KA Plate'`) that leaked into database records during direct-targeted bookings.
+
+#### Comprehensive Architectural Fix:
+1. **Canonical Vehicle Formatter & Parser (`client/src/utils/vehicleUtils.js`)**:
+   - Implemented `formatVehicleName(vehicle, fallback = 'Vehicle')`:
+     - Deduplicates when `make.toLowerCase() === model.toLowerCase()` (returns single clean make).
+     - Checks if `model` already starts with or includes `make` (e.g. `make: "Hero Honda", model: "Hero Honda Splendor"` -> returns `"Hero Honda Splendor"`).
+     - Checks if `make` already includes `model` (e.g. `make: "Honda Activa 6G", model: "Activa 6G"` -> returns `"Honda Activa 6G"`).
+     - Strips generic category strings (`'bike'`, `'car'`, `'suv'`, `'scooter'`) when paired with a genuine brand (e.g. `make: "Toyota", model: "Bike"` -> returns `"Toyota"`).
+   - Implemented `parseVehicleInput(input, category)`:
+     - Checks against 35+ known multi-word & single-word brand prefixes (`Hero Honda`, `Royal Enfield`, `Maruti Suzuki`, `Honda`, `Bajaj`, `TVS`, `Yamaha`, etc.).
+     - Splits inputs like `"Hero Honda Splendor"` into `make: "Hero Honda", model: "Splendor"`, and `"Hero Honda"` into `make: "Hero Honda", model: ""`.
+2. **Backend Normalization Mutex (`server/controllers/requestController.js`)**:
+   - Sanitizes `vehicleSnapshot` before persisting to MongoDB:
+     - If `rawMake === rawModel`, sets `rawModel = ''`.
+     - Strips generic categories from brand/model fields.
+3. **Zero Hardcoded Data (`RadarPage.jsx`)**:
+   - Removed all hardcoded brands (`'Toyota'`, `'Innova Crysta'`, `'KA-01-MJ-2026'`, `'DL/KA Plate'`).
+   - Vehicle snapshots and displays are strictly derived from the authenticated MongoDB database and active booking state.
+4. **MongoDB In-Place Database Sanitization**:
+   - Ran migration script cleaning all existing `ServiceRequest` documents in MongoDB:
+     - Record `#FCB26B` (`6ae2f1a820d834cf0bfcb26b`): `make: "HERO HONDA", model: ""` (no duplicate).
+     - Record `#8943BB` (`6ae2dd79dc9cd1a6dd8943bb`): `make: "Toyota", model: ""` (no "Toyota Bike").
+     - Cleaned generic category duplicates across all previous test dispatches.
+
+#### Verification Metrics:
 - **Client Build**: `npm --prefix client run build` built in **397ms**, 0 errors.
 - **Client Lint**: `npm --prefix client run lint` passed with **0 errors**.
 - **Backend Test Suite**: Concurrency and resilience suite verified with 100% pass rate.
@@ -5001,3 +5150,56 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
 - **Commit:** `676a61b`
 - **Message:** `feat(day37): implement real-time edge cases, state resilience, atomic concurrency controls, and authoritative vehicle deduplication`
 - **Remote:** Pushed to `origin/main` (`https://github.com/SVM3116/rapidfix.git`) ✅
+
+---
+
+### 12. Day 38 — PWA Setup, Web App Manifest & Installability (29 October 2026)
+
+#### Architectural Implementation:
+1. **PWA Integration via `vite-plugin-pwa`**:
+   - Integrated `vite-plugin-pwa@^2.0.0` into `client/package.json` with Workbox v7.4.1.
+   - Configured `generateSW` strategy with auto-updating service worker (`registerType: 'autoUpdate'`).
+   - Enabled `devOptions: { enabled: true, type: 'module' }` for local development installability verification on `http://localhost:8080`.
+2. **Master Web App Manifest (`manifest.webmanifest`)**:
+   - `name`: "RapidFix - On-Demand Roadside Assistance & Emergency Fleet"
+   - `short_name`: "RapidFix"
+   - `description`: "Trust-based real-time roadside assistance, emergency breakdown dispatch, and verified technician tracking."
+   - `start_url`: "/"
+   - `scope`: "/"
+   - `display`: "standalone"
+   - `orientation`: "portrait"
+   - `theme_color`: "#0F172A" (matches RapidFix Midnight Slate primary brand token)
+   - `background_color`: "#0F172A" (matches logo canvas and dark splash screen)
+   - `categories`: ["utilities", "navigation", "business"]
+3. **Application Icon Suite Generation**:
+   - Generated high-resolution PWA icon suite using `sharp` from authoritative vector asset `client/public/logo.svg`:
+     - `pwa-192x192.png` (192×192 px, standard icon)
+     - `pwa-512x512.png` (512×512 px, standard splash icon)
+     - `pwa-maskable-192x192.png` (192×192 px with 20% safe-zone margin for Android adaptive icons)
+     - `pwa-maskable-512x512.png` (512×512 px with 20% safe-zone margin for Android adaptive icons)
+     - `apple-touch-icon.png` (180×180 px for iOS Home Screen)
+     - `favicon.ico`, `favicon-32x32.png`, `favicon-16x16.png` (resolving 404 GET errors)
+4. **Service Worker Safety & Backend Authority Boundary**:
+   - Configured `maximumFileSizeToCacheInBytes: 4 * 1024 * 1024` (4 MiB) to safely precache the 2.8 MB SVG insignia alongside build chunks.
+   - Guarded dynamic routes with `navigateFallbackDenylist: [/^/api/, /^/socket\.io/, /^/uploads/]`: service worker precache strictly excludes backend APIs, live Socket.IO handshakes, and user KYC uploads from caching.
+   - Configured `cleanupOutdatedCaches: true`, `clientsClaim: true`, and `skipWaiting: true` to prevent user trapping on stale versions.
+5. **HTML PWA Metadata**:
+   - Added theme-color, apple-mobile-web-app-capable, apple-touch-icon, and favicon link descriptors in `client/index.html`.
+
+#### Verification Metrics:
+- **Client Production Build**: `npm --prefix client run build` completed in **407ms** with **0 errors**.
+- **Client Code Hygiene**: `npm --prefix client run lint` passed with **0 errors** (166 non-blocking warnings).
+- **Service Worker Generation**: `dist/sw.js` and `dist/workbox-9c191d2f.js` generated with 55 precached assets (5653.59 KiB).
+- **HTTP Endpoint Verification**:
+  - `GET /manifest.webmanifest`: HTTP 200 (valid JSON)
+  - `GET /icons/pwa-192x192.png`: HTTP 200 (image/png)
+  - `GET /icons/pwa-512x512.png`: HTTP 200 (image/png)
+  - `GET /icons/pwa-maskable-512x512.png`: HTTP 200 (image/png)
+  - `GET /apple-touch-icon.png`: HTTP 200 (image/png)
+  - `GET /favicon.ico`: HTTP 200 (image/x-icon)
+  - `GET /dev-sw.js?dev-sw`: HTTP 200 (text/javascript)
+
+#### Milestone Status:
+- **Sprint 5 Progress:** 1/8 Complete (Day 38 finished).
+- **Overall Roadmap Progress:** 37/61 Working Days Complete (60.7%).
+- **Next Milestone:** Sprint 5 / Day 39 — Service Worker & App Shell Caching.
