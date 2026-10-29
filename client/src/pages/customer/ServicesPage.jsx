@@ -19,6 +19,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 import { 
   PhoneCall, 
   ShieldCheck, 

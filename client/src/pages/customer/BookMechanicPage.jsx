@@ -16,6 +16,7 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation as useRouterLocation } from 'react-router-dom';
+import { formatVehicleName } from '../../utils/vehicleUtils';
 import { 
   ArrowLeft, 
   ChevronRight, 
