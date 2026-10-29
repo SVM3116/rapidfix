@@ -5208,3 +5208,40 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
 - **Sprint 5 Progress:** 1/8 Complete (Day 38 finished).
 - **Overall Roadmap Progress:** 37/61 Working Days Complete (60.7%).
 - **Next Milestone:** Sprint 5 / Day 39 — Service Worker & App Shell Caching.
+
+---
+
+### 13. Day 39 — Service Worker & App Shell Caching (29 October 2026)
+
+#### Architectural Implementation:
+1. **Application Shell Precaching via Workbox**:
+   - Extended `client/vite.config.js` Workbox configuration with Google Fonts runtime caching:
+     - `google-fonts-stylesheets` via `StaleWhileRevalidate` for `https://fonts.googleapis.com/.*`
+     - `google-fonts-webfonts` via `CacheFirst` (1-year expiration, max 30 entries) for `https://fonts.gstatic.com/.*`
+   - Verified that all 55 static application-shell chunks (HTML entry point, CSS bundles, JS route chunks, icons, and vector insignia) are precached upon initial online visit.
+   - Preserved `navigateFallback: '/index.html'` and `navigateFallbackDenylist: [/^/api/, /^/socket.io/, /^/uploads/]`, ensuring client-side navigation (`/`, `/services`, `/history`, `/mechanic/dashboard`, `/admin`) successfully returns the cached React SPA shell without routing API or Socket requests to the shell.
+2. **Reactive Network Status Hook (`useNetworkStatus.js`)**:
+   - Created `client/src/hooks/useNetworkStatus.js` providing centralized, reactive browser connectivity detection using `navigator.onLine` and native window `online`/`offline` event listeners with strict unmount cleanup.
+3. **Global Accessible Offline Status Banner (`OfflineBanner.jsx`)**:
+   - Created `client/src/components/common/OfflineBanner.jsx` with strict compliance to RapidFix design tokens:
+     - Background: Soft warm amber `var(--demo, #FEF3C7)`
+     - Text & Icon: Deep amber slate `var(--demo-foreground, #78350F)`
+     - Border: 1px hairline `var(--border, #E2E8F0)`
+     - Icon: `WifiOff` from `lucide-react`
+     - Mandatory Text: `"You are offline — showing cached data"`
+     - Accessibility: `role="status"`, `aria-live="polite"`
+     - Mobile-first: 100% fluid responsive down to 320px viewports without horizontal clipping or overflow.
+4. **Universal Root Mounting in `App.jsx`**:
+   - Mounted `<OfflineBanner />` globally in `client/src/App.jsx` directly below `<Navbar />` inside `<div style={styles.appWrapper}>`.
+   - Banner appears seamlessly on all routes when connectivity drops, without obscuring sticky headers, emergency SOS hotlines, or mobile bottom tabs.
+
+#### Verification Metrics:
+- **Client Production Build**: `npm --prefix client run build` completed in **383ms** with **0 errors**.
+- **Client Code Hygiene**: `npm --prefix client run lint` passed with **0 errors** (166 non-blocking warnings).
+- **Service Worker Generation**: `dist/sw.js` and `dist/workbox-4516e109.js` generated with 55 precached assets (5839.17 KiB) and 2 runtime font routes.
+- **Backend API Health**: `GET http://localhost:5000/api/health` returns HTTP 200 `{"status":"OK","message":"RapidFix API is running"}`.
+
+#### Milestone Status:
+- **Sprint 5 Progress:** 2/8 Complete (Days 38 and 39 finished).
+- **Overall Roadmap Progress:** 38/61 Working Days Complete (62.3%).
+- **Next Milestone:** Sprint 5 / Day 40 — IndexedDB Offline Caching (idb).

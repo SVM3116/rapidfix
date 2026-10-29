@@ -49,6 +49,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { LocationProvider } from './context/LocationContext';
 import Navbar from './components/layout/Navbar';
+import OfflineBanner from './components/common/OfflineBanner';
 import BottomNav from './components/layout/BottomNav';
 import LocationModal from './components/location/LocationModal';
 import EmergencySosModal from './components/common/EmergencySosModal';
@@ -157,6 +158,9 @@ export default function App() {
           <div style={styles.appWrapper}>
           {/* Global Sticky Navigation Bar with Logo, Role Switcher & Tax Invoice Pill */}
           <Navbar />
+
+          {/* Global Offline Network Status Banner (Day 39) */}
+          <OfflineBanner />
 
           {/* Primary Viewport Routing Area */}
           <main style={styles.mainContent}>
