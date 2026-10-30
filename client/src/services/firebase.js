@@ -44,6 +44,12 @@ import {
   RecaptchaVerifier,
   signInWithPhoneNumber
 } from 'firebase/auth';
+import {
+  getMessaging,
+  getToken,
+  onMessage,
+  isSupported
+} from 'firebase/messaging';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. FIREBASE CLIENT CONFIGURATION
@@ -229,6 +235,152 @@ export const verifyPhoneOtp = async (confirmationResult, otpCode) => {
       success: false,
       error: error.message || 'Invalid or expired OTP code. Please try again.'
     };
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. FIREBASE CLOUD MESSAGING (FCM) SERVICES (Day 42 + Day 43)
+// ─────────────────────────────────────────────────────────────────────────────
+
+let messagingInstance = null;
+
+/**
+ * Checks if Firebase Cloud Messaging is supported in the current environment
+ * (guards against unsupported browsers, private windows, or insecure origins).
+ * @returns {Promise<boolean>}
+ */
+export const isMessagingSupported = async () => {
+  try {
+    if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
+      return false;
+    }
+    return await isSupported();
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Initializes and caches the Firebase Messaging instance if supported.
+ * @returns {Promise<Object|null>}
+ */
+export const getMessagingInstance = async () => {
+  if (messagingInstance) return messagingInstance;
+  const supported = await isMessagingSupported();
+  if (!supported) return null;
+
+  try {
+    messagingInstance = getMessaging(app);
+    return messagingInstance;
+  } catch (err) {
+    console.warn('[FCM] Failed to initialize Firebase Messaging:', err);
+    return null;
+  }
+};
+
+/**
+ * Requests browser push notification permission from the user.
+ * @returns {Promise<{supported: boolean, permission: NotificationPermission}>}
+ */
+export const requestNotificationPermission = async () => {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return { supported: false, permission: 'denied' };
+  }
+
+  try {
+    const permission = await Notification.requestPermission();
+    return {
+      supported: true,
+      permission,
+    };
+  } catch (err) {
+    console.warn('[FCM] Error requesting notification permission:', err);
+    return {
+      supported: true,
+      permission: Notification.permission || 'denied',
+    };
+  }
+};
+
+/**
+ * Retrieves the device FCM registration token.
+ *
+ * @param {ServiceWorkerRegistration} [serviceWorkerRegistration] - Optional custom SW registration
+ * @returns {Promise<{success: boolean, token?: string, error?: string}>}
+ */
+export const getFCMToken = async (serviceWorkerRegistration = null) => {
+  try {
+    const supported = await isMessagingSupported();
+    if (!supported) {
+      return { success: false, error: 'Web push notifications are not supported in this browser.' };
+    }
+
+    if (Notification.permission !== 'granted') {
+      return { success: false, error: 'Notification permission has not been granted.' };
+    }
+
+    const messaging = await getMessagingInstance();
+    if (!messaging) {
+      return { success: false, error: 'Firebase messaging instance unavailable.' };
+    }
+
+    const tokenOptions = {};
+    const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
+    if (vapidKey && typeof vapidKey === 'string' && vapidKey.trim()) {
+      tokenOptions.vapidKey = vapidKey.trim();
+    }
+
+    // Attach to active PWA Service Worker to guarantee single-worker architecture
+    let swReg = serviceWorkerRegistration;
+    if (!swReg && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      try {
+        swReg = await navigator.serviceWorker.ready;
+      } catch (swErr) {
+        console.warn('[FCM] navigator.serviceWorker.ready lookup note:', swErr);
+      }
+    }
+
+    if (swReg) {
+      tokenOptions.serviceWorkerRegistration = swReg;
+    }
+
+    const token = await getToken(messaging, tokenOptions);
+    if (!token) {
+      return { success: false, error: 'No FCM registration token returned from Firebase SDK.' };
+    }
+
+    return {
+      success: true,
+      token,
+    };
+  } catch (error) {
+    console.warn('[FCM] getFCMToken error:', error);
+    return {
+      success: false,
+      error: error.message || 'Failed to acquire FCM token.',
+    };
+  }
+};
+
+/**
+ * Subscribes to foreground push notifications (received when RapidFix tab is active).
+ *
+ * @param {Function} callback - Function called with message payload
+ * @returns {Promise<Function|null>} Unsubscribe function
+ */
+export const onForegroundMessage = async (callback) => {
+  try {
+    const messaging = await getMessagingInstance();
+    if (!messaging) return null;
+    return onMessage(messaging, (payload) => {
+      console.log('[FCM] Foreground push received:', payload);
+      if (typeof callback === 'function') {
+        callback(payload);
+      }
+    });
+  } catch (err) {
+    console.warn('[FCM] onForegroundMessage subscription failed:', err);
+    return null;
   }
 };
 

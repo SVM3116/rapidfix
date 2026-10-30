@@ -44,10 +44,17 @@ import {
   Clock,
   Compass,
   CheckCircle2,
-  CircleAlert
+  CircleAlert,
+  Bell,
+  BellRing
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { mechanicAPI, requestAPI } from '../../services/api';
+import {
+  requestNotificationPermission,
+  getFCMToken,
+  onForegroundMessage
+} from '../../services/firebase';
 import {
   getDeviceCoordinates,
   reverseGeocode,
@@ -246,6 +253,60 @@ export default function DashboardPage() {
     });
   };
 
+  // ─── 5b. Push Notification Permission & FCM Token (Day 42 + Day 43) ────────
+  const [notificationPermission, setNotificationPermission] = useState(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      return Notification.permission;
+    }
+    return 'unsupported';
+  });
+  const [isFCMRegistering, setIsFCMRegistering] = useState(false);
+  const [dismissNotificationBanner, setDismissNotificationBanner] = useState(() => {
+    try {
+      return sessionStorage.getItem('rapidfix_dismiss_fcm_banner') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const syncFCMToken = useCallback(async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+
+    try {
+      setIsFCMRegistering(true);
+      const res = await getFCMToken();
+      if (res.success && res.token) {
+        const cached = localStorage.getItem('rapidfix_partner_fcm_token');
+        if (cached !== res.token) {
+          await mechanicAPI.updateFCMToken(res.token);
+          localStorage.setItem('rapidfix_partner_fcm_token', res.token);
+          console.log('[DashboardPage] FCM push token synchronized with MongoDB.');
+        }
+      }
+    } catch (err) {
+      console.warn('[DashboardPage] FCM token synchronization note:', err.message);
+    } finally {
+      setIsFCMRegistering(false);
+    }
+  }, []);
+
+  const handleEnableNotifications = async () => {
+    try {
+      setIsFCMRegistering(true);
+      const permRes = await requestNotificationPermission();
+      setNotificationPermission(permRes.permission);
+
+      if (permRes.permission === 'granted') {
+        await syncFCMToken();
+      }
+    } catch (err) {
+      console.warn('[DashboardPage] Error requesting push permission:', err);
+    } finally {
+      setIsFCMRegistering(false);
+    }
+  };
+
   // ─── 6. Shift Timer with LocalStorage Persistence ─────────────────────────
   useEffect(() => {
     let interval = null;
@@ -389,6 +450,37 @@ export default function DashboardPage() {
     loadDashboardData();
     detectLiveLocation();
   }, [loadDashboardData, detectLiveLocation]);
+
+  // ─── 8b. FCM Push Notification Auto-Sync & Foreground Message Listener ──────
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+      syncFCMToken();
+    }
+  }, [syncFCMToken]);
+
+  useEffect(() => {
+    let unsubscribe = null;
+    let isMounted = true;
+
+    async function attachFCMListener() {
+      unsubscribe = await onForegroundMessage((payload) => {
+        if (!isMounted) return;
+        console.log('[DashboardPage] Foreground FCM message received:', payload);
+        if (payload?.data?.requestId) {
+          loadDashboardData();
+        }
+      });
+    }
+
+    attachFCMListener();
+
+    return () => {
+      isMounted = false;
+      if (typeof unsubscribe === 'function') {
+        unsubscribe();
+      }
+    };
+  }, [loadDashboardData]);
 
   // ─── 9. Real-Time Socket Incoming Dispatch Listeners ───────────────────────
   useEffect(() => {
@@ -905,6 +997,59 @@ export default function DashboardPage() {
             >
               Retry Now
             </button>
+          </div>
+        )}
+
+        {/* ─── Day 43: Push Notification Authorization Banner (RapidFix Theme) ─── */}
+        {notificationPermission === 'default' && !dismissNotificationBanner && (
+          <div style={styles.fcmPromptBanner} role="region" aria-label="Notification Permission Request">
+            <div style={styles.fcmPromptIconCircle}>
+              <Bell size={18} color="#0F172A" />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={styles.fcmPromptHeaderRow}>
+                <span style={styles.fcmPromptTag}>DISPATCH NOTIFICATIONS</span>
+                <span style={styles.fcmPromptLiveDot} />
+              </div>
+              <h3 style={styles.fcmPromptTitle}>Enable Roadside Push Alerts</h3>
+              <p style={styles.fcmPromptText}>
+                Receive instant emergency job requests with high-priority dispatch alerts even when your phone is locked or RapidFix is in the background.
+              </p>
+              <div style={styles.fcmPromptActions}>
+                <button
+                  type="button"
+                  onClick={handleEnableNotifications}
+                  disabled={isFCMRegistering}
+                  style={styles.fcmEnableBtn}
+                >
+                  {isFCMRegistering ? (
+                    <>
+                      <Loader2 size={13} color="#FFFFFF" style={{ animation: 'rfSpin 1s linear infinite' }} />
+                      <span>Enabling...</span>
+                    </>
+                  ) : (
+                    <>
+                      <BellRing size={13} color="#FFFFFF" />
+                      <span>Enable Notifications</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDismissNotificationBanner(true);
+                    try {
+                      sessionStorage.setItem('rapidfix_dismiss_fcm_banner', 'true');
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  style={styles.fcmDismissBtn}
+                >
+                  Not Now
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -1503,6 +1648,93 @@ const styles = {
     fontWeight: '700',
     cursor: 'pointer',
     flexShrink: 0,
+  },
+
+  // Push Notification Prompt Banner (Day 43 - RapidFix Design Language)
+  fcmPromptBanner: {
+    backgroundColor: '#FFFFFF',
+    border: '1.5px solid #E2E8F0',
+    borderRadius: '16px',
+    padding: '14px 16px',
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '12px',
+    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+    marginBottom: '4px',
+  },
+  fcmPromptIconCircle: {
+    width: '36px',
+    height: '36px',
+    borderRadius: '10px',
+    backgroundColor: '#F1F5F9',
+    border: '1px solid #E2E8F0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    marginTop: '2px',
+  },
+  fcmPromptHeaderRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    marginBottom: '2px',
+  },
+  fcmPromptTag: {
+    fontSize: '10px',
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: '0.06em',
+  },
+  fcmPromptLiveDot: {
+    width: '6px',
+    height: '6px',
+    borderRadius: '50%',
+    backgroundColor: '#0F172A',
+  },
+  fcmPromptTitle: {
+    margin: '0 0 3px 0',
+    fontSize: '13px',
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  fcmPromptText: {
+    fontSize: '12px',
+    color: '#64748B',
+    margin: '0 0 12px 0',
+    lineHeight: 1.45,
+  },
+  fcmPromptActions: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    flexWrap: 'wrap',
+  },
+  fcmEnableBtn: {
+    backgroundColor: '#0F172A',
+    color: '#FFFFFF',
+    border: 'none',
+    borderRadius: '10px',
+    padding: '8px 14px',
+    fontSize: '12px',
+    fontWeight: '700',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    cursor: 'pointer',
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.12)',
+    transition: 'background-color 0.15s ease',
+  },
+  fcmDismissBtn: {
+    backgroundColor: '#F8FAFC',
+    color: '#475569',
+    border: '1px solid #E2E8F0',
+    borderRadius: '10px',
+    padding: '8px 14px',
+    fontSize: '12px',
+    fontWeight: '600',
+    cursor: 'pointer',
+    transition: 'background-color 0.15s ease',
   },
 
   // Active Ongoing Job Banner (Day 34)

@@ -178,6 +178,8 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('rapidfix_token');
     localStorage.removeItem('rapidfix_user');
     localStorage.removeItem('rapidfix_active_booking');
+    localStorage.removeItem('rapidfix_partner_fcm_token');
+    sessionStorage.removeItem('rapidfix_dismiss_fcm_banner');
     sessionStorage.removeItem('rapidfix_profile_gate_dismissed');
     sessionStorage.removeItem('rapidfix_location_prompted_once');
     sessionStorage.removeItem('rapidfix_breakdown_draft');

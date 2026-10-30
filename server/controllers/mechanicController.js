@@ -1162,6 +1162,59 @@ const getRouteEta = async (req, res, next) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// UPDATE FCM PUSH NOTIFICATION TOKEN (Day 42 + Day 43)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * PATCH /api/mechanics/fcm-token
+ *
+ * Registers or refreshes the authenticated mechanic's Firebase Cloud Messaging token.
+ * Enables push notifications for incoming breakdown dispatches even when app is backgrounded.
+ */
+const updateFCMToken = async (req, res, next) => {
+  try {
+    const currentUserId = req.user.id || req.user._id;
+    const { fcmToken } = req.body;
+
+    if (!fcmToken || typeof fcmToken !== 'string' || !fcmToken.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'A valid fcmToken string is required.',
+      });
+    }
+
+    const trimmedToken = fcmToken.trim();
+
+    // Verify authenticated user is a mechanic
+    const mechanic = await Mechanic.findById(currentUserId);
+    if (!mechanic) {
+      return res.status(404).json({
+        success: false,
+        message: 'Mechanic account not found.',
+      });
+    }
+
+    // Update FCM token and timestamp
+    mechanic.fcmToken = trimmedToken;
+    mechanic.fcmUpdatedAt = new Date();
+    await mechanic.save();
+
+    logger.info(`[FCM] Updated push token for mechanic ${mechanic.name || mechanic._id} (${trimmedToken.slice(-8)})`);
+
+    return res.status(200).json({
+      success: true,
+      message: 'FCM push notification token updated successfully.',
+      data: {
+        fcmToken: mechanic.fcmToken,
+        fcmUpdatedAt: mechanic.fcmUpdatedAt,
+      },
+    });
+  } catch (error) {
+    logger.error(`[FCM] updateFCMToken error: ${error.message}`);
+    return next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // EXPORT
 // ─────────────────────────────────────────────────────────────────────────────
 module.exports = {
@@ -1173,4 +1226,5 @@ module.exports = {
   getMechanicDashboard,
   getMechanicEarningsLedger,
   getRouteEta,
+  updateFCMToken,
 };

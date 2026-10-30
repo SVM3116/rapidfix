@@ -984,22 +984,22 @@
 
 ### Day 42 — Tuesday, 7 October 2026
 **Focus: Firebase Cloud Messaging (Backend)**
-- [ ] Create server/services/notificationService.js
-- [ ] Implement sendPushNotification(fcmToken, title, body) using Firebase Admin SDK
-- [ ] Store mechanic FCM token in MongoDB when mechanic registers/logs in
-- [ ] Trigger push notification when job is assigned to mechanic
-- [ ] Commit and push
+- [x] Create server/services/notificationService.js
+- [x] Implement sendPushNotification(fcmToken, title, body) using Firebase Admin SDK
+- [x] Store mechanic FCM token in MongoDB when mechanic registers/logs in
+- [x] Trigger push notification when job is assigned to mechanic
+- [x] Commit and push
 
 ---
 
 ### Day 43 — Wednesday, 8 October 2026 *(Guide Review Day)*
 **Focus: Firebase Cloud Messaging (Frontend)**
-- [ ] Request notification permission from mechanic on login
-- [ ] Get FCM token from Firebase SDK
-- [ ] Send FCM token to backend (PATCH /api/mechanics/fcm-token)
-- [ ] Handle incoming push notification when app is in background
-- [ ] Test: job assigned → mechanic receives push notification on device
-- [ ] Commit and push
+- [x] Request notification permission from mechanic on login
+- [x] Get FCM token from Firebase SDK
+- [x] Send FCM token to backend (PATCH /api/mechanics/fcm-token)
+- [x] Handle incoming push notification when app is in background
+- [x] Test: job assigned → mechanic receives push notification on device
+- [x] Commit and push
 
 ---
 

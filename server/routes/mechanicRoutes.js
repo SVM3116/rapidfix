@@ -39,7 +39,7 @@ const express = require('express');
 const router = express.Router();
 
 // Import middleware
-const { protect } = require('../middleware/authMiddleware');
+const { protect, authorize } = require('../middleware/authMiddleware');
 const { uploadMechanicDocs } = require('../middleware/uploadMiddleware');
 const {
   validateNearbyQuery,
@@ -59,6 +59,7 @@ const {
   getMechanicDashboard,
   getMechanicEarningsLedger,
   getRouteEta,
+  updateFCMToken,
 } = require('../controllers/mechanicController');
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -151,6 +152,15 @@ router.patch('/location', protect, validateMechanicLocation, updateLocation);
  * Enforces admin verification check before allowing a mechanic to go online.
  */
 router.patch('/status', protect, validateMechanicStatus, updateStatus);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ROUTE: PATCH /api/mechanics/fcm-token (Day 42 + Day 43)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Update FCM push notification token for authenticated mechanic partner.
+ * Enables push alerts for incoming roadside dispatch requests.
+ */
+router.patch('/fcm-token', protect, authorize('mechanic'), updateFCMToken);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ROUTE: GET /api/mechanics/dashboard (Day 23)

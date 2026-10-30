@@ -573,10 +573,17 @@ const MechanicSchema = new mongoose.Schema(
 
     fcmToken: {
       type: String,
+      default: null,
+      trim: true,
       // Firebase Cloud Messaging token — for push notifications
       // When a new service request arrives, we send a push notification
       // to this token: "New request near you — 2km away, flat tire"
       // Updated every time mechanic opens the app (tokens can change)
+    },
+
+    fcmUpdatedAt: {
+      type: Date,
+      default: null,
     },
 
     // ── SECTION 6: MECHANIC'S OWN VEHICLE(S) ──────────────────────────────────

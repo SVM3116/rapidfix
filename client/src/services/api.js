@@ -694,7 +694,19 @@ export const mechanicAPI = {
       }
       throw err;
     }
-  }
+  },
+
+  /**
+   * Registers or updates the mechanic's Firebase Cloud Messaging push token in MongoDB.
+   * Required for Day 42 & Day 43 push notifications.
+   *
+   * @param {string} fcmToken - Device registration token from Firebase Web SDK
+   * @returns {Promise<{success: boolean, message: string, data?: Object}>}
+   */
+  updateFCMToken: async (fcmToken) => {
+    const res = await api.patch('/mechanics/fcm-token', { fcmToken });
+    return res.data;
+  },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -38,6 +38,8 @@ const ServiceRequest = require('../models/ServiceRequest');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const trustScoreService = require('../services/trustScoreService');
+const notificationService = require('../services/notificationService');
+const logger = require('../config/logger');
 const {
   calculateFinancialBreakdown,
   calculateEstimatedFare,
@@ -416,8 +418,53 @@ const createRequest = async (req, res, next) => {
     }
 
     // ── Step 7b: Real-Time Mechanic Dispatch (Socket.IO + FCM Push) ────────
-    // Real-time dispatch is delivered via Socket.IO room broadcast (and FCM push).
-    // Mechanics receive live job card alerts instantly on their dashboard screens.
+    // Real-time dispatch is delivered via Socket.IO room broadcast and Firebase Cloud Messaging (FCM).
+    // Mechanics receive native push notifications on their devices even when RapidFix is running in the background.
+    try {
+      const mechanicsWithTokens = nearbyMechanics.filter(
+        (m) => m && m.fcmToken && typeof m.fcmToken === 'string' && m.fcmToken.trim().length > 0
+      );
+
+      if (mechanicsWithTokens.length > 0) {
+        const pushTitle = targetedMechanic
+          ? 'RapidFix: New Roadside Job Assigned'
+          : 'RapidFix: New Roadside Assistance Request';
+        const locationSummary = savedRequest.userLocation?.address || 'nearby location';
+        const issueLabel = (savedRequest.issueType || 'roadside breakdown').replace(/_/g, ' ');
+        const pushBody = `New ${issueLabel} request at ${locationSummary}. Tap to view job card.`;
+
+        const pushData = {
+          requestId: String(savedRequest._id),
+          issueType: String(savedRequest.issueType || ''),
+          urgencyLevel: String(savedRequest.urgencyLevel || 'medium'),
+          click_action: '/mechanic/dashboard',
+          link: '/mechanic/dashboard',
+        };
+
+        if (mechanicsWithTokens.length === 1) {
+          notificationService.sendPushNotification(
+            mechanicsWithTokens[0].fcmToken,
+            pushTitle,
+            pushBody,
+            pushData
+          ).catch((pushErr) => {
+            logger.warn(`[createRequest] Push dispatch error: ${pushErr.message}`);
+          });
+        } else {
+          const tokens = mechanicsWithTokens.map((m) => m.fcmToken.trim());
+          notificationService.sendMulticastNotification(
+            tokens,
+            pushTitle,
+            pushBody,
+            pushData
+          ).catch((pushErr) => {
+            logger.warn(`[createRequest] Multicast push dispatch error: ${pushErr.message}`);
+          });
+        }
+      }
+    } catch (fcmErr) {
+      logger.warn(`[createRequest] FCM dispatch caught error: ${fcmErr.message}`);
+    }
 
     // ── Step 8: Return created request response ───────────────────────────
     res.status(201).json({

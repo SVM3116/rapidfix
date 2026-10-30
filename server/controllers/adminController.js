@@ -40,6 +40,7 @@ const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const ServiceRequest = require('../models/ServiceRequest');
 const TrustScore = require('../models/TrustScore');
+const notificationService = require('../services/notificationService');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONTROLLER 1: getPendingMechanics
@@ -1003,6 +1004,23 @@ const reassignDispatch = async (req, res, next) => {
           isReassignment: true,
           message: 'Emergency Dispatch Reassigned to You by Operations HQ',
         });
+
+        // Trigger FCM push notification to reassigned mechanic if token present
+        if (targetMechanic && targetMechanic.fcmToken) {
+          notificationService.sendPushNotification(
+            targetMechanic.fcmToken,
+            'RapidFix: Emergency Reassignment',
+            `Dispatch #${String(id).slice(-6)} has been reassigned to you by Operations HQ. Tap to view details.`,
+            {
+              requestId: String(id),
+              type: 'dispatch_reassigned',
+              click_action: '/mechanic/dashboard',
+              link: '/mechanic/dashboard',
+            }
+          ).catch((pushErr) => {
+            console.warn('[reassignDispatch] Push notification delivery notice:', pushErr.message);
+          });
+        }
 
         // Notify previous mechanic on private channel
         if (previousMechanicId) {

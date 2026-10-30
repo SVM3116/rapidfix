@@ -5395,3 +5395,54 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
 - **Client Code Hygiene**: `npm --prefix client run lint` passed with **0 errors** (167 warnings).
 - **Client Production Build**: `npm --prefix client run build` passed in **398ms** with **0 errors**; 58 precache assets generated.
 - **Hardware Device Testing Status**: Physical hardware verification on real iOS and Android devices for native SMS composer intent launch and cellular telephony remains PENDING physical hardware testing; automated CDP browser simulations and URI protocol contract suites have verified software functionality.
+
+
+---
+
+### 17. Day 42 & Day 43 — Firebase Cloud Messaging (FCM) & Push Notification Integration (30 October 2026)
+
+#### Architectural Implementation:
+1. **Day 42: Backend Push Notification Engine (`server/services/notificationService.js`, `server/models/Mechanic.js`, `server/controllers/mechanicController.js`, `server/routes/mechanicRoutes.js`)**:
+   - Built production-grade `server/services/notificationService.js` interfacing with `firebase-admin/messaging` (v14):
+     - `sendPushNotification(fcmToken, title, body, data)`: Sends high-priority push notifications with WebPush action tags, renotify, vibrate patterns, and custom click actions.
+     - `sendMulticastNotification(fcmTokens, title, body, data)`: Batched multicast push notifications to multiple mechanics.
+     - Fault-tolerant error handling: Catches token invalidation errors (`messaging/registration-token-not-registered`, `messaging/invalid-registration-token`) and automatically cleans up stale tokens in MongoDB without crashing the parent dispatch lifecycle.
+   - Extended `server/models/Mechanic.js` schema with `fcmToken: { type: String, default: null, trim: true }` and `fcmUpdatedAt: { type: Date, default: null }`.
+   - Created authenticated `PATCH /api/mechanics/fcm-token` endpoint in `mechanicRoutes.js` and `mechanicController.js`:
+     - Protected by JWT authentication and strict `authorize('mechanic')` role guard.
+     - Persists token and updates `fcmUpdatedAt` timestamp.
+   - Authoritative job dispatch integration in `server/controllers/requestController.js`:
+     - Triggers push notifications on `createRequest()` for targeted mechanic dispatches and broadcast dispatches to nearby mechanics.
+   - Authoritative reassignment integration in `server/controllers/adminController.js`:
+     - Triggers push notifications in `reassignDispatch()` when operations HQ reassigns an incident.
+
+2. **Day 43: Frontend Firebase Web SDK & Service Worker Integration (`client/src/services/firebase.js`, `client/src/services/api.js`, `client/public/firebase-messaging-sw.js`, `client/src/pages/mechanic/DashboardPage.jsx`, `client/src/context/AuthContext.jsx`, `client/vite.config.js`)**:
+   - Extended `client/src/services/firebase.js` with modular Firebase Web SDK v12 messaging utilities:
+     - `isMessagingSupported()`: Guard against unsupported browsers, incognito, and non-HTTPS.
+     - `getMessagingInstance()`: Cached instance retriever.
+     - `requestNotificationPermission()`: Browser permission request.
+     - `getFCMToken(serviceWorkerRegistration)`: Device registration token retriever.
+     - `onForegroundMessage(callback)`: Foreground push message listener.
+   - Created dedicated `client/public/firebase-messaging-sw.js` background service worker:
+     - Imports Firebase v10 compat scripts in service worker scope.
+     - Handles `messaging.onBackgroundMessage` with OS-level notification display.
+     - Handles `notificationclick` event with tab matching, focusing, and navigation to `/mechanic/dashboard`.
+   - Updated `client/vite.config.js` to exclude `firebase-messaging-sw.js` from Workbox precache to avoid precaching conflicts.
+   - Updated `client/src/services/api.js`:
+     - Added `mechanicAPI.updateFCMToken(fcmToken)`.
+   - Integrated non-intrusive permission request & token auto-sync in `client/src/pages/mechanic/DashboardPage.jsx`:
+     - Auto-syncs FCM token on mount if permission is already granted.
+     - Displays RapidFix-themed dispatch alert banner if permission is default, with 'Enable Notifications' and 'Not Now' options.
+     - Listens for foreground push messages and triggers real-time dashboard refresh.
+   - Updated `AuthContext.jsx` to purge cached FCM tokens from `localStorage` on `logout()`.
+
+#### Verification Metrics:
+- **Backend Service Unit Test**: `sendPushNotification` and `sendMulticastNotification` verified; invalid token rejection and error handling verified without server disruption.
+- **REST API Endpoint Security Test**:
+  - `PATCH /api/mechanics/fcm-token` without auth -> HTTP 401 Unauthorized (Verified).
+  - `PATCH /api/mechanics/fcm-token` with customer token -> HTTP 403 Forbidden (Verified).
+  - `PATCH /api/mechanics/fcm-token` with empty token -> HTTP 400 Bad Request (Verified).
+  - `PATCH /api/mechanics/fcm-token` with valid mechanic token -> HTTP 200 OK + MongoDB verified (Verified).
+- **Booking Dispatch Trigger Test**: Customer booking created targeting verified mechanic -> 201 Created -> FCM push notification triggered and executed cleanly without errors.
+- **Client Code Hygiene**: `npm --prefix client run lint` passed with **0 errors** (167 warnings, exactly matching baseline).
+- **Client Production Build**: `npm --prefix client run build` passed in **413ms** with **0 errors**; 58 precache assets generated.
