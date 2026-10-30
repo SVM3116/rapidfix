@@ -50,6 +50,7 @@ import {
   Car,
   Bike,
   Loader2,
+  WifiOff,
 } from 'lucide-react';
 import { useLocation as useLocationContext } from '../../context/LocationContext';
 import { mechanicAPI, requestAPI, authAPI } from '../../services/api';
@@ -146,6 +147,9 @@ export default function RadarPage() {
   const [isLocating, setIsLocating] = useState(false);
   const [isScanning, setIsScanning] = useState(true);
   const [isBooking, setIsBooking] = useState(false);
+  const [isOfflineCached, setIsOfflineCached] = useState(false);
+  const [cachedAtTime, setCachedAtTime] = useState(null);
+  const [cachedProximityKm, setCachedProximityKm] = useState(null);
   const [locationError, setLocationError] = useState(null);
   const [mapError, setMapError] = useState(null);
   const [bookingError, setBookingError] = useState(null);
@@ -245,6 +249,7 @@ export default function RadarPage() {
       // 3. 3-Second Heartbeat Polling Fallback (100% guarantee across mobile networks)
       pollInterval = setInterval(async () => {
         if (!isMounted) return;
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
         try {
           const res = await requestAPI.getRequestById(targetRequestId);
           const reqDoc = res.request || res.data?.request || res.data;
@@ -270,6 +275,7 @@ export default function RadarPage() {
         leaveRequestRoom(targetRequestId);
       };
     } else {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       // If no requestId in state or localStorage, check active ongoing request from backend
       requestAPI.getActiveRequest()
         .then((res) => {
@@ -331,6 +337,7 @@ export default function RadarPage() {
   // Load customer vehicles from database
   useEffect(() => {
     let isMounted = true;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     authAPI.getSavedVehicles()
       .then((res) => {
         if (isMounted && res.success && Array.isArray(res.vehicles)) {
@@ -347,6 +354,7 @@ export default function RadarPage() {
     const incomingReqId = incomingState.requestId;
 
     const fetchRequestFromDB = async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       try {
         if (incomingReqId && !String(incomingReqId).startsWith('offline_')) {
           const res = await requestAPI.getRequestById(incomingReqId);
@@ -390,12 +398,21 @@ export default function RadarPage() {
       const res = await mechanicAPI.getNearbyMechanics(targetLat, targetLng, 50);
       if (res && res.success && Array.isArray(res.mechanics)) {
         setMechanics(res.mechanics);
+        setIsOfflineCached(Boolean(res.fromCache));
+        setCachedAtTime(res.cachedAt || null);
+        setCachedProximityKm(res.proximityKm != null ? res.proximityKm : null);
       } else {
         setMechanics([]);
+        setIsOfflineCached(false);
+        setCachedAtTime(null);
+        setCachedProximityKm(null);
       }
     } catch (err) {
       console.error('[RadarPage] Error discovering nearby mechanics:', err);
       setMechanics([]);
+      setIsOfflineCached(false);
+      setCachedAtTime(null);
+      setCachedProximityKm(null);
     } finally {
       // Ensure smooth, visible scan sweep (minimum 2.2 seconds) so user experiences the radar action
       const elapsed = Date.now() - startTime;
@@ -413,9 +430,27 @@ export default function RadarPage() {
     }
   }, [coords, fetchNearbyMechanics]);
 
+  // Auto-refresh when device reconnects to internet
+  useEffect(() => {
+    const handleOnline = () => {
+      if (coords?.latitude && coords?.longitude) {
+        fetchNearbyMechanics(coords.latitude, coords.longitude);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [coords, fetchNearbyMechanics]);
+
   // ── Step 3: Initialize Google Map Instance ────────────────────────────────
   useEffect(() => {
     if (!mapContainerRef.current || !coords?.latitude || !coords?.longitude) return;
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setMapError('Offline mode active. Interactive vector fallback active.');
+      return;
+    }
 
     let isCancelled = false;
 
@@ -611,6 +646,11 @@ export default function RadarPage() {
   const handleDirectBooking = async (targetMechanic) => {
     if (!targetMechanic) return;
     if (isBooking) return;
+
+    if (!navigator.onLine || isOfflineCached) {
+      setBookingError('Active internet connection required to dispatch a live technician. You are currently viewing cached directory data.');
+      return;
+    }
 
     setIsBooking(true);
     setBookingError(null);
@@ -903,6 +943,71 @@ export default function RadarPage() {
         </div>
 
         {/* ── Status Alerts & Error Banners ─────────────────────────────────── */}
+        {/* ── Day 40: Stale / Offline Cached Notice ────────────────────────── */}
+        {isOfflineCached && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.625rem",
+              backgroundColor: "#FEF3C7",
+              border: "1px solid #FDE68A",
+              color: "#78350F",
+              padding: "0.625rem 0.875rem",
+              borderRadius: "var(--radius-lg, 12px)",
+              fontSize: "0.8125rem",
+              fontWeight: 600,
+              marginBottom: "0.875rem",
+            }}
+          >
+            <AlertTriangle size={18} color="#D97706" style={{ flexShrink: 0 }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flexWrap: "wrap" }}>
+                <span>Showing cached mechanic directory</span>
+                {cachedAtTime && (
+                  <span style={{ fontSize: "0.725rem", fontWeight: 500, color: "#92400E" }}>
+                    • Saved {new Date(cachedAtTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                )}
+                {cachedProximityKm != null && cachedProximityKm > 0 && (
+                  <span style={{ fontSize: "0.725rem", fontWeight: 500, color: "#92400E" }}>
+                    (~{cachedProximityKm}km from cached area)
+                  </span>
+                )}
+              </div>
+              <p style={{ margin: "2px 0 0", fontSize: "0.725rem", fontWeight: 500, color: "#92400E" }}>
+                Live availability and bookings paused while offline. Reconnect to dispatch.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* ── Empty State (No Mechanics Found / Offline with no cache) ───── */}
+        {!selectedMechanic && mechanics.length === 0 && !isScanning && (
+          <div style={{
+            marginTop: '1.25rem',
+            padding: '1.5rem 1rem',
+            textAlign: 'center',
+            backgroundColor: '#F8FAFC',
+            border: '1px dashed #CBD5E1',
+            borderRadius: 'var(--radius-xl, 16px)',
+          }}>
+            <WifiOff size={28} color="#64748B" style={{ margin: '0 auto 0.5rem auto', display: 'block' }} />
+            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0F172A', margin: '0 0 0.25rem' }}>
+              {typeof navigator !== 'undefined' && !navigator.onLine
+                ? 'No Cached Mechanics for this Location'
+                : 'No Verified Mechanics in Range'}
+            </h3>
+            <p style={{ fontSize: '0.8rem', color: '#64748B', margin: 0 }}>
+              {typeof navigator !== 'undefined' && !navigator.onLine
+                ? 'Connect to the internet to scan for real-time roadside assistance.'
+                : 'Try expanding your search radius or re-scanning in a few moments.'}
+            </p>
+          </div>
+        )}
+
         {locationError && (
           <div style={styles.alertError}>
             <AlertCircle size={18} color="#DC2626" style={{ flexShrink: 0 }} />
@@ -981,9 +1086,13 @@ export default function RadarPage() {
             <span style={styles.scanDot} />
             <span style={styles.scanText}>
               {isScanning
-                ? 'Scanning 5 km radius for certified mechanics...'
+                ? 'Scanning 50 km radius for certified mechanics...'
+                : isOfflineCached
+                ? `${mechanics.length} Cached Mechanic${mechanics.length === 1 ? '' : 's'} (Offline)`
                 : mechanics.length === 0
-                ? 'Searching certified mechanics nearby...'
+                ? (typeof navigator !== 'undefined' && !navigator.onLine
+                    ? 'No cached mechanics found for this area (Offline)'
+                    : 'No certified mechanics currently active nearby')
                 : `${mechanics.length} Verified Mechanic${mechanics.length === 1 ? '' : 's'} Found • Tap pin to book`}
             </span>
           </div>
@@ -1210,10 +1319,15 @@ export default function RadarPage() {
               <div style={styles.bookingActionRow}>
                 <button
                   onClick={() => handleDirectBooking(selectedMechanic)}
-                  disabled={isBooking}
-                  style={styles.directBookBtn}
+                  disabled={isBooking || isOfflineCached}
+                  style={{
+                    ...styles.directBookBtn,
+                    ...(isOfflineCached ? { backgroundColor: '#94A3B8', cursor: 'not-allowed', boxShadow: 'none' } : {}),
+                  }}
                 >
-                  {isBooking ? (
+                  {isOfflineCached ? (
+                    <span>Online Connection Required to Book</span>
+                  ) : isBooking ? (
                     <>
                       <Loader2 size={18} className="animate-spin" />
                       <span>Targeting {selectedMechanic.name}...</span>
@@ -1268,6 +1382,20 @@ export default function RadarPage() {
                         <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0F172A' }}>
                           {mech.name}
                         </span>
+                        {(isOfflineCached || mech.isCached) && (
+                          <span style={{
+                            fontSize: '0.625rem',
+                            fontWeight: 700,
+                            backgroundColor: '#FEF3C7',
+                            color: '#92400E',
+                            padding: '1px 6px',
+                            borderRadius: '4px',
+                            letterSpacing: '0.02em',
+                            textTransform: 'uppercase',
+                          }}>
+                            Cached
+                          </span>
+                        )}
                       </div>
                       <span style={{ ...styles.trustScorePill, backgroundColor: trust.bgColor, color: trust.color }}>
                         {trust.displayScore} ★
@@ -1291,7 +1419,7 @@ export default function RadarPage() {
           </div>
         )}
 
-      </div>
+        </div>
     </div>
   );
 }

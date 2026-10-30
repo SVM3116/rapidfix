@@ -46,6 +46,7 @@
  */
 
 import axios from 'axios';
+import { saveNearbyMechanicsCache, getNearbyMechanicsCache } from './offline';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. BASE AXIOS INSTANCE CONFIGURATION
@@ -596,18 +597,58 @@ export const mechanicAPI = {
   /**
    * Retrieves certified nearby mechanics within radial distance (e.g. 5 km).
    * Calls GET /api/mechanics/nearby?lat=...&lng=...&radius=...
+   * Caches results into IndexedDB and falls back to IndexedDB when offline.
    *
    * @param {number} lat - Latitude
    * @param {number} lng - Longitude
    * @param {number} [radius=5] - Search radius in km (default 5km)
    * @param {string|null} [skill=null] - Optional skill filter
-   * @returns {Promise<{success: boolean, count: number, searchRadius: number, mechanics: Array}>}
+   * @returns {Promise<{success: boolean, count: number, searchRadius: number, mechanics: Array, fromCache?: boolean, cachedAt?: number, proximityKm?: number}>}
    */
   getNearbyMechanics: async (lat, lng, radius = 5, skill = null) => {
-    let url = `/mechanics/nearby?lat=${lat}&lng=${lng}&radius=${radius}`;
-    if (skill) url += `&skill=${encodeURIComponent(skill)}`;
-    const res = await api.get(url);
-    return res.data;
+    try {
+      let url = `/mechanics/nearby?lat=${lat}&lng=${lng}&radius=${radius}`;
+      if (skill) url += `&skill=${encodeURIComponent(skill)}`;
+      const res = await api.get(url);
+      if (res.data && res.data.success && Array.isArray(res.data.mechanics)) {
+        saveNearbyMechanicsCache(lat, lng, radius, res.data.mechanics, skill).catch((err) => {
+          console.warn('[mechanicAPI] Background IndexedDB cache write failed:', err);
+        });
+      }
+      return { ...res.data, fromCache: false };
+    } catch (err) {
+      // Only fall back to IndexedDB for genuine network/connectivity failures.
+      // NEVER mask HTTP responses (401 Unauthorized, 403 Forbidden, 400 Bad Request, 404, 429, 500).
+      const hasHttpResponse = Boolean(err.response);
+      const isNetworkFailure = !hasHttpResponse && (
+        (typeof navigator !== 'undefined' && !navigator.onLine) ||
+        err.code === 'ERR_NETWORK' ||
+        err.code === 'ECONNABORTED' ||
+        err.message === 'Network Error' ||
+        (err.request && !err.response)
+      );
+
+      if (isNetworkFailure) {
+        try {
+          const cached = await getNearbyMechanicsCache(lat, lng, radius, skill);
+          if (cached && Array.isArray(cached.mechanics) && cached.mechanics.length > 0) {
+            return {
+              success: true,
+              mechanics: cached.mechanics,
+              count: cached.mechanics.length,
+              searchRadius: radius,
+              unit: 'km',
+              fromCache: true,
+              cachedAt: cached.cachedAt,
+              proximityKm: cached.proximityKm || 0,
+            };
+          }
+        } catch (cacheErr) {
+          console.warn('[mechanicAPI] IndexedDB read fallback failed:', cacheErr);
+        }
+      }
+      throw err;
+    }
   }
 };
 

@@ -37,6 +37,10 @@ export const loadGoogleMaps = () => {
 
   if (googleMapsPromise) return googleMapsPromise;
 
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return Promise.reject(new Error('Google Maps script unavailable offline'));
+  }
+
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_KEY || import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
   if (!apiKey) {

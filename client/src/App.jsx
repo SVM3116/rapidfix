@@ -213,6 +213,10 @@ export default function App() {
                 }
               />
               <Route
+                path="/radar"
+                element={<Navigate to="/request/radar" replace />}
+              />
+              <Route
                 path="/tracking/:id"
                 element={
                   <ProtectedRoute allowedRoles={['customer', 'user']}>

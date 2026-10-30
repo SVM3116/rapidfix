@@ -80,6 +80,7 @@ export default defineConfig({
         globIgnores: ['**/node_modules/**/*', 'sw.js', 'workbox-*.js'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: '/index.html',
+        navigateFallbackAllowlist: [/^(?!\/__).*/],
         navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/, /^\/uploads/],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
@@ -150,6 +151,17 @@ export default defineConfig({
   },
   server: {
     port: 8080,
+    strictPort: true,
+    host: true,
+    proxy: {
+      '/uploads': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+    },
+  },
+  preview: {
+    port: 4173,
     strictPort: true,
     host: true,
     proxy: {

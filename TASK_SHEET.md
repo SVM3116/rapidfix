@@ -958,11 +958,11 @@
 
 ### Day 40 — Friday, 3 October 2026
 **Focus: IndexedDB Offline Caching (idb)**
-- [ ] Create client/src/services/offline.js
-- [ ] Store nearby mechanic list in IndexedDB after each fetch
-- [ ] Load from IndexedDB when offline (fallback from API call)
-- [ ] Test: go offline → refresh → mechanic list still shows
-- [ ] Commit and push
+- [x] Create client/src/services/offline.js
+- [x] Store nearby mechanic list in IndexedDB after each fetch
+- [x] Load from IndexedDB when offline (fallback from API call)
+- [x] Test: go offline → refresh → mechanic list still shows
+- [x] Commit and push
 
 ---
 
@@ -1177,12 +1177,12 @@
 | Sprint 4 — Maps & Tracking | Days 28–37 | 10/10 Complete (Days 28, 29, 30, 31, 32, 33, 34, 35, 36, 37) |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 2/8 Complete (Days 38, 39) |
 | Sprint 6 — Testing & Deployment | Days 46–61 | 0/16 Complete |
-| **Total** | **61 working days** | **38/61 Complete (62.3%)** |
+| **Total** | **61 working days** | **39/61 Complete (63.9%)** |
 
 ---
 
-*Last updated: 29 October 2026 — Sprint 5 / Day 39 Complete: Service Worker & App Shell Caching verified*
-*Next session: Sprint 5 / Day 40 — IndexedDB Offline Caching (idb)*
+*Last updated: 29 October 2026 — Sprint 5 / Day 40 Complete: IndexedDB Offline Caching verified in browser*
+*Next session: Sprint 5 / Day 41 — Emergency SOS Feature*
 
 
 

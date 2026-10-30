@@ -144,7 +144,7 @@ export const connectSocket = (tokenOverride = null) => {
     reconnectionDelay: 1000,
     reconnectionDelayMax: 5000,
     timeout: 10000,
-    autoConnect: true,
+    autoConnect: typeof navigator === 'undefined' ? true : navigator.onLine,
   });
 
   // ── Connection Lifecycle Listeners ─────────────────────────────────────────
@@ -506,3 +506,22 @@ export default {
   subscribeToConnectionStatus,
   isSocketConnected,
 };
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('offline', () => {
+    if (socketInstance) {
+      try {
+        socketInstance.disconnect();
+      } catch {}
+    }
+    notifyConnectionStatus('disconnected', { reason: 'network_offline' });
+  });
+
+  window.addEventListener('online', () => {
+    if (socketInstance && currentToken) {
+      try {
+        socketInstance.connect();
+      } catch {}
+    }
+  });
+}

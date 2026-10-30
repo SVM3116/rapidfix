@@ -4992,6 +4992,17 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
      - Record `#8943BB` (`6ae2dd79dc9cd1a6dd8943bb`): `make: "Toyota", model: ""` (no "Toyota Bike").
      - Cleaned generic category duplicates across all previous test dispatches.
 
+#### Live Browser Verification (30 October 2026):
+- **Offline Full Page Reload**: Verified at `http://localhost:4173/request/radar` with Chrome DevTools Network throttling set to **Offline** and Disable Cache unchecked.
+- **Service Worker Intercept**: Workbox service worker (`dist/sw.js`) successfully intercepted the navigation route and served `index.html` + 55 precached assets (scripts, fonts, icons) with HTTP 200 via `(ServiceWorker)`.
+- **IndexedDB Fallback**: `rapidfix_offline_db` store `nearby_mechanics` supplied cached records for `geo_15.78_74.47_r50`.
+- **UI Indicators**:
+  - Global amber offline banner rendered: `⚡ You are offline — showing cached data`.
+  - Amber notice displayed: `Showing cached mechanic directory • Saved 10:55 AM • Live availability and bookings paused while offline. Reconnect to dispatch.`
+  - Radar status pill: `● 1 Cached Mechanic (Offline)`.
+  - Discovered partner list displays verified technician **MANOJ KUMAR V** with amber `[CACHED]` badge.
+  - Zero WebSocket reconnection loops or console spamming during offline state.
+
 #### Verification Metrics:
 - **Client Production Build**: `npm --prefix client run build` completed in **407ms** with **0 errors**.
 - **Client Code Hygiene**: `npm --prefix client run lint` passed with **0 errors** (166 non-blocking warnings).
@@ -5250,3 +5261,38 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
 - **Sprint 5 Progress:** 2/8 Complete (Days 38 and 39 finished).
 - **Overall Roadmap Progress:** 38/61 Working Days Complete (62.3%).
 - **Next Milestone:** Sprint 5 / Day 40 — IndexedDB Offline Caching (idb).
+
+---
+
+### 14. Day 40 — IndexedDB Offline Caching for Nearby Mechanics (29 October 2026)
+
+#### Architectural Implementation:
+1. **Dedicated IndexedDB Storage Layer (`client/src/services/offline.js`)**:
+   - Initialized IndexedDB database `rapidfix_offline_db` (version 1) using the Promise-based `idb` library.
+   - Created object store `nearby_mechanics` with key path `queryKey` and index `by_timestamp` on the `timestamp` property.
+   - Implemented normalized spatial query keys: `geo_${lat.toFixed(2)}_${lng.toFixed(2)}_r${radius}${skill}` matching coordinates to ~1.1 km granularity.
+   - Implemented strict data sanitization (`sanitizeMechanicForCache`) complying with Strict Rule 7: purges sensitive security tokens, bank accounts, passwords, and KYC documents, retaining only UI-relevant fields (`_id`, `name`, `phone`, `shopName`, `skills`, `experienceYears`, `languagesSpoken`, `coordinates`, `currentLocation`, `trustScore`, `profilePhoto`, `verificationStatus`, `isVerified`, `isCached: true`).
+   - Implemented spatial query-context validation in `getNearbyMechanicsCache`:
+     - Checks for exact normalized query key match.
+     - Implements 10 km spatial proximity fallback scanning cached records to avoid displaying cross-region mechanics.
+   - Wrapped database interactions with graceful SSR/environment guards (`typeof indexedDB === 'undefined'`) and non-blocking error handling (`storage errors never disrupt live online application`).
+2. **Resilient API Integration (`client/src/services/api.js`)**:
+   - Wired `saveNearbyMechanicsCache` into `mechanicAPI.getNearbyMechanics`: asynchronously caches successful responses without blocking response dispatch.
+   - Built offline fallback handling: when network error (`ERR_NETWORK`, `ECONNABORTED`, or `!navigator.onLine`) occurs, reads from IndexedDB and returns `{ success: true, count, mechanics, fromCache: true, cachedAt, proximityKm }`.
+3. **Customer Radar UI Stale-Data Indicator & Safety Guard (`client/src/pages/customer/RadarPage.jsx`)**:
+   - Added state tracking for cached responses (`isOfflineCached`, `cachedAtTime`, `cachedProximityKm`).
+   - Rendered prominent amber stale-data advisory banner: `"Showing cached mechanic directory • Saved [time] • Live availability and bookings paused while offline. Reconnect to dispatch."`
+   - Added `[CACHED]` badges on mechanic cards in the discovery scroll list.
+   - Enforced zero-trust offline booking boundary: disabled the bottom sheet "Book Directly" action button with label `"Online Connection Required to Book"` while offline, preventing unauthoritative client-side dispatches.
+   - Added reactive `window.addEventListener('online')` handler to auto-refresh live mechanic radar immediately when internet connectivity recovers.
+
+#### Verification Metrics:
+- **Client Production Build**: `npm --prefix client run build` completed in **397ms** with **0 errors**.
+- **Client Code Hygiene**: `npm --prefix client run lint` passed with **0 errors** (166 non-blocking warnings).
+- **Backend Geospatial API**: `GET /api/mechanics/nearby?lat=15.7766&lng=74.4664&radius=50` returns HTTP 200 with certified technician in Belagavi region.
+- **Precache Assets**: 55 compiled assets (5847.94 KiB) precached in Workbox service worker.
+
+#### Milestone Status:
+- **Sprint 5 Progress:** 3/8 Complete (Days 38, 39, and 40 finished).
+- **Overall Roadmap Progress:** 39/61 Working Days Complete (63.9%).
+- **Next Milestone:** Sprint 5 / Day 41 — Emergency SOS Feature (offline SMS with GPS coordinates & emergency cards).

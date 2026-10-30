@@ -68,6 +68,7 @@ export const LocationProvider = ({ children }) => {
   // Fetch saved addresses when user is authenticated
   const fetchSavedAddresses = useCallback(async () => {
     if (!isAuthenticated || user?.role === 'mechanic') return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     setLoadingAddresses(true);
     try {
       const res = await authAPI.getSavedAddresses();

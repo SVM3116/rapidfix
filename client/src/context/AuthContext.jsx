@@ -102,8 +102,9 @@ export const AuthProvider = ({ children }) => {
            * Even though localStorage had data, check with the backend
            * to ensure the user wasn't banned, deleted, or role-modified.
            */
-          try {
-            const profileRes = await authAPI.getMe();
+          if (typeof navigator === 'undefined' || navigator.onLine) {
+            try {
+              const profileRes = await authAPI.getMe();
             const fetchedUser = profileRes.user || profileRes.data;
             if (profileRes.success && fetchedUser) {
               setUser(fetchedUser);
@@ -113,6 +114,7 @@ export const AuthProvider = ({ children }) => {
           } catch {
             // If server is unreachable (offline roadside), retain cached credentials
             console.warn('Silent auth validation offline. Using cached session.');
+          }
           }
         }
       } catch (err) {
