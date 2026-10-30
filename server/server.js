@@ -123,6 +123,11 @@ app.use('/api/requests', require('./routes/requestRoutes'));
 // All routes inside adminRoutes.js are prefixed with /api/admin
 app.use('/api/admin', require('./routes/adminRoutes'));
 
+// ── Emergency SOS Routes (Day 41) ────────────────────────────────────────────
+// All routes inside emergencyRoutes.js are prefixed with /api/emergency
+// Example: router.get('/contacts') → becomes GET /api/emergency/contacts
+app.use('/api/emergency', require('./routes/emergencyRoutes'));
+
 // ─── 404 & Error Handlers (must be last) ────────────────────────────────────
 app.use(notFound);       // Catches any undefined route
 app.use(errorHandler);   // Handles all errors passed via next(err)

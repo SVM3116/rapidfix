@@ -5295,4 +5295,103 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
 #### Milestone Status:
 - **Sprint 5 Progress:** 3/8 Complete (Days 38, 39, and 40 finished).
 - **Overall Roadmap Progress:** 39/61 Working Days Complete (63.9%).
-- **Next Milestone:** Sprint 5 / Day 41 — Emergency SOS Feature (offline SMS with GPS coordinates & emergency cards).
+- **Next Milestone:** Sprint 5 / Day 42 — Firebase Cloud Messaging (Backend push notifications).
+
+
+---
+
+### 15. Day 41 — Emergency SOS Feature (30 October 2026)
+
+#### Architectural Implementation:
+1. **Database & Backend Emergency Contacts Authority (`server/models/EmergencyContact.js`, `server/controllers/emergencyController.js`, `server/routes/emergencyRoutes.js`)**:
+   - Created `EmergencyContact` Mongoose schema capturing official emergency services, contact numbers, SMS numbers, icons, priority, and badges.
+   - Built `GET /api/emergency/contacts` endpoint with automated initial database seeding for statutory Indian emergency numbers:
+     - NHAI Highway Patrol (`1033`, Toll-Free 24x7)
+     - Police Control Room (`100` / `112`, National Emergency)
+     - Medical Ambulance (`108`, Emergency Trauma)
+     - RapidFix 24x7 Roadside Control Room (`1800-RAPID-FIX`)
+   - Mounted routes at `/api/emergency/contacts` in `server/server.js`.
+2. **IndexedDB Emergency Contacts Caching & Offline Resilience (`client/src/services/offline.js`)**:
+   - Upgraded IndexedDB schema version to 2 with dedicated `emergency_contacts` object store.
+   - Implemented `saveEmergencyContactsCache` and `getEmergencyContactsCache`.
+   - Centrally configured `STATUTORY_EMERGENCY_CONTACTS` constant guaranteeing verified statutory contacts even on first offline app launch before any API calls.
+   - Built cross-platform `buildEmergencySmsUri` and `buildEmergencyTelUri` supporting universal Android (`?body=`) and iOS (`&body=`) SMS protocols.
+   - Built `buildEmergencyDistressMessage` formatting structured roadside distress text with live GPS coordinates (6-decimal precision), spot address, and Google Maps pin link (`https://maps.google.com/?q=...`).
+3. **Dedicated Reusable SOS Button (`client/src/components/common/SOSButton.jsx`)**:
+   - Implemented accessible, mobile-first button conforming to `PROJECT_REPORT.md` (Line 1296).
+   - Meets 44x44px minimum touch target standard for high-stress emergency operation.
+   - Supports `floating`, `banner`, `pill`, and `compact` variants with pulsing beacon styling.
+   - Dispatches `open-rapidfix-sos` global event to trigger the emergency modal anywhere in the app.
+4. **Enhanced Emergency SOS Modal (`client/src/components/common/EmergencySosModal.jsx`)**:
+   - Loads authoritative contacts from backend API with transparent fallback to IndexedDB cache.
+   - Displays live device GPS coordinates (`useLocation`) with accuracy indicator (`±Xm`), spot address, and "Copy GPS Link" utility.
+   - Added 4-category distress selector: Vehicle Breakdown, Accident / Collision, Medical Emergency, Highway Hazard.
+   - 1-Tap Emergency SMS trigger: opens device's native messaging composer with pre-formatted distress text.
+   - 1-Tap Direct Call cards for NHAI (1033), Police (100), Ambulance (108), and RapidFix (1800-RAPID-FIX).
+   - Embedded SOS access points across `ServicesPage.jsx` and `RadarPage.jsx`.
+
+#### Verification Metrics:
+- **Client Production Build**: `npm --prefix client run build` completed in **566ms** with **0 errors**.
+- **Client Code Hygiene**: `npm --prefix client run lint` passed with **0 errors**.
+- **Automated Test Suite**: All 5 test suites in `scratch/test_day41_sos.cjs` passed (100%):
+  - Statutory emergency contacts contract verified.
+  - Distress message formatting with coordinates and fallback verified.
+  - Cross-platform SMS URI formatting (Android vs iOS) verified.
+  - Telephone URI construction and character sanitization verified.
+  - Backend GET `/api/emergency/contacts` verified with MongoDB seeding.
+- **Precache Assets**: 58 compiled assets (5867.68 KiB) precached in Workbox service worker (`dist/sw.js`).
+
+#### Milestone Status:
+- **Sprint 5 Progress:** 4/8 Complete (Days 38, 39, 40, and 41 finished).
+- **Overall Roadmap Progress:** 40/61 Working Days Complete (65.6%).
+- **Next Milestone:** Sprint 5 / Day 42 — Firebase Cloud Messaging (Backend push notifications).
+
+
+---
+
+### 16. Day 41+ — Personal Emergency Contacts System (30 October 2026)
+
+#### Architectural Implementation:
+1. **Phase 1: Backend Data Model & Concurrency Safeguards (`server/models/User.js`, `server/controllers/authController.js`, `server/routes/authRoutes.js`)**:
+   - Extended `User` Mongoose schema with `personalEmergencyContacts` subdocument array (max 2 entries, strictly bounded) and `hasSkippedEmergencyOnboarding` boolean flag.
+   - Built authenticated REST endpoints under `/api/auth/emergency-contacts`:
+     - `GET /api/auth/emergency-contacts` (List user contacts, maxAllowed: 2)
+     - `POST /api/auth/emergency-contacts` (Add contact with 10-digit Indian mobile normalization to +91, auto-primary assignment for 1st contact, duplicate phone prevention, and atomic concurrency guards)
+     - `PUT /api/auth/emergency-contacts/:contactId` (Update contact details and primary designation)
+     - `PATCH /api/auth/emergency-contacts/:contactId/primary` (Atomically toggle primary contact)
+     - `DELETE /api/auth/emergency-contacts/:contactId` (Remove contact with auto-promotion of survivor)
+     - `PATCH /api/auth/emergency-contacts/skip-onboarding` (Persist customer skip preference in MongoDB)
+   - Multi-tenant tenant isolation strictly enforced (User B cannot access or modify User A's contacts).
+2. **Phase 2: Client API & User-Scoped Offline Storage (`client/src/services/api.js`, `client/src/services/offline.js`, `client/src/context/AuthContext.jsx`)**:
+   - Added all 6 authenticated API methods to `authAPI` and mirrored aliases on `userAPI`.
+   - Upgraded IndexedDB to schema version 3 with dedicated `personal_emergency_contacts` object store (`keyPath: 'userId'`).
+   - Built `savePersonalEmergencyContactsCache`, `getPersonalEmergencyContactsCache`, and `clearPersonalEmergencyContactsCache`.
+   - Guaranteed complete separation between public statutory helplines and personal emergency contacts.
+   - Integrated cache clearance into `logout()` and `switchRoleDev()` in `AuthContext.jsx`.
+3. **Phase 3: Customer-Facing UI & Emergency SOS Dual-Section Integration**:
+   - `client/src/components/customer/EmergencyContactsModal.jsx`: Full-featured contact manager with visual slot progress ribbon ("0 of 2", "1 of 2", "2 of 2 (Maximum reached)"), 10-digit mobile number validation, duplicate rejection, primary star badge, inline add/edit modes, deletion confirmation, and offline resilience.
+   - `client/src/components/layout/BottomNav.jsx`: Integrated "Emergency Contacts" link with dynamic slot counter badge inside the Customer Account slide-over drawer; mounted modal.
+   - `client/src/components/customer/EmergencyOnboardingModal.jsx`: Non-blocking post-login prompt explaining SOS SMS capability, with "Set Up Emergency Contacts" and "Skip for now" persisted directly to MongoDB.
+   - `client/src/pages/customer/ServicesPage.jsx`: Integrated onboarding prompt trigger and contacts manager for authenticated customers.
+   - `client/src/components/common/EmergencySosModal.jsx`: Integrated dual-section layout clearly separating Trusted Personal Contacts (primary contact first, individual SMS preparation, individual call) from Statutory Public Helplines (Police, Ambulance, NHAI, RapidFix).
+   - Strict adherence to Lucide React icons ONLY (zero emojis or decorative unicode symbols).
+   - Clear disclosure that native messaging app opens for review and manual sending (no false claims of automatic dispatch) and no OTP verification is claimed.
+
+#### Verification Metrics:
+- **Phase 3 UI Integration Test Suite**: `node scratch/test_phase3_ui_integration.cjs` passed with **24/24 tests (100%)**:
+  - Authenticated session verification & initial 0 of 2 slot empty state.
+  - Onboarding skip preference persistence in MongoDB.
+  - Auto-primary assignment for 1st contact & +91 normalization.
+  - Duplicate phone rejection (HTTP 400).
+  - 2nd contact addition (slots full: 2 of 2).
+  - 3rd contact strict rejection (limit of 2).
+  - Primary designation re-assignment & survivor auto-promotion.
+  - Single-recipient SMS URI & telephone URI formatting.
+  - Preservation of statutory public helplines (100/112, 108, 1033, 180072743349).
+  - Strict zero-emoji compliance across all UI files.
+- **Phase 1 Backend Test Suite**: `node scratch/test_personal_contacts_backend.cjs` passed with **13/13 tests (100%)**.
+- **Phase 2 Comprehensive Client/Offline Audit**: `node scratch/test_phase2_comprehensive.cjs` passed with **100%**.
+- **Discovery Radar Map Lifecycle Regression**: `node scratch/test_map_lifecycle_regression.cjs` passed with **5/5 tests (100%)**.
+- **Client Code Hygiene**: `npm --prefix client run lint` passed with **0 errors** (167 warnings).
+- **Client Production Build**: `npm --prefix client run build` passed in **398ms** with **0 errors**; 58 precache assets generated.
+- **Hardware Device Testing Status**: Physical hardware verification on real iOS and Android devices for native SMS composer intent launch and cellular telephony remains PENDING physical hardware testing; automated CDP browser simulations and URI protocol contract suites have verified software functionality.

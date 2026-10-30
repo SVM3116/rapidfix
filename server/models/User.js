@@ -154,6 +154,50 @@ const SavedLocationSchema = new mongoose.Schema({
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// SUB-SCHEMA 3: Personal Emergency Contact (Sprint 5 — Day 41+)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * PERSONAL EMERGENCY CONTACT SUB-SCHEMA
+ * Stores up to TWO personal trusted contacts (family member, spouse, friend)
+ * per customer. In an emergency, RapidFix prepares a pre-filled distress SMS
+ * to the designated Primary contact containing available GPS coordinates.
+ */
+const PersonalEmergencyContactSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, 'Contact full name is required'],
+      trim: true,
+      maxlength: [50, 'Name cannot exceed 50 characters'],
+    },
+    relationship: {
+      type: String,
+      required: [true, 'Relationship is required'],
+      enum: ['spouse', 'parent', 'sibling', 'child', 'friend', 'relative', 'other'],
+      default: 'relative',
+      lowercase: true,
+      trim: true,
+    },
+    phone: {
+      type: String,
+      required: [true, '10-digit mobile number is required'],
+      trim: true,
+      match: [/^[6-9]\d{9}$/, 'Please enter a valid 10-digit Indian mobile number'],
+    },
+    countryCode: {
+      type: String,
+      default: '+91',
+      trim: true,
+    },
+    isPrimary: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  { timestamps: true }
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
 // MAIN SCHEMA: User
 // ─────────────────────────────────────────────────────────────────────────────
 /**
@@ -248,6 +292,30 @@ const UserSchema = new mongoose.Schema(
      * instead of typing the address every time.
      */
     savedLocations: [SavedLocationSchema], // Array of saved places
+
+    // ── SECTION 3.5: PERSONAL EMERGENCY CONTACTS (MAX 2) ─────────────────────
+    /**
+     * Stored personal emergency contacts for roadside distress notification.
+     * Hard-capped at 2 contacts per customer account.
+     */
+    personalEmergencyContacts: {
+      type: [PersonalEmergencyContactSchema],
+      validate: [
+        (val) => !val || val.length <= 2,
+        'A maximum of 2 personal emergency contacts can be registered',
+      ],
+      default: [],
+    },
+
+    /**
+     * Customer preference flag: true if customer tapped 'Skip for now'
+     * on the post-login emergency contact onboarding prompt.
+     * Persisted on the database so the user is never repeatedly interrupted.
+     */
+    hasSkippedEmergencyOnboarding: {
+      type: Boolean,
+      default: false,
+    },
 
     // ── SECTION 4: ACCOUNT STATUS ─────────────────────────────────────────────
     /**

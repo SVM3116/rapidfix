@@ -967,12 +967,18 @@
 ---
 
 ### Day 41 — Monday, 6 October 2026
-**Focus: Emergency SOS Feature**
-- [ ] SOS button on User Dashboard (always visible, works offline)
-- [ ] On tap: open native SMS with pre-filled message (GPS coordinates + emergency text)
-- [ ] Show emergency contact cards (Police: 100, Ambulance: 108, Highway: 1033)
-- [ ] One-tap call buttons for each emergency number
-- [ ] Commit and push
+**Focus: Emergency SOS Feature & Personal Emergency Contacts (Phases 1–3 Complete)**
+- [x] SOS button on User Dashboard (always visible, works offline)
+- [x] On tap: open native SMS with pre-filled message (GPS coordinates + emergency text)
+- [x] Show emergency contact cards (Police: 100, Ambulance: 108, Highway: 1033, RapidFix 24/7 Control: 180072743349)
+- [x] One-tap call buttons for each emergency number
+- [x] Personal Emergency Contacts (Sprint 5 Extension):
+  - [x] Phase 1 (Backend): MongoDB User schema extension, atomic updates, concurrency safeguards, max 2-contact ceiling, 10-digit Indian phone normalization, auto-primary designation, survivor auto-promotion, multi-tenant isolation.
+  - [x] Phase 2 (Frontend API & Offline Cache): authAPI & userAPI client methods, IndexedDB v3 upgrade (personal_emergency_contacts store keyed by userId), secure logout/role-switch purge, strict statutory helpline separation.
+  - [x] Phase 3 (Customer UI): EmergencyContactsModal (slot ribbon 0/2 to 2/2, inline CRUD, +91 normalization, duplicate rejection), Customer Account Drawer integration (BottomNav), EmergencyOnboardingModal (non-blocking post-login prompt, database & session skip persistence), and dual-section EmergencySosModal (Trusted Personal Contacts primary-first cards with individual SOS SMS/Call, separated from Statutory Public Helplines).
+  - [x] Verification: 24/24 UI & end-to-end integration tests, 13/13 Phase 1 backend tests, 5/5 Phase 2 offline tests, 0 lint errors, clean Vite PWA production build.
+  - [ ] Physical-device verification on hardware Android and iOS devices (native SMS composer intent launch and cellular dialer)
+- [x] Commit and push
 
 ---
 

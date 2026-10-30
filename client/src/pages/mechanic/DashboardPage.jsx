@@ -170,7 +170,34 @@ export default function DashboardPage() {
   const [networkStatus, setNetworkStatus] = useState(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'disconnected' : 'connected'));
 
   // ─── 4. Geolocation & Map State ───────────────────────────────────────────
-  const [coords, setCoords] = useState(null); // { latitude, longitude }
+  const isMechanicApproved = Boolean(
+    dashboardData?.mechanic?.verificationStatus === 'approved' ||
+    dashboardData?.mechanic?.isVerified === true ||
+    user?.verificationStatus === 'approved' ||
+    user?.isVerified === true
+  );
+
+  // Hydrate coordinates instantly from user profile or partner cache
+  const [coords, setCoords] = useState(() => {
+    if (Array.isArray(user?.location?.coordinates) && user.location.coordinates.length >= 2) {
+      const [lng, lat] = user.location.coordinates;
+      if (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng) && (lat !== 0 || lng !== 0)) {
+        return { latitude: lat, longitude: lng };
+      }
+    }
+    try {
+      const saved = localStorage.getItem('rapidfix_partner_coords');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.latitude && parsed?.longitude) {
+          return parsed;
+        }
+      }
+    } catch {
+      // fallback
+    }
+    return null;
+  });
   const [currentAddress, setCurrentAddress] = useState('');
   const [currentCity, setCurrentCity] = useState('');
   const [isLocating, setIsLocating] = useState(true);
@@ -180,10 +207,11 @@ export default function DashboardPage() {
   const [isSatelliteView, setIsSatelliteView] = useState(false);
 
   // Map DOM Container Ref & Google Maps Instances
-  const mapRef = useRef(null);
+  const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markerInstanceRef = useRef(null);
   const pulseCircleRef = useRef(null);
+  const resizeObserverRef = useRef(null);
 
   // Driving Route Telemetry & Directions Renderer (Screen 10 route)
   const [routeTelemetry, setRouteTelemetry] = useState(null);
@@ -282,6 +310,12 @@ export default function DashboardPage() {
         if (typeof res.data.mechanic?.isOnline === 'boolean') {
           setIsOnline(res.data.mechanic.isOnline);
         }
+        if (res.data.mechanic?.currentLocation?.coordinates && Array.isArray(res.data.mechanic.currentLocation.coordinates)) {
+          const [lng, lat] = res.data.mechanic.currentLocation.coordinates;
+          if (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng) && (lat !== 0 || lng !== 0)) {
+            setCoords((prev) => prev || { latitude: lat, longitude: lng });
+          }
+        }
       }
 
       // Check for active ongoing job
@@ -312,6 +346,11 @@ export default function DashboardPage() {
       const position = await getDeviceCoordinates({ timeout: 12000 });
       const { latitude, longitude } = position;
       setCoords({ latitude, longitude });
+      try {
+        localStorage.setItem('rapidfix_partner_coords', JSON.stringify({ latitude, longitude }));
+      } catch {
+        // ignore storage errors
+      }
 
       // Sync to MongoDB backend
       try {
@@ -431,19 +470,59 @@ export default function DashboardPage() {
 
   // ─── 10. Initialize & Sync Google Maps Radar ───────────────────────────────
   useEffect(() => {
-    if (!coords || !mapRef.current) return;
+    // Await loading gate completion and DOM container availability
+    if (isLoading || !isMechanicApproved) return;
 
-    let isMounted = true;
+    const targetDiv = mapContainerRef.current;
+    if (!coords || !targetDiv) return;
+
+    let isCancelled = false;
+
+    // Helper to safely trigger map resize and re-center
+    const safeResizeMap = () => {
+      if (isCancelled || !mapInstanceRef.current || !window.google?.maps) return;
+      window.google.maps.event.trigger(mapInstanceRef.current, 'resize');
+      const center = new window.google.maps.LatLng(coords.latitude, coords.longitude);
+      mapInstanceRef.current.panTo(center);
+    };
+
+    // Attach ResizeObserver to container to detect when container becomes measurable
+    if (typeof ResizeObserver !== 'undefined' && targetDiv) {
+      if (resizeObserverRef.current) {
+        resizeObserverRef.current.disconnect();
+      }
+      resizeObserverRef.current = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+            safeResizeMap();
+          }
+        }
+      });
+      resizeObserverRef.current.observe(targetDiv);
+    }
 
     const initMap = async () => {
       try {
-        const maps = await loadGoogleMaps();
-        if (!isMounted || !mapRef.current) return;
+        const maps = window.google?.maps || await loadGoogleMaps();
+        if (isCancelled) return;
+
+        const currentTarget = mapContainerRef.current;
+        if (!currentTarget) return;
 
         const center = new maps.LatLng(coords.latitude, coords.longitude);
 
+        // Detect if map instance was attached to an old detached DOM node from a prior route visit
+        const isDetached = mapInstanceRef.current && mapInstanceRef.current.getDiv() !== currentTarget;
+        if (isDetached) {
+          if (markerInstanceRef.current) markerInstanceRef.current.setMap(null);
+          if (pulseCircleRef.current) pulseCircleRef.current.setMap(null);
+          mapInstanceRef.current = null;
+          markerInstanceRef.current = null;
+          pulseCircleRef.current = null;
+        }
+
         if (!mapInstanceRef.current) {
-          mapInstanceRef.current = new maps.Map(mapRef.current, {
+          mapInstanceRef.current = new maps.Map(currentTarget, {
             center,
             zoom: 14,
             disableDefaultUI: true,
@@ -493,6 +572,9 @@ export default function DashboardPage() {
             });
           }
         }
+
+        // Trigger immediate resize check in next animation frame
+        requestAnimationFrame(safeResizeMap);
       } catch (err) {
         console.warn('[DashboardPage] Google Maps initialization error:', err);
       }
@@ -501,9 +583,32 @@ export default function DashboardPage() {
     initMap();
 
     return () => {
-      isMounted = false;
+      isCancelled = true;
+      if (resizeObserverRef.current) {
+        resizeObserverRef.current.disconnect();
+        resizeObserverRef.current = null;
+      }
     };
-  }, [coords, isOnline, isSatelliteView]);
+  }, [coords, isOnline, isSatelliteView, isLoading, isMechanicApproved]);
+
+  // Clean up map markers on full unmount
+  useEffect(() => {
+    return () => {
+      if (resizeObserverRef.current) {
+        resizeObserverRef.current.disconnect();
+        resizeObserverRef.current = null;
+      }
+      if (markerInstanceRef.current) {
+        markerInstanceRef.current.setMap(null);
+        markerInstanceRef.current = null;
+      }
+      if (pulseCircleRef.current) {
+        pulseCircleRef.current.setMap(null);
+        pulseCircleRef.current = null;
+      }
+      mapInstanceRef.current = null;
+    };
+  }, []);
 
   // ─── 11. Compute Emergency Dispatch Route if Active ────────────────────────
   useEffect(() => {
@@ -702,12 +807,6 @@ export default function DashboardPage() {
   const trustSubtext = hasValidRatings
     ? `${totalRatings} verified motorist rating${totalRatings > 1 ? 's' : ''}`
     : 'No breakdown services rated yet';
-
-  const isMechanicApproved =
-    dashboardData?.mechanic?.verificationStatus === 'approved' ||
-    dashboardData?.mechanic?.isVerified === true ||
-    user?.verificationStatus === 'approved' ||
-    user?.isVerified === true;
 
   // Gate Check
   useEffect(() => {
@@ -984,7 +1083,7 @@ export default function DashboardPage() {
 
           {/* Interactive Map Viewport */}
           <div style={incomingDispatch ? styles.mapContainerFull : styles.mapContainer}>
-            <div ref={mapRef} style={styles.mapCanvas} />
+            <div ref={mapContainerRef} style={styles.mapCanvas} />
 
             {/* Fallback Leaflet / OSM if Google Maps script unavailable */}
             {!window.google?.maps && coords && (

@@ -937,6 +937,382 @@ const deleteSavedVehicle = async (req, res, next) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// HELPER: normalizeIndianPhoneNumber
+// ─────────────────────────────────────────────────────────────────────────────
+const normalizeIndianPhoneNumber = (rawPhone) => {
+  let digits = String(rawPhone || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    digits = digits.slice(2);
+  } else if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
+  const isValid = /^[6-9]\d{9}$/.test(digits);
+  return { isValid, cleanPhone: digits, countryCode: '+91' };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 15: getPersonalEmergencyContacts (Sprint 5 — Day 41+)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * GET /api/auth/emergency-contacts
+ * Protected by: authMiddleware (JWT required)
+ * Returns the authenticated customer's personal emergency contacts (max 2).
+ */
+const getPersonalEmergencyContacts = async (req, res, next) => {
+  try {
+    const { id } = req.user;
+    const user = await User.findById(id).select('personalEmergencyContacts hasSkippedEmergencyOnboarding');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found' });
+    }
+
+    res.status(200).json({
+      success: true,
+      contacts: user.personalEmergencyContacts || [],
+      hasSkippedEmergencyOnboarding: user.hasSkippedEmergencyOnboarding || false,
+      count: (user.personalEmergencyContacts || []).length,
+      maxAllowed: 2,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 16: addPersonalEmergencyContact (Sprint 5 — Day 41+)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * POST /api/auth/emergency-contacts
+ * Protected by: authMiddleware (JWT required)
+ * Adds a new personal emergency contact with concurrency & max-2 enforcement.
+ */
+const addPersonalEmergencyContact = async (req, res, next) => {
+  try {
+    const { id } = req.user;
+    const { name, relationship, phone, isPrimary } = req.body;
+
+    // 1. Validate name
+    if (!name || typeof name !== 'string' || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Contact full name is required.',
+      });
+    }
+    const cleanName = name.trim().slice(0, 50);
+
+    // 2. Validate and normalize phone
+    const { isValid, cleanPhone, countryCode } = normalizeIndianPhoneNumber(phone);
+    if (!isValid) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.',
+      });
+    }
+
+    // 3. Validate relationship
+    const validRelationships = ['spouse', 'parent', 'sibling', 'child', 'friend', 'relative', 'other'];
+    const cleanRel = (relationship && validRelationships.includes(String(relationship).toLowerCase()))
+      ? String(relationship).toLowerCase()
+      : 'relative';
+
+    // 4. Check existing contacts state
+    const existingUser = await User.findById(id);
+    if (!existingUser) {
+      return res.status(404).json({ success: false, message: 'User account not found' });
+    }
+
+    const currentContacts = existingUser.personalEmergencyContacts || [];
+
+    // Strictly enforce maximum 2 contacts limit
+    if (currentContacts.length >= 2) {
+      return res.status(400).json({
+        success: false,
+        message: 'Maximum limit of 2 personal emergency contacts reached. Please edit or delete an existing contact.',
+      });
+    }
+
+    // Prevent duplicate phone numbers within customer's personal contact list
+    const isDuplicate = currentContacts.some((c) => c.phone === cleanPhone);
+    if (isDuplicate) {
+      return res.status(400).json({
+        success: false,
+        message: `Phone number '+91 ${cleanPhone}' is already registered as one of your emergency contacts.`,
+      });
+    }
+
+    // Determine primary designation: 1st contact is ALWAYS primary; 2nd contact defaults to false
+    const shouldBePrimary = Boolean(isPrimary) || currentContacts.length === 0;
+
+    // If new contact is primary and another contact exists, atomically unset existing primary
+    if (shouldBePrimary && currentContacts.length > 0) {
+      await User.updateOne(
+        { _id: id },
+        { $set: { 'personalEmergencyContacts.$[].isPrimary': false } }
+      );
+    }
+
+    const newContactDoc = {
+      name: cleanName,
+      relationship: cleanRel,
+      phone: cleanPhone,
+      countryCode,
+      isPrimary: shouldBePrimary,
+    };
+
+    // Concurrency safeguard: atomic findOneAndUpdate with condition that size < 2 and phone != cleanPhone
+    const updatedUser = await User.findOneAndUpdate(
+      {
+        _id: id,
+        $expr: { $lt: [{ $size: { $ifNull: ['$personalEmergencyContacts', []] } }, 2] },
+        'personalEmergencyContacts.phone': { $ne: cleanPhone },
+      },
+      {
+        $push: { personalEmergencyContacts: newContactDoc },
+      },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedUser) {
+      // Check if race condition exceeded limit
+      const recheck = await User.findById(id);
+      if ((recheck?.personalEmergencyContacts || []).length >= 2) {
+        return res.status(400).json({
+          success: false,
+          message: 'Maximum limit of 2 personal emergency contacts reached.',
+        });
+      }
+      return res.status(400).json({
+        success: false,
+        message: 'Could not add emergency contact due to a concurrent update. Please try again.',
+      });
+    }
+
+    const addedContact = updatedUser.personalEmergencyContacts[updatedUser.personalEmergencyContacts.length - 1];
+
+    res.status(201).json({
+      success: true,
+      message: `'${cleanName}' added as personal emergency contact`,
+      contact: addedContact,
+      contacts: updatedUser.personalEmergencyContacts,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 17: updatePersonalEmergencyContact (Sprint 5 — Day 41+)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * PUT /api/auth/emergency-contacts/:contactId
+ * Protected by: authMiddleware (JWT required)
+ * Updates an existing personal emergency contact.
+ */
+const updatePersonalEmergencyContact = async (req, res, next) => {
+  try {
+    const { id } = req.user;
+    const { contactId } = req.params;
+    const { name, relationship, phone, isPrimary } = req.body;
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found' });
+    }
+
+    const targetContact = user.personalEmergencyContacts.id(contactId);
+    if (!targetContact) {
+      return res.status(404).json({ success: false, message: 'Emergency contact not found' });
+    }
+
+    // Optional field updates with validation
+    if (typeof name === 'string' && name.trim()) {
+      targetContact.name = name.trim().slice(0, 50);
+    }
+
+    if (phone) {
+      const { isValid, cleanPhone } = normalizeIndianPhoneNumber(phone);
+      if (!isValid) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.',
+        });
+      }
+
+      // Check collision with the OTHER contact
+      const isDuplicate = user.personalEmergencyContacts.some(
+        (c) => c._id.toString() !== contactId && c.phone === cleanPhone
+      );
+      if (isDuplicate) {
+        return res.status(400).json({
+          success: false,
+          message: `Phone number '+91 ${cleanPhone}' is already registered as your other emergency contact.`,
+        });
+      }
+      targetContact.phone = cleanPhone;
+    }
+
+    if (relationship) {
+      const validRelationships = ['spouse', 'parent', 'sibling', 'child', 'friend', 'relative', 'other'];
+      if (validRelationships.includes(String(relationship).toLowerCase())) {
+        targetContact.relationship = String(relationship).toLowerCase();
+      }
+    }
+
+    // Handle primary status updates
+    if (typeof isPrimary === 'boolean') {
+      if (isPrimary) {
+        user.personalEmergencyContacts.forEach((c) => {
+          c.isPrimary = c._id.toString() === contactId;
+        });
+      } else if (targetContact.isPrimary && user.personalEmergencyContacts.length > 1) {
+        // If unsetting primary, auto-promote the other contact
+        targetContact.isPrimary = false;
+        const other = user.personalEmergencyContacts.find((c) => c._id.toString() !== contactId);
+        if (other) other.isPrimary = true;
+      }
+    }
+
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Emergency contact updated successfully',
+      contact: targetContact,
+      contacts: user.personalEmergencyContacts,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 18: setPrimaryPersonalEmergencyContact (Sprint 5 — Day 41+)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * PATCH /api/auth/emergency-contacts/:contactId/primary
+ * Protected by: authMiddleware (JWT required)
+ * Atomically marks target contact as Primary and sets all others to false.
+ */
+const setPrimaryPersonalEmergencyContact = async (req, res, next) => {
+  try {
+    const { id } = req.user;
+    const { contactId } = req.params;
+
+    const updated = await User.findOneAndUpdate(
+      { _id: id, 'personalEmergencyContacts._id': contactId },
+      {
+        $set: {
+          'personalEmergencyContacts.$[elem].isPrimary': true,
+          'personalEmergencyContacts.$[other].isPrimary': false,
+        },
+      },
+      {
+        arrayFilters: [
+          { 'elem._id': contactId },
+          { 'other._id': { $ne: contactId } },
+        ],
+        new: true,
+      }
+    );
+
+    if (!updated) {
+      return res.status(404).json({
+        success: false,
+        message: 'Emergency contact not found',
+      });
+    }
+
+    const targetContact = updated.personalEmergencyContacts.id(contactId);
+
+    res.status(200).json({
+      success: true,
+      message: `'${targetContact?.name || 'Contact'}' is now your Primary Emergency Contact`,
+      contacts: updated.personalEmergencyContacts,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 19: deletePersonalEmergencyContact (Sprint 5 — Day 41+)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * DELETE /api/auth/emergency-contacts/:contactId
+ * Protected by: authMiddleware (JWT required)
+ * Deletes an emergency contact. If the deleted contact was Primary,
+ * automatically promotes the surviving contact to Primary.
+ */
+const deletePersonalEmergencyContact = async (req, res, next) => {
+  try {
+    const { id } = req.user;
+    const { contactId } = req.params;
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found' });
+    }
+
+    const targetContact = user.personalEmergencyContacts.id(contactId);
+    if (!targetContact) {
+      return res.status(404).json({ success: false, message: 'Emergency contact not found' });
+    }
+
+    const wasPrimary = targetContact.isPrimary;
+    const deletedName = targetContact.name;
+
+    user.personalEmergencyContacts.pull(contactId);
+
+    // Auto-promote surviving contact if deleted contact was Primary and 1 contact remains
+    if (wasPrimary && user.personalEmergencyContacts.length === 1) {
+      user.personalEmergencyContacts[0].isPrimary = true;
+    }
+
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: `'${deletedName}' removed from emergency contacts`,
+      contacts: user.personalEmergencyContacts,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLLER 20: skipEmergencyOnboarding (Sprint 5 — Day 41+)
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * PATCH /api/auth/emergency-contacts/skip-onboarding
+ * Protected by: authMiddleware (JWT required)
+ * Persists the customer preference to skip the post-login emergency contact prompt.
+ */
+const skipEmergencyOnboarding = async (req, res, next) => {
+  try {
+    const { id } = req.user;
+
+    const updated = await User.findByIdAndUpdate(
+      id,
+      { $set: { hasSkippedEmergencyOnboarding: true } },
+      { new: true }
+    ).select('hasSkippedEmergencyOnboarding');
+
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'User account not found' });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Emergency contact onboarding dismissed',
+      hasSkippedEmergencyOnboarding: true,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // EXPORT ALL CONTROLLERS
 // ─────────────────────────────────────────────────────────────────────────────
 module.exports = {
@@ -954,4 +1330,10 @@ module.exports = {
   addSavedVehicle,
   setDefaultVehicle,
   deleteSavedVehicle,
+  getPersonalEmergencyContacts,
+  addPersonalEmergencyContact,
+  updatePersonalEmergencyContact,
+  setPrimaryPersonalEmergencyContact,
+  deletePersonalEmergencyContact,
+  skipEmergencyOnboarding,
 };

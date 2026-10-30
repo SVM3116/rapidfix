@@ -18,8 +18,69 @@
 import { openDB } from 'idb';
 
 const DB_NAME = 'rapidfix_offline_db';
-const DB_VERSION = 1;
+const DB_VERSION = 3;
 const MECHANICS_STORE = 'nearby_mechanics';
+const CONTACTS_STORE = 'emergency_contacts';
+const PERSONAL_CONTACTS_STORE = 'personal_emergency_contacts';
+
+/**
+ * Authoritative statutory fallback contacts for India national highway distress.
+ * Guaranteed to be available even on first offline app launch before any API fetch.
+ */
+export const STATUTORY_EMERGENCY_CONTACTS = [
+  {
+    id: 'nhai_1033',
+    name: 'NHAI Highway Patrol (1033)',
+    serviceType: 'highway',
+    number: '1033',
+    smsNumber: '1033',
+    description: 'Free National Expressway Towing, Patrol & Accident Rescue',
+    icon: 'Phone',
+    badgeText: 'Toll-Free 24x7',
+    priority: 1,
+    allowCall: true,
+    allowSms: true,
+  },
+  {
+    id: 'police_100',
+    name: 'Police Control Room (100 / 112)',
+    serviceType: 'police',
+    number: '100',
+    smsNumber: '112',
+    description: 'Immediate Emergency Law Enforcement & Distress Dispatch',
+    icon: 'ShieldAlert',
+    badgeText: 'National Emergency',
+    priority: 2,
+    allowCall: true,
+    allowSms: true,
+  },
+  {
+    id: 'ambulance_108',
+    name: 'Medical Ambulance (108)',
+    serviceType: 'ambulance',
+    number: '108',
+    smsNumber: '108',
+    description: 'Emergency Medical Evacuation & Critical Highway Trauma Care',
+    icon: 'AlertTriangle',
+    badgeText: 'Emergency Trauma',
+    priority: 3,
+    allowCall: true,
+    allowSms: true,
+  },
+  {
+    id: 'rapidfix_control',
+    name: 'RapidFix Highway Control Room',
+    serviceType: 'roadside',
+    number: '180072743349',
+    smsNumber: '',
+    description: 'Toll-Free 24x7 Priority Breakdown Fleet Dispatch',
+    icon: 'PhoneCall',
+    badgeText: '1800-RAPID-FIX',
+    priority: 4,
+    allowCall: true,
+    allowSms: false,
+  },
+];
 
 /**
  * Initializes and upgrades the IndexedDB database instance.
@@ -36,6 +97,12 @@ async function getDB() {
         // Key path is the spatial query identifier
         const store = db.createObjectStore(MECHANICS_STORE, { keyPath: 'queryKey' });
         store.createIndex('by_timestamp', 'timestamp');
+      }
+      if (!db.objectStoreNames.contains(CONTACTS_STORE)) {
+        db.createObjectStore(CONTACTS_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(PERSONAL_CONTACTS_STORE)) {
+        db.createObjectStore(PERSONAL_CONTACTS_STORE, { keyPath: 'userId' });
       }
     },
   });
@@ -307,6 +374,239 @@ export async function clearNearbyMechanicsCache() {
     return true;
   } catch (err) {
     console.warn('[OfflineStorage] Error clearing nearby mechanics cache:', err);
+    return false;
+  }
+}
+
+/**
+ * Saves emergency contacts into IndexedDB store.
+ * 
+ * @param {Array} contacts Array of emergency contact objects from backend
+ * @returns {Promise<boolean>}
+ */
+export async function saveEmergencyContactsCache(contacts) {
+  if (!Array.isArray(contacts) || contacts.length === 0) return false;
+  try {
+    const db = await getDB();
+    if (!db) return false;
+    const tx = db.transaction(CONTACTS_STORE, 'readwrite');
+    for (const c of contacts) {
+      const id = String(c._id || c.id || c.serviceType);
+      await tx.store.put({
+        id,
+        name: c.name,
+        serviceType: c.serviceType,
+        number: c.number,
+        smsNumber: c.smsNumber || '',
+        description: c.description || '',
+        icon: c.icon || 'PhoneCall',
+        badgeText: c.badgeText || '',
+        priority: Number(c.priority) || 99,
+        allowCall: c.allowCall !== false,
+        allowSms: c.allowSms !== false,
+        cachedAt: Date.now(),
+      });
+    }
+    await tx.done;
+    return true;
+  } catch (err) {
+    console.warn('[OfflineStorage] Failed to save emergency contacts to IndexedDB:', err);
+    return false;
+  }
+}
+
+/**
+ * Retrieves emergency contacts from IndexedDB, falling back to statutory defaults.
+ * 
+ * @returns {Promise<{ contacts: Array, fromCache: boolean, cachedAt?: number }>}
+ */
+export async function getEmergencyContactsCache() {
+  try {
+    const db = await getDB();
+    if (db) {
+      const stored = await db.getAll(CONTACTS_STORE);
+      if (Array.isArray(stored) && stored.length > 0) {
+        stored.sort((a, b) => (a.priority || 99) - (b.priority || 99));
+        return {
+          contacts: stored,
+          fromCache: true,
+          cachedAt: stored[0]?.cachedAt || null,
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('[OfflineStorage] Error reading emergency contacts from IndexedDB:', err);
+  }
+
+  // Guaranteed statutory fallback
+  return {
+    contacts: STATUTORY_EMERGENCY_CONTACTS,
+    fromCache: true,
+    cachedAt: null,
+    isStatutoryDefault: true,
+  };
+}
+
+/**
+ * Formats a clean, standard emergency distress text message containing live coordinates.
+ * 
+ * @param {Object} options
+ * @param {number} [options.latitude] GPS latitude
+ * @param {number} [options.longitude] GPS longitude
+ * @param {string} [options.address] Human-readable breakdown location
+ * @param {string} [options.category] Emergency category
+ * @param {string} [options.customNotes] Optional user notes
+ * @returns {string} Formatted distress message
+ */
+export function buildEmergencyDistressMessage({
+  latitude,
+  longitude,
+  address,
+  category = 'Roadside Breakdown',
+  customNotes = '',
+}) {
+  const parts = [];
+  parts.push(`[RAPIDFIX EMERGENCY SOS]`);
+  parts.push(`Type: ${category.toUpperCase()}`);
+
+  if (latitude != null && longitude != null && !isNaN(latitude) && !isNaN(longitude)) {
+    const nLat = Number(latitude).toFixed(6);
+    const nLng = Number(longitude).toFixed(6);
+    parts.push(`GPS: ${nLat}, ${nLng}`);
+    parts.push(`Map: https://maps.google.com/?q=${nLat},${nLng}`);
+  } else {
+    parts.push(`GPS: Location currently unavailable`);
+  }
+
+  if (address && String(address).trim()) {
+    parts.push(`Spot: ${String(address).trim()}`);
+  }
+
+  if (customNotes && String(customNotes).trim()) {
+    parts.push(`Note: ${String(customNotes).trim()}`);
+  }
+
+  parts.push(`Please send highway emergency assistance immediately!`);
+  return parts.join('\n');
+}
+
+/**
+ * Constructs a cross-platform `sms:` URI for native mobile messaging composers.
+ * Handles iOS (&body=) vs Android/Standard (?body=) query parameter delimiter.
+ * 
+ * @param {string} phone Recipient phone or shortcode (e.g. "100", "112", or empty)
+ * @param {string} message Text body
+ * @returns {string} `sms:...` URI
+ */
+export function buildEmergencySmsUri(phone, message) {
+  const cleanPhone = String(phone || '').replace(/[^0-9+]/g, '');
+  const encodedBody = encodeURIComponent(message || '');
+  
+  // iOS / WebKit requires '&body=' when a number is present or '?body=' otherwise
+  const isIOS = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
+  
+  if (!cleanPhone) {
+    return isIOS ? `sms:&body=${encodedBody}` : `sms:?body=${encodedBody}`;
+  }
+  
+  const separator = isIOS ? '&' : '?';
+  return `sms:${cleanPhone}${separator}body=${encodedBody}`;
+}
+
+/**
+ * Constructs a standard `tel:` URI for native dialer invocation.
+ * 
+ * @param {string} phone Telephone number
+ * @returns {string} `tel:...` URI
+ */
+export function buildEmergencyTelUri(phone) {
+  const cleanPhone = String(phone || '').replace(/[^0-9+*#]/g, '');
+  return `tel:${cleanPhone}`;
+}
+
+/**
+ * Saves authenticated customer's personal emergency contacts to IndexedDB.
+ * Scoped strictly by userId. Does NOT mix with statutory emergency contacts.
+ *
+ * @param {string} userId - Authenticated customer ID
+ * @param {Array} contacts - Validated personal contacts from server
+ * @returns {Promise<boolean>}
+ */
+export async function savePersonalEmergencyContactsCache(userId, contacts) {
+  if (!userId || !Array.isArray(contacts)) return false;
+  try {
+    const db = await getDB();
+    if (!db) return false;
+    const sanitized = contacts.slice(0, 2).map((c) => ({
+      _id: String(c._id || c.id),
+      name: String(c.name || '').trim().slice(0, 50),
+      relationship: String(c.relationship || 'relative').toLowerCase(),
+      phone: String(c.phone || '').replace(/\D/g, ''),
+      countryCode: String(c.countryCode || '+91'),
+      isPrimary: Boolean(c.isPrimary),
+      createdAt: c.createdAt || null,
+      updatedAt: c.updatedAt || null,
+    }));
+
+    await db.put(PERSONAL_CONTACTS_STORE, {
+      userId: String(userId),
+      contacts: sanitized,
+      cachedAt: Date.now(),
+      syncedWithServer: true,
+    });
+    return true;
+  } catch (err) {
+    console.warn('[OfflineStorage] Error caching personal emergency contacts:', err);
+    return false;
+  }
+}
+
+/**
+ * Retrieves cached personal emergency contacts strictly scoped to the current user ID.
+ *
+ * @param {string} userId - Authenticated customer ID
+ * @returns {Promise<{ contacts: Array, fromCache: boolean, cachedAt?: number }>}
+ */
+export async function getPersonalEmergencyContactsCache(userId) {
+  if (!userId) {
+    return { contacts: [], fromCache: false, cachedAt: null };
+  }
+  try {
+    const db = await getDB();
+    if (db) {
+      const record = await db.get(PERSONAL_CONTACTS_STORE, String(userId));
+      if (record && record.userId === String(userId) && Array.isArray(record.contacts)) {
+        return {
+          contacts: record.contacts,
+          fromCache: true,
+          cachedAt: record.cachedAt || null,
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('[OfflineStorage] Error retrieving personal emergency contacts cache:', err);
+  }
+  return { contacts: [], fromCache: false, cachedAt: null };
+}
+
+/**
+ * Purges the personal emergency contacts cache from IndexedDB on logout or account switch.
+ *
+ * @param {string} [userId] - Optional specific userId; if omitted, purges entire store
+ * @returns {Promise<boolean>}
+ */
+export async function clearPersonalEmergencyContactsCache(userId) {
+  try {
+    const db = await getDB();
+    if (!db) return false;
+    if (userId) {
+      await db.delete(PERSONAL_CONTACTS_STORE, String(userId));
+    } else {
+      await db.clear(PERSONAL_CONTACTS_STORE);
+    }
+    return true;
+  } catch (err) {
+    console.warn('[OfflineStorage] Error clearing personal emergency contacts cache:', err);
     return false;
   }
 }

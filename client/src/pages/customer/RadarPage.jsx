@@ -57,6 +57,7 @@ import { mechanicAPI, requestAPI, authAPI } from '../../services/api';
 import { loadGoogleMaps, calculateDistanceKm, getDrivingRouteEta } from '../../services/locationService';
 import { joinRequestRoom, leaveRequestRoom, subscribeToStatusUpdates } from '../../services/socket';
 import { formatVehicleName, parseVehicleInput } from '../../utils/vehicleUtils';
+import SOSButton from '../../components/common/SOSButton';
 
 /**
  * Trust Score color and badge evaluation
@@ -912,17 +913,20 @@ export default function RadarPage() {
               </div>
             </div>
 
-            <button
-              onClick={() => coords && fetchNearbyMechanics(coords.latitude, coords.longitude)}
-              disabled={isScanning}
-              style={styles.refreshButton}
-              title="Re-scan certified mechanics"
-            >
-              <RefreshCw size={15} className={isScanning ? 'animate-spin' : ''} />
-              <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
-                {isScanning ? 'Scanning...' : 'Re-scan'}
-              </span>
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <SOSButton size="sm" variant="compact" label="SOS" />
+              <button
+                onClick={() => coords && fetchNearbyMechanics(coords.latitude, coords.longitude)}
+                disabled={isScanning}
+                style={styles.refreshButton}
+                title="Re-scan certified mechanics"
+              >
+                <RefreshCw size={15} className={isScanning ? 'animate-spin' : ''} />
+                <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
+                  {isScanning ? 'Scanning...' : 'Re-scan'}
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Location Bar */}

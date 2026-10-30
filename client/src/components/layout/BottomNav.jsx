@@ -32,9 +32,12 @@ import {
   Wallet, 
   Wrench,
   Car,
-  ChevronRight
+  ChevronRight,
+  ShieldAlert,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import EmergencyContactsModal from '../customer/EmergencyContactsModal';
+import AlertModal from '../ui/AlertModal';
 
 export default function BottomNav() {
   const navigate = useNavigate();
@@ -44,6 +47,8 @@ export default function BottomNav() {
   // Active in-flight booking check (for green pulse beacon)
   const [hasActiveBooking, setHasActiveBooking] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [isContactsModalOpen, setIsContactsModalOpen] = useState(false);
+  const [walletAlert, setWalletAlert] = useState(false);
 
   useEffect(() => {
     const checkBooking = () => {
@@ -306,7 +311,7 @@ export default function BottomNav() {
                       : 'var(--primary)',
                   }}>
                     {normalizedRole === 'mechanic'
-                      ? ((user?.verificationStatus === 'approved' || user?.isVerified === true) ? 'VERIFIED PARTNER ✓' : 'KYC PENDING')
+                      ? ((user?.verificationStatus === 'approved' || user?.isVerified === true) ? 'VERIFIED PARTNER' : 'KYC PENDING')
                       : 'VERIFIED CUSTOMER'}
                   </span>
                 </div>
@@ -391,12 +396,33 @@ export default function BottomNav() {
                   <button
                     onClick={() => {
                       setIsAccountOpen(false);
-                      alert(`RapidFix Emergency Wallet\nAvailable Balance: ₹${(user?.walletBalance ?? 0).toLocaleString('en-IN')}\nAccount: ${user?.phone || user?.name || 'Customer'}`);
+                      setWalletAlert(true);
                     }}
                     style={styles.drawerItem}
                   >
                     <Wallet size={18} color="#64748B" />
                     <span>RapidFix Wallet (₹{(user?.walletBalance ?? 0).toLocaleString('en-IN')})</span>
+                    <ChevronRight size={16} color="#94A3B8" style={{ marginLeft: 'auto' }} />
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setIsAccountOpen(false);
+                      setIsContactsModalOpen(true);
+                    }}
+                    style={styles.drawerItem}
+                  >
+                    <ShieldAlert size={18} color="#0F172A" />
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0 }}>
+                      <span style={{ fontSize: '0.825rem', fontWeight: 700, color: '#0F172A' }}>
+                        Emergency Contacts
+                      </span>
+                      <span style={{ fontSize: '0.7rem', color: '#64748B' }}>
+                        {Array.isArray(user?.personalEmergencyContacts) && user.personalEmergencyContacts.length > 0
+                          ? `${user.personalEmergencyContacts.length} of 2 saved`
+                          : 'No contacts saved — Set up now'}
+                      </span>
+                    </div>
                     <ChevronRight size={16} color="#94A3B8" style={{ marginLeft: 'auto' }} />
                   </button>
                 </>
@@ -420,6 +446,21 @@ export default function BottomNav() {
           </div>
         </div>
       )}
+
+      {/* ─── PERSONAL EMERGENCY CONTACTS MODAL ─────────────────────────── */}
+      <EmergencyContactsModal
+        isOpen={isContactsModalOpen}
+        onClose={() => setIsContactsModalOpen(false)}
+      />
+
+      {/* ─── RAPIDFIX EMERGENCY WALLET ALERT ─────────────────────────────── */}
+      <AlertModal
+        isOpen={walletAlert}
+        onClose={() => setWalletAlert(false)}
+        type="info"
+        title="RapidFix Emergency Wallet"
+        message={`Available Balance: ₹${(user?.walletBalance ?? 0).toLocaleString('en-IN')}. Cashless breakdown rescue funds for ${user?.phone || user?.name || 'Customer'}.`}
+      />
     </>
   );
 }

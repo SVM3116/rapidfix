@@ -21,7 +21,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatVehicleName } from '../../utils/vehicleUtils';
 import { 
-  PhoneCall, 
   ShieldCheck, 
   Wrench, 
   Fuel, 
@@ -39,6 +38,10 @@ import { useAuth } from '../../context/AuthContext';
 import { requestAPI } from '../../services/api';
 import ProfileGateModal from '../../components/auth/ProfileGateModal';
 import FuelOrderModal from '../../components/common/FuelOrderModal';
+import SOSButton from '../../components/common/SOSButton';
+import EmergencyOnboardingModal from '../../components/customer/EmergencyOnboardingModal';
+import EmergencyContactsModal from '../../components/customer/EmergencyContactsModal';
+import AlertModal from '../../components/ui/AlertModal';
 
 export default function ServicesPage() {
   const navigate = useNavigate();
@@ -47,6 +50,9 @@ export default function ServicesPage() {
 
   const [showProfileGate, setShowProfileGate] = useState(false);
   const [isFuelModalOpen, setIsFuelModalOpen] = useState(false);
+  const [showEmergencyOnboarding, setShowEmergencyOnboarding] = useState(false);
+  const [showContactsModal, setShowContactsModal] = useState(false);
+  const [walletAlert, setWalletAlert] = useState(false);
 
   // Active in-flight booking state from localStorage (only for matching user account)
   const [activeBooking, setActiveBooking] = useState(() => {
@@ -167,6 +173,34 @@ export default function ServicesPage() {
     setShowProfileGate(false);
   };
 
+  // Optional Emergency Contacts Onboarding for customer
+  useEffect(() => {
+    const isCustomer = user && (!user.role || user.role === 'customer' || user.role === 'user');
+    if (!isCustomer) return;
+
+    const hasSkipped = Boolean(user?.hasSkippedEmergencyOnboarding);
+    const sessionDismissed = sessionStorage.getItem('rapidfix_emergency_onboarding_dismissed');
+    const hasContacts = Array.isArray(user?.personalEmergencyContacts) && user.personalEmergencyContacts.length > 0;
+
+    if (!hasSkipped && !sessionDismissed && !hasContacts && !showProfileGate) {
+      const timer = setTimeout(() => {
+        setShowEmergencyOnboarding(true);
+      }, 1200);
+      return () => clearTimeout(timer);
+    }
+  }, [user, showProfileGate]);
+
+  const handleOpenEmergencySetup = () => {
+    sessionStorage.setItem('rapidfix_emergency_onboarding_dismissed', 'true');
+    setShowEmergencyOnboarding(false);
+    setShowContactsModal(true);
+  };
+
+  const handleDismissEmergencyOnboarding = () => {
+    sessionStorage.setItem('rapidfix_emergency_onboarding_dismissed', 'true');
+    setShowEmergencyOnboarding(false);
+  };
+
   const handleOpenSos = () => {
     window.dispatchEvent(new CustomEvent('open-rapidfix-sos'));
   };
@@ -224,14 +258,12 @@ export default function ServicesPage() {
             </div>
           </div>
 
-          <button 
+          <SOSButton 
             onClick={handleOpenSos} 
+            variant="compact"
+            label="Get help"
             style={styles.getHelpBtn}
-            title="Emergency Roadside Helplines (NHAI 1033 & Police 112)"
-          >
-            <PhoneCall size={14} color="#FFFFFF" />
-            <span>Get help</span>
-          </button>
+          />
         </div>
 
         {/* ─── 3. PRIMARY ACTION CARDS (2-CARD GRID) ────────────────────────── */}
@@ -395,7 +427,7 @@ export default function ServicesPage() {
           {/* Tile 3: RapidFix Wallet */}
           <div 
             style={styles.actionTile}
-            onClick={() => alert(`RapidFix Emergency Wallet\nAvailable Balance: ₹${(user?.walletBalance ?? 0).toLocaleString('en-IN')}\nAccount: ${user?.phone || user?.name || 'Customer'}`)}
+            onClick={() => setWalletAlert(true)}
             title="Emergency Cashless Breakdown Balance"
           >
             <div style={styles.tileIconCircle}>
@@ -418,6 +450,27 @@ export default function ServicesPage() {
       <ProfileGateModal
         isOpen={showProfileGate}
         onClose={handleDismissProfileGate}
+      />
+
+      {/* ─── 10. OPTIONAL EMERGENCY CONTACTS ONBOARDING & SETUP MODALS ─────────── */}
+      <EmergencyOnboardingModal
+        isOpen={showEmergencyOnboarding}
+        onOpenSetup={handleOpenEmergencySetup}
+        onDismiss={handleDismissEmergencyOnboarding}
+      />
+
+      <EmergencyContactsModal
+        isOpen={showContactsModal}
+        onClose={() => setShowContactsModal(false)}
+      />
+
+      {/* ─── 11. RAPIDFIX EMERGENCY WALLET MODAL ─────────────────────────────── */}
+      <AlertModal
+        isOpen={walletAlert}
+        onClose={() => setWalletAlert(false)}
+        type="info"
+        title="RapidFix Emergency Wallet"
+        message={`Available Balance: ₹${(user?.walletBalance ?? 0).toLocaleString('en-IN')}. Cashless breakdown rescue funds for ${user?.phone || user?.name || 'Customer'}.`}
       />
     </div>
   );

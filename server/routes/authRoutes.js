@@ -47,6 +47,12 @@ const {
   addSavedVehicle,
   setDefaultVehicle,
   deleteSavedVehicle,
+  getPersonalEmergencyContacts,
+  addPersonalEmergencyContact,
+  updatePersonalEmergencyContact,
+  setPrimaryPersonalEmergencyContact,
+  deletePersonalEmergencyContact,
+  skipEmergencyOnboarding,
 } = require('../controllers/authController');
 
 // Auth middleware — verifies JWT before allowing access to protected routes
@@ -172,6 +178,23 @@ router.get('/vehicles', protect, getSavedVehicles);
 router.post('/vehicles', protect, addSavedVehicle);
 router.patch('/vehicles/:vehicleId/default', protect, setDefaultVehicle);
 router.delete('/vehicles/:vehicleId', protect, deleteSavedVehicle);
+
+/**
+ * Personal Emergency Contacts API (Sprint 5 — Day 41+)
+ * Maximum 2 contacts per customer. Primary contact handling and atomic concurrency control.
+ * GET    /api/auth/emergency-contacts
+ * POST   /api/auth/emergency-contacts
+ * PUT    /api/auth/emergency-contacts/:contactId
+ * PATCH  /api/auth/emergency-contacts/:contactId/primary
+ * DELETE /api/auth/emergency-contacts/:contactId
+ * PATCH  /api/auth/emergency-contacts/skip-onboarding
+ */
+router.get('/emergency-contacts', protect, getPersonalEmergencyContacts);
+router.post('/emergency-contacts', protect, addPersonalEmergencyContact);
+router.put('/emergency-contacts/:contactId', protect, updatePersonalEmergencyContact);
+router.patch('/emergency-contacts/:contactId/primary', protect, setPrimaryPersonalEmergencyContact);
+router.delete('/emergency-contacts/:contactId', protect, deletePersonalEmergencyContact);
+router.patch('/emergency-contacts/skip-onboarding', protect, skipEmergencyOnboarding);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EXPORT

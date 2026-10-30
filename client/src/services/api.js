@@ -46,7 +46,12 @@
  */
 
 import axios from 'axios';
-import { saveNearbyMechanicsCache, getNearbyMechanicsCache } from './offline';
+import {
+  saveNearbyMechanicsCache,
+  getNearbyMechanicsCache,
+  saveEmergencyContactsCache,
+  getEmergencyContactsCache,
+} from './offline';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. BASE AXIOS INSTANCE CONFIGURATION
@@ -287,7 +292,41 @@ export const authAPI = {
   deleteSavedVehicle: async (vehicleId) => {
     const res = await api.delete(`/auth/vehicles/${vehicleId}`);
     return res.data;
-  }
+  },
+
+  /**
+   * Personal Emergency Contacts (Sprint 5 — Day 41+)
+   * Maximum 2 contacts per customer, authenticated and user-scoped.
+   */
+  getPersonalEmergencyContacts: async () => {
+    const res = await api.get('/auth/emergency-contacts');
+    return res.data;
+  },
+
+  addPersonalEmergencyContact: async (contactData) => {
+    const res = await api.post('/auth/emergency-contacts', contactData);
+    return res.data;
+  },
+
+  updatePersonalEmergencyContact: async (contactId, contactData) => {
+    const res = await api.put(`/auth/emergency-contacts/${contactId}`, contactData);
+    return res.data;
+  },
+
+  setPrimaryPersonalEmergencyContact: async (contactId) => {
+    const res = await api.patch(`/auth/emergency-contacts/${contactId}/primary`);
+    return res.data;
+  },
+
+  deletePersonalEmergencyContact: async (contactId) => {
+    const res = await api.delete(`/auth/emergency-contacts/${contactId}`);
+    return res.data;
+  },
+
+  skipEmergencyOnboarding: async () => {
+    const res = await api.patch('/auth/emergency-contacts/skip-onboarding');
+    return res.data;
+  },
 };
 
 /**
@@ -301,6 +340,12 @@ export const userAPI = {
   getAddresses: authAPI.getSavedAddresses,
   addAddress: authAPI.addSavedAddress,
   deleteAddress: authAPI.deleteSavedAddress,
+  getEmergencyContacts: authAPI.getPersonalEmergencyContacts,
+  addEmergencyContact: authAPI.addPersonalEmergencyContact,
+  updateEmergencyContact: authAPI.updatePersonalEmergencyContact,
+  setPrimaryEmergencyContact: authAPI.setPrimaryPersonalEmergencyContact,
+  deleteEmergencyContact: authAPI.deletePersonalEmergencyContact,
+  skipEmergencyOnboarding: authAPI.skipEmergencyOnboarding,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -776,6 +821,52 @@ export const adminAPI = {
   reassignDispatch: async (requestId, data) => {
     const res = await api.patch(`/admin/requests/${requestId}/reassign`, data);
     return res.data;
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 8. EMERGENCY SOS API NAMESPACE (Day 41)
+// ─────────────────────────────────────────────────────────────────────────────
+export const emergencyAPI = {
+  /**
+   * Fetches authoritative emergency contacts from backend.
+   * Automatically updates IndexedDB local cache and falls back to IndexedDB/statutory cache when offline.
+   *
+   * @returns {Promise<{success: boolean, count: number, contacts: Array, fromCache?: boolean, cachedAt?: number}>}
+   */
+  getEmergencyContacts: async () => {
+    try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        const cached = await getEmergencyContactsCache();
+        return {
+          success: true,
+          count: cached.contacts.length,
+          contacts: cached.contacts,
+          fromCache: true,
+          cachedAt: cached.cachedAt,
+          isStatutoryDefault: cached.isStatutoryDefault,
+        };
+      }
+
+      const res = await api.get('/emergency/contacts');
+      if (res.data && res.data.success && Array.isArray(res.data.contacts)) {
+        saveEmergencyContactsCache(res.data.contacts).catch((err) => {
+          console.warn('[emergencyAPI] Background IndexedDB cache write failed:', err);
+        });
+      }
+      return { ...res.data, fromCache: false };
+    } catch (err) {
+      console.warn('[emergencyAPI] Network fetch failed, falling back to offline cache:', err);
+      const cached = await getEmergencyContactsCache();
+      return {
+        success: true,
+        count: cached.contacts.length,
+        contacts: cached.contacts,
+        fromCache: true,
+        cachedAt: cached.cachedAt,
+        isStatutoryDefault: cached.isStatutoryDefault,
+      };
+    }
   }
 };
 

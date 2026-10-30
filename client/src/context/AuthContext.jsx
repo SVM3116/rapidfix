@@ -60,6 +60,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authAPI } from '../services/api';
 import { connectSocket, disconnectSocket } from '../services/socket';
+import { clearPersonalEmergencyContactsCache } from '../services/offline';
 
 // Create the React Context container
 const AuthContext = createContext(null);
@@ -180,6 +181,9 @@ export const AuthProvider = ({ children }) => {
     sessionStorage.removeItem('rapidfix_profile_gate_dismissed');
     sessionStorage.removeItem('rapidfix_location_prompted_once');
     sessionStorage.removeItem('rapidfix_breakdown_draft');
+
+    // Purge user-scoped personal emergency contacts cache from IndexedDB
+    clearPersonalEmergencyContactsCache();
   };
 
   /**
@@ -191,6 +195,7 @@ export const AuthProvider = ({ children }) => {
    */
   const switchRoleDev = (newRole) => {
     setRole(newRole);
+    clearPersonalEmergencyContactsCache();
     if (user) {
       const updatedUser = { ...user, role: newRole };
       setUser(updatedUser);
