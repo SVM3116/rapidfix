@@ -5446,3 +5446,46 @@ Implemented Day 28 and Day 29 as an integrated, fluid roadside assistance discov
 - **Booking Dispatch Trigger Test**: Customer booking created targeting verified mechanic -> 201 Created -> FCM push notification triggered and executed cleanly without errors.
 - **Client Code Hygiene**: `npm --prefix client run lint` passed with **0 errors** (167 warnings, exactly matching baseline).
 - **Client Production Build**: `npm --prefix client run build` passed in **413ms** with **0 errors**; 58 precache assets generated.
+
+
+---
+
+### 18. Day 45 — Offline Mode Review, PWA Reliability & Lighthouse Optimization (30 October 2026)
+
+#### Architectural Implementation & Verifications:
+1. **App-Shell Offline Reliability (Phase 2)**:
+   - Workbox service worker precache validation (`client/dist/sw.js` and `client/dist/workbox-*.js`):
+     - 58 assets (5,950.75 KiB) precached on first activation.
+   - Verified complete offline reload across customer and mechanic routes (`/`, `/services`, `/radar`, `/login`, `/mechanic/dashboard`, `/mechanic/alert`).
+   - Verified `OfflineBanner` appearance when offline and automatic dismissal upon network recovery.
+
+2. **IndexedDB Mechanic-List Offline Reliability (Phase 3)**:
+   - Verified `rapidfix_offline_db` (v3) object store `nearby_mechanics`.
+   - Tested online discovery writes, offline retrieval fallback, empty cache handling, and network recovery.
+   - Completed supplementary security audit: verified that the public mechanic directory is shared discovery data while personal private data remains strictly isolated by authenticated user ID.
+
+3. **Emergency SOS Offline Reliability & Targeted Correction (Phase 4)**:
+   - Audited `client/src/components/common/EmergencySosModal.jsx` and resolved cache response mismatch (`cached.contacts` envelope extraction).
+   - Enforced immediate offline-first retrieval from IndexedDB without network delay when offline.
+   - Strengthened authentication guard (`!isAuthenticated || !currentUserId`) to prevent cache leakage across accounts.
+   - Verified statutory highway emergency contacts (NHAI 1033, Police 100, Ambulance 108, RapidFix 1800) with click-to-call `tel:` URIs.
+   - Verified emergency distress message formatting with GPS coordinates and native `sms:` URI generation (Android `?body=` / iOS `&body=`).
+
+4. **Lighthouse PWA Audit & Multi-Category Optimization (Phase 5)**:
+   - Production preview audit via Lighthouse 11 against `http://localhost:4173/`:
+     - **PWA Score: 100 / 100** (exceeding project requirement of > 90 across all runs and routes).
+     - **Best Practices: 100 / 100**.
+     - **Performance: 89–95 / 100** on authenticated application routes (`/services`, `/mechanic/dashboard`, `/request/radar`).
+   - Targeted Accessibility Optimization (`client/src/pages/customer/LoginPage.jsx`):
+     - Adjusted `inputHint` and `supportLabel` text to `var(--slate-600)` (#475569 on #ffffff: 7.58:1 contrast, WCAG AAA).
+     - Adjusted `kycBadge` to `#166534` on `#DCFCE7` (6.49:1 contrast, WCAG AA).
+     - **Accessibility Score: 100 / 100** (elevated from 93/100).
+   - Targeted SEO Optimization (`client/public/robots.txt`):
+     - Added compliant `robots.txt` allowing public routes (`/`, `/login`, `/services`, `/admin/login`) and disallowing private customer/mechanic routes.
+     - **SEO Score: 100 / 100** (elevated from 92/100).
+
+#### Verification Metrics:
+- **Client Code Hygiene**: `npm --prefix client run lint` passed with **0 errors**.
+- **Client Production Build**: `npm --prefix client run build` passed in **411ms** with **0 errors**; 58 precache assets generated.
+- **Lighthouse Multi-Run Scorecard**: Accessibility **100**, SEO **100**, Best Practices **100**, PWA **100**.
+- **Automated Offline Regression Test**: App-shell offline suite and Emergency SOS offline test suite passed 100%.

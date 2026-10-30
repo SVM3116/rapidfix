@@ -642,7 +642,7 @@ export default function LoginPage() {
             {/* Trust Pillars & Emergency Support */}
             <div style={styles.footerSection}>
               <div style={styles.trustBadgesRow}>
-                <Badge variant="success" icon={ShieldCheck} size="sm">KYC Verified</Badge>
+                <Badge variant="success" icon={ShieldCheck} size="sm" style={styles.kycBadge}>KYC Verified</Badge>
                 <Badge variant="warning" icon={Clock} size="sm">Live GPS ETA</Badge>
                 <Badge variant="info" icon={Coins} size="sm">Upfront Pricing</Badge>
               </div>
@@ -1007,7 +1007,7 @@ const styles = {
   },
   inputHint: {
     fontSize: '11px',
-    color: 'var(--slate-400)',
+    color: 'var(--slate-600)',
     textAlign: 'left',
     marginTop: '2px'
   },
@@ -1109,9 +1109,13 @@ const styles = {
     gap: '4px',
     textAlign: 'center'
   },
+  kycBadge: {
+    color: '#166534',
+    borderColor: '#86EFAC'
+  },
   supportLabel: {
     fontSize: '11px',
-    color: 'var(--slate-400)',
+    color: 'var(--slate-600)',
     fontWeight: 500
   },
   supportPhoneLink: {

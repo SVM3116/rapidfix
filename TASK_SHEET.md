@@ -1014,13 +1014,13 @@
 
 ### Day 45 — Friday, 10 October 2026
 **Focus: Offline Mode Review**
-- [ ] Test all offline scenarios:
-  - App load offline (service worker cache)
-  - Mechanic list offline (IndexedDB cache)
-  - SOS offline (sms: URI — no internet needed)
-- [ ] Run Lighthouse PWA audit (target score > 90)
-- [ ] Fix any PWA audit failures
-- [ ] Commit and push
+- [x] Test all offline scenarios:
+  - [x] App load offline (service worker cache)
+  - [x] Mechanic list offline (IndexedDB cache)
+  - [x] SOS offline (sms: URI — no internet needed)
+- [x] Run Lighthouse PWA audit (target score > 90)
+- [x] Fix any PWA audit failures
+- [x] Commit and push
 
 ---
 

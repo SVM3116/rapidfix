@@ -114,34 +114,75 @@ export default function EmergencySosModal({ isOpen: propIsOpen, onClose: propOnC
   const currentUserId = user?._id || user?.id;
 
   const loadPersonalContacts = useCallback(async () => {
-    if (!isAuthenticated && !currentUserId) {
+    // Strict authentication guard: user must be authenticated with a valid ID
+    if (!isAuthenticated || !currentUserId) {
       setPersonalContacts([]);
+      setIsCachedPersonal(false);
       return;
     }
+
+    // Fast offline-first path: when disconnected, retrieve directly from IndexedDB without network delay
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      try {
+        const cached = await getPersonalEmergencyContactsCache(currentUserId);
+        const contactList = Array.isArray(cached) ? cached : (cached?.contacts || []);
+        if (contactList.length > 0) {
+          const sorted = [...contactList].sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0));
+          setPersonalContacts(sorted);
+          setIsCachedPersonal(true);
+        } else {
+          setPersonalContacts([]);
+          setIsCachedPersonal(false);
+        }
+      } catch (cErr) {
+        console.warn('[EmergencySosModal] Offline cache lookup error:', cErr);
+        setPersonalContacts([]);
+        setIsCachedPersonal(false);
+      }
+      return;
+    }
+
+    // Online path: fetch fresh personal emergency contacts from server API
     try {
       const res = await authAPI.getPersonalEmergencyContacts();
       if (res && res.success && Array.isArray(res.contacts)) {
         const sorted = [...res.contacts].sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0));
         setPersonalContacts(sorted);
         setIsCachedPersonal(Boolean(res.fromCache));
-        if (currentUserId) {
-          savePersonalEmergencyContactsCache(currentUserId, sorted).catch(() => {});
-        }
+        savePersonalEmergencyContactsCache(currentUserId, sorted).catch(() => {});
+      } else {
+        setPersonalContacts([]);
+        setIsCachedPersonal(false);
       }
     } catch (err) {
-      console.warn('[EmergencySosModal] Failed to load personal contacts from API, checking cache:', err);
-      if (currentUserId) {
+      // Authorization boundary: Never mask HTTP error responses (401, 403, 500) with cached contacts.
+      // Fall back to IndexedDB strictly on genuine connectivity/network failures.
+      const hasHttpResponse = Boolean(err.response);
+      const isNetworkFailure = !hasHttpResponse && (
+        (typeof navigator !== 'undefined' && !navigator.onLine) ||
+        err.code === 'ERR_NETWORK' ||
+        err.code === 'ECONNABORTED' ||
+        err.message === 'Network Error' ||
+        (err.request && !err.response)
+      );
+
+      if (isNetworkFailure) {
         try {
           const cached = await getPersonalEmergencyContactsCache(currentUserId);
-          if (Array.isArray(cached) && cached.length > 0) {
-            const sorted = [...cached].sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0));
+          const contactList = Array.isArray(cached) ? cached : (cached?.contacts || []);
+          if (contactList.length > 0) {
+            const sorted = [...contactList].sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0));
             setPersonalContacts(sorted);
             setIsCachedPersonal(true);
+            return;
           }
         } catch (cErr) {
           console.warn('[EmergencySosModal] Cache lookup error:', cErr);
         }
       }
+
+      setPersonalContacts([]);
+      setIsCachedPersonal(false);
     }
   }, [isAuthenticated, currentUserId]);
 

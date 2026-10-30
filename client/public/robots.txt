@@ -1,0 +1,27 @@
+# RapidFix - Trust-Based Real-Time Roadside Assistance Platform
+# Web Crawler Policy
+
+User-agent: *
+
+# Allow public landing and informational routes
+Allow: /
+Allow: /login
+Allow: /services
+
+# Disallow private customer journey and dispatch sessions
+Disallow: /request/
+Disallow: /tracking/
+Disallow: /bill/
+Disallow: /history
+Disallow: /garage
+Disallow: /invoice/
+
+# Disallow private mechanic partner dashboard & dispatches
+Disallow: /mechanic/
+
+# Disallow administrative governance portals
+Disallow: /admin/
+Allow: /admin/login
+
+# Disallow internal API endpoints
+Disallow: /api/
