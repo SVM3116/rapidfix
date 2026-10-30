@@ -1014,8 +1014,8 @@ const reassignDispatch = async (req, res, next) => {
             {
               requestId: String(id),
               type: 'dispatch_reassigned',
-              click_action: '/mechanic/dashboard',
-              link: '/mechanic/dashboard',
+              click_action: `/mechanic/alert?requestId=${id}`,
+              link: `/mechanic/alert?requestId=${id}`,
             }
           ).catch((pushErr) => {
             console.warn('[reassignDispatch] Push notification delivery notice:', pushErr.message);

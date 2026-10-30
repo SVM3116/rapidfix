@@ -299,6 +299,16 @@ export default function App() {
                 }
               />
               <Route
+                path="/mechanic/alert/:id"
+                element={
+                  <ProtectedRoute allowedRoles={['mechanic']} requireApprovedMechanic>
+                    <MobileLayout>
+                      <AlertPage />
+                    </MobileLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/mechanic/nav/:id"
                 element={
                   <ProtectedRoute allowedRoles={['mechanic']} requireApprovedMechanic>

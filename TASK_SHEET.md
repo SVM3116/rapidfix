@@ -1005,10 +1005,10 @@
 
 ### Day 44 — Thursday, 9 October 2026
 **Focus: PWA & Notification Polish**
-- [ ] Notification click → open app to job acceptance screen
-- [ ] Test full flow: Request raised → Push/Socket sent to mechanic → Mechanic accepts → Tracking begins → Dynamic PIN Handshake verified → Repair completed
-- [ ] Fix any notification timing or delivery issues
-- [ ] Commit and push
+- [x] Notification click → open app to job acceptance screen
+- [x] Test full flow: Request raised → Push/Socket sent to mechanic → Mechanic accepts → Tracking begins → Dynamic PIN Handshake verified → Repair completed
+- [x] Fix any notification timing or delivery issues
+- [x] Commit and push
 
 ---
 

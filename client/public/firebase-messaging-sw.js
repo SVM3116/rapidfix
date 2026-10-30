@@ -52,6 +52,8 @@ messaging.onBackgroundMessage((payload) => {
   const title = payload.data?.title || 'RapidFix Roadside Dispatch';
   const body = payload.data?.body || 'New roadside assistance breakdown alert nearby.';
 
+  const targetUrl = payload.data?.click_action || payload.data?.link || (payload.data?.requestId ? `/mechanic/alert?requestId=${payload.data.requestId}` : '/mechanic/dashboard');
+
   const notificationOptions = {
     body,
     icon: '/icons/pwa-192x192.png',
@@ -62,10 +64,11 @@ messaging.onBackgroundMessage((payload) => {
     renotify: true,
     data: {
       ...payload.data,
-      click_action: payload.data?.click_action || '/mechanic/dashboard',
+      click_action: targetUrl,
+      link: targetUrl,
     },
     actions: [
-      { action: 'open_dashboard', title: 'Open RapidFix' },
+      { action: 'open_dispatch', title: 'View Dispatch' },
     ],
   };
 
@@ -78,25 +81,34 @@ messaging.onBackgroundMessage((payload) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
-  const targetUrl = (event.notification.data && event.notification.data.click_action)
-    ? event.notification.data.click_action
-    : '/mechanic/dashboard';
+  const notifData = (event.notification && event.notification.data) || {};
+  let targetUrl = notifData.click_action || notifData.link || notifData.url;
+
+  if (!targetUrl && notifData.requestId) {
+    targetUrl = `/mechanic/alert?requestId=${notifData.requestId}`;
+  }
+  if (!targetUrl) {
+    targetUrl = '/mechanic/dashboard';
+  }
+
+  const origin = self.location.origin;
+  const fullTargetUrl = new URL(targetUrl, origin).href;
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-      // If a window is already open at the target URL, bring it to focus
+      // 1. If a window is already at this exact target URL, bring it to focus
       for (const client of windowClients) {
-        if (client.url.includes(targetUrl) && 'focus' in client) {
+        if (client.url === fullTargetUrl && 'focus' in client) {
           return client.focus();
         }
       }
-      // If window open at root or anywhere in RapidFix, navigate and focus
+      // 2. If any RapidFix window is open on this origin, focus it and navigate
       for (const client of windowClients) {
-        if ('focus' in client && 'navigate' in client) {
+        if (client.url.startsWith(origin) && 'focus' in client && 'navigate' in client) {
           return client.focus().then(() => client.navigate(targetUrl));
         }
       }
-      // Otherwise open a new window
+      // 3. Otherwise open a new window
       if (clients.openWindow) {
         return clients.openWindow(targetUrl);
       }

@@ -437,8 +437,8 @@ const createRequest = async (req, res, next) => {
           requestId: String(savedRequest._id),
           issueType: String(savedRequest.issueType || ''),
           urgencyLevel: String(savedRequest.urgencyLevel || 'medium'),
-          click_action: '/mechanic/dashboard',
-          link: '/mechanic/dashboard',
+          click_action: `/mechanic/alert?requestId=${savedRequest._id}`,
+          link: `/mechanic/alert?requestId=${savedRequest._id}`,
         };
 
         if (mechanicsWithTokens.length === 1) {
@@ -531,12 +531,27 @@ const getRequestById = async (req, res, next) => {
     }
 
     // ── Step 3: Authorization check ───────────────────────────────────────
-    // Only the user who created it, the assigned mechanic, or an admin can view details
+    // Only the user who created it, the assigned mechanic, an admin, or an
+    // authenticated, verified mechanic who was actually offered this pending dispatch can view it.
     const isOwner = serviceRequest.userId && serviceRequest.userId._id.toString() === currentUserId.toString();
     const isAssignedMechanic = serviceRequest.mechanicId && serviceRequest.mechanicId._id.toString() === currentUserId.toString();
     const isAdmin = userRole === 'admin';
 
-    if (!isOwner && !isAssignedMechanic && !isAdmin) {
+    // Day 44: Strictly authorize verified mechanics who were offered this pending broadcast
+    let wasOfferedToMechanic = false;
+    if (userRole === 'mechanic' && serviceRequest.status === 'pending') {
+      const isMechanicInBroadcast = Array.isArray(serviceRequest.broadcastedTo) &&
+        serviceRequest.broadcastedTo.some((mechId) => mechId && mechId.toString() === currentUserId.toString());
+
+      if (isMechanicInBroadcast) {
+        const mechDoc = await Mechanic.findById(currentUserId).select('_id isVerified verificationStatus isOnline');
+        if (mechDoc && (mechDoc.isVerified || mechDoc.verificationStatus === 'approved')) {
+          wasOfferedToMechanic = true;
+        }
+      }
+    }
+
+    if (!isOwner && !isAssignedMechanic && !isAdmin && !wasOfferedToMechanic) {
       return res.status(403).json({
         success: false,
         message: 'Access denied — you are not authorized to view this request.',
@@ -559,6 +574,18 @@ const getRequestById = async (req, res, next) => {
     // Assigned mechanics MUST NOT see this PIN in their API response!
     if (!isOwner && !isAdmin) {
       delete requestData.arrivalOtp;
+    }
+
+    // Security Check: Customer Privacy for unassigned / offered mechanics
+    // Mask customer telephone number until mechanic actually claims the job
+    if (wasOfferedToMechanic && !isAssignedMechanic && !isOwner && !isAdmin) {
+      if (requestData.userId && requestData.userId.phone) {
+        const rawPhone = String(requestData.userId.phone);
+        requestData.userId = {
+          ...requestData.userId,
+          phone: rawPhone.length > 4 ? rawPhone.slice(0, 2) + '******' + rawPhone.slice(-2) : 'Protected',
+        };
+      }
     }
 
     res.status(200).json({
