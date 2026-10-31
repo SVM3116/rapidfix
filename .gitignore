@@ -5,9 +5,12 @@ node_modules/
 .env
 .env.local
 .env.production
+.env.*
+!.env.example
 
 # Build output
 client/dist/
+client/dev-dist/
 server/dist/
 
 # OS files
@@ -45,6 +48,8 @@ server/uploads/
 # Test coverage reports
 coverage/
 .nyc_output/
+client/test-results/
+client/playwright-report/
 
 # Package manager debug logs
 yarn-error.log
@@ -55,7 +60,7 @@ pids/
 *.pid
 *.seed
 
-# Dev test pages — local only
+# Dev test pages ï¿½ local only
 test-auth.html
 test-auth.js
 
@@ -75,6 +80,8 @@ STITCH_*.md
 # Postman collections and environments
 *.postman_collection.json
 *.postman_environment.json
+!RapidFix_API_Collection.postman_collection.json
+!RapidFix_Environment.postman_environment.json
 
 # Reference demo folders and scratch analysis
 DEMO/

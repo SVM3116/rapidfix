@@ -1,0 +1,81 @@
+// @ts-check
+import { defineConfig, devices } from '@playwright/test';
+import path from 'path';
+
+/**
+ * ============================================================================
+ * FILE: client/playwright.config.js
+ * ============================================================================
+ *
+ * Master Playwright Configuration for RapidFix End-to-End Testing.
+ * Configures dual webServer lifecycle (Backend Test Server on 5001 & Frontend on 8081),
+ * serial execution, and responsive viewport projects.
+ * ============================================================================
+ */
+const rootDir = path.resolve(import.meta.dirname, '..');
+const clientDir = import.meta.dirname;
+
+export default defineConfig({
+  testDir: './e2e',
+  // Strictly serial execution to eliminate race conditions in shared Socket.IO and DB states
+  fullyParallel: false,
+  workers: 1,
+  // 60-second timeout per test to accommodate multi-step roadside lifecycle handshakes
+  timeout: 60 * 1000,
+  expect: {
+    timeout: 10 * 1000,
+  },
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [['list'], ['html', { open: 'never', outputFolder: './playwright-report' }]],
+
+  use: {
+    baseURL: 'http://127.0.0.1:8081',
+    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
+  },
+
+  projects: [
+    {
+      name: 'Desktop Chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1280, height: 800 },
+      },
+    },
+    {
+      name: 'Mobile Chromium (PWA Default)',
+      use: {
+        ...devices['Pixel 5'],
+        viewport: { width: 390, height: 844 },
+      },
+    },
+  ],
+
+  // Dual webServer configuration: boots isolated backend (5001) and frontend test server (8081)
+  webServer: [
+    {
+      command: 'node server/tests/e2eTestServer.js',
+      cwd: rootDir,
+      url: 'http://127.0.0.1:5001/api/health',
+      reuseExistingServer: false,
+      timeout: 30 * 1000,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+    {
+      command: 'npx vite --port 8081',
+      cwd: clientDir,
+      url: 'http://127.0.0.1:8081',
+      reuseExistingServer: false,
+      timeout: 30 * 1000,
+      env: {
+        VITE_API_URL: 'http://127.0.0.1:5001/api',
+        VITE_SOCKET_URL: 'http://127.0.0.1:5001',
+      },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  ],
+});
