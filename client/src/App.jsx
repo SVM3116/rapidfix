@@ -56,9 +56,11 @@ import EmergencySosModal from './components/common/EmergencySosModal';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. CUSTOMER PAGE IMPORTS (Stitch Screens 1 - 7)
-// LoginPage is synchronous for instantaneous initial app boot
+// Code-split with React.lazy; prefetch immediately only if on customer entry route to preserve instantaneous LCP
 // ─────────────────────────────────────────────────────────────────────────────
-import LoginPage from './pages/customer/LoginPage';
+const isCustomerEntry = typeof window !== 'undefined' && (window.location.pathname === '/' || window.location.pathname === '/login');
+const customerLoginPromise = isCustomerEntry ? import('./pages/customer/LoginPage') : null;
+const LoginPage = lazy(() => customerLoginPromise || import('./pages/customer/LoginPage'));
 const ServicesPage = lazy(() => import('./pages/customer/ServicesPage'));
 const BookMechanicPage = lazy(() => import('./pages/customer/BookMechanicPage'));
 const ConfirmPage = lazy(() => import('./pages/customer/ConfirmPage'));

@@ -66,7 +66,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        globIgnores: ['**/node_modules/**/*', 'sw.js', 'workbox-*.js', 'firebase-messaging-sw.js', 'screenshots/**/*', 'icons/**/*'],
+        globIgnores: ['**/node_modules/**/*', 'sw.js', 'workbox-*.js', 'firebase-messaging-sw.js', 'screenshots/**/*', 'icons/**/*', '**/vendor-pdf-*.js'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         importScripts: ['/firebase-messaging-sw.js'],
         navigateFallback: '/index.html',

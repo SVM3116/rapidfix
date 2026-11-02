@@ -1,0 +1,46 @@
+[
+  {
+    "slug": "customer_landing",
+    "name": "Customer Landing & Login",
+    "path": "/",
+    "scores": {
+      "performance": 83,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100
+    },
+    "metrics": {
+      "fcpMs": 1834,
+      "lcpMs": 4464,
+      "tbtMs": 20,
+      "cls": 0.0001,
+      "speedIndexMs": 1834
+    },
+    "resources": {
+      "totalRequests": 29,
+      "totalBytes": 460519
+    }
+  },
+  {
+    "slug": "admin_login",
+    "name": "Admin Portal Login",
+    "path": "/admin/login",
+    "scores": {
+      "performance": 98,
+      "accessibility": 93,
+      "bestPractices": 100,
+      "seo": 100
+    },
+    "metrics": {
+      "fcpMs": 1830,
+      "lcpMs": 1830,
+      "tbtMs": 25,
+      "cls": 0,
+      "speedIndexMs": 2880
+    },
+    "resources": {
+      "totalRequests": 21,
+      "totalBytes": 277383
+    }
+  }
+]

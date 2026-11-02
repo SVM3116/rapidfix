@@ -1,0 +1,120 @@
+{
+  "phase": "Day 50 Phase 2 Final Verification",
+  "environment": {
+    "lighthouseVersion": "13.6.0",
+    "device": "Simulated Moto G Power (2022) Mobile",
+    "throttling": "4G Slow (1.6 Mbps DL, 750 kbps UL, 150 ms RTT, 4x CPU slowdown)"
+  },
+  "customerLanding": {
+    "runs": [
+      {
+        "perf": 98,
+        "a11y": 100,
+        "bp": 100,
+        "seo": 100,
+        "fcpMs": 1857,
+        "lcpMs": 1857,
+        "tbtMs": 18,
+        "cls": 0,
+        "speedIndexMs": 2878,
+        "requests": 29,
+        "transferredBytes": 460541
+      },
+      {
+        "perf": 66,
+        "a11y": 100,
+        "bp": 100,
+        "seo": 100,
+        "fcpMs": 4784,
+        "lcpMs": 5984,
+        "tbtMs": 0,
+        "cls": 0,
+        "speedIndexMs": 4784,
+        "requests": 29,
+        "transferredBytes": 460514
+      },
+      {
+        "perf": 70,
+        "a11y": 100,
+        "bp": 100,
+        "seo": 100,
+        "fcpMs": 4826,
+        "lcpMs": 4826,
+        "tbtMs": 0,
+        "cls": 0,
+        "speedIndexMs": 4826,
+        "requests": 29,
+        "transferredBytes": 460514
+      }
+    ],
+    "median": {
+      "perf": 70,
+      "a11y": 100,
+      "bp": 100,
+      "seo": 100,
+      "fcpMs": 4784,
+      "lcpMs": 4826,
+      "tbtMs": 0,
+      "cls": 0,
+      "speedIndexMs": 4784,
+      "requests": 29,
+      "transferredBytes": 460514
+    }
+  },
+  "adminLogin": {
+    "runs": [
+      {
+        "perf": 98,
+        "a11y": 93,
+        "bp": 100,
+        "seo": 100,
+        "fcpMs": 1826,
+        "lcpMs": 1826,
+        "tbtMs": 7,
+        "cls": 0,
+        "speedIndexMs": 2904,
+        "requests": 21,
+        "transferredBytes": 277412
+      },
+      {
+        "perf": 98,
+        "a11y": 93,
+        "bp": 100,
+        "seo": 100,
+        "fcpMs": 1834,
+        "lcpMs": 1834,
+        "tbtMs": 6,
+        "cls": 0,
+        "speedIndexMs": 2863,
+        "requests": 21,
+        "transferredBytes": 277412
+      },
+      {
+        "perf": 98,
+        "a11y": 93,
+        "bp": 100,
+        "seo": 100,
+        "fcpMs": 1844,
+        "lcpMs": 1844,
+        "tbtMs": 9,
+        "cls": 0,
+        "speedIndexMs": 2850,
+        "requests": 21,
+        "transferredBytes": 277412
+      }
+    ],
+    "median": {
+      "perf": 98,
+      "a11y": 93,
+      "bp": 100,
+      "seo": 100,
+      "fcpMs": 1834,
+      "lcpMs": 1834,
+      "tbtMs": 7,
+      "cls": 0,
+      "speedIndexMs": 2863,
+      "requests": 21,
+      "transferredBytes": 277412
+    }
+  }
+}
