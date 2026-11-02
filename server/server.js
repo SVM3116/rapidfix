@@ -27,22 +27,56 @@ if (process.env.NODE_ENV !== 'test') {
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
 
-// Allow requests from React frontend (strictly port 8080 in dev, deployed URL in prod)
-const allowedOrigins = [
-  process.env.CLIENT_URL,
+// Allow requests from React frontend (strictly verified dev/preview/test ports, and configured CLIENT_URL)
+const localDevOrigins = [
   'http://localhost:8080',
   'http://127.0.0.1:8080',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+  'http://localhost:8081',
+  'http://127.0.0.1:8081',
+];
+
+const envOrigins = [
+  process.env.CLIENT_URL,
+  ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()) : []),
 ].filter(Boolean);
+
+// In production, require explicitly configured origins and fail safely if missing
+if (process.env.NODE_ENV === 'production' && envOrigins.length === 0) {
+  throw new Error(
+    '[FATAL CONFIG ERROR] Production environment requires CLIENT_URL or ALLOWED_ORIGINS to be configured. Refusing to start with open or missing CORS allowlist.'
+  );
+}
+
+// In production, strictly restrict to configured origins; in development/testing, include verified local ports
+const allowedOrigins = Array.from(
+  new Set([
+    ...envOrigins,
+    ...(process.env.NODE_ENV === 'production' ? [] : localDevOrigins),
+  ])
+);
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(null, true); // Dev-friendly permissive fallback
+    // 1. Allow non-browser requests with no Origin header (curl, mobile native apps, server-to-server)
+    if (!origin) {
+      return callback(null, true);
     }
+
+    // 2. Allow explicitly recognized frontend origins
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    // 3. Reject unrecognized origins with HTTP 403 Forbidden
+    const corsError = new Error(`CORS policy: Origin ${origin} is not allowed.`);
+    corsError.status = 403;
+    return callback(corsError);
   },
   credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept'],
 }));
 
 // Parse incoming JSON request bodies (so we can read req.body)
@@ -145,4 +179,4 @@ if (process.env.NODE_ENV !== 'test') {
   });
 }
 
-module.exports = { app, server, io };
+module.exports = { app, server, io, allowedOrigins };

@@ -89,3 +89,10 @@ rapid-breakdown-rescue-main/
 RAPIDFIX_PROJECT_DEEP_ANALYSIS.md
 *DEEP_ANALYSIS*.md
 
+# Temporary benchmark and diagnostic output
+*_benchmark_results.json
+*_matrix_results.json
+client/lh_*.json
+
+# Raw Day 49 Lighthouse runs only
+audit/day49_phase6/lh_*run*.json

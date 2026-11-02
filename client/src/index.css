@@ -384,9 +384,14 @@ html, body {
     display: none !important;
   }
 
-  .responsive-page-container,
-  .responsive-page-centered {
+  .responsive-page-container {
     padding: 1rem 0.75rem 2rem 0.75rem;
+  }
+
+  .responsive-page-centered {
+    padding: 1.5rem 0.75rem 2.5rem 0.75rem;
+    align-items: flex-start;
+    justify-content: center;
   }
 
   .responsive-card {
@@ -770,7 +775,7 @@ html, body {
   }
   .admin-cockpit-split-grid {
     display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
     gap: 1.25rem !important;
     align-items: stretch !important;
   }

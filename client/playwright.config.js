@@ -51,6 +51,34 @@ export default defineConfig({
         viewport: { width: 390, height: 844 },
       },
     },
+    {
+      name: 'Desktop Firefox',
+      use: {
+        ...devices['Desktop Firefox'],
+        viewport: { width: 1280, height: 800 },
+      },
+    },
+    {
+      name: 'Desktop Edge',
+      use: {
+        ...devices['Desktop Edge'],
+        channel: 'msedge',
+        viewport: { width: 1280, height: 800 },
+      },
+    },
+    {
+      name: 'Desktop WebKit',
+      use: {
+        ...devices['Desktop Safari'],
+        viewport: { width: 1280, height: 800 },
+      },
+    },
+    {
+      name: 'Mobile Safari (iOS WebKit)',
+      use: {
+        ...devices['iPhone 13'],
+      },
+    },
   ],
 
   // Dual webServer configuration: boots isolated backend (5001) and frontend test server (8081)

@@ -1,0 +1,7567 @@
+[
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Customer Login / Landing",
+    "path": "/",
+    "fcp": 340,
+    "lcp": 340,
+    "cls": 0.1012,
+    "tbt": 62,
+    "longTasks": 1,
+    "shifts": [
+      {
+        "value": 0.10125,
+        "startTime": 478,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "responsive-hero-split",
+            "textSnippet": "24/7 Roadside Emergency Fleet • Real-Time GPS TrackingFastes",
+            "prevRect": {
+              "x": 0,
+              "y": 126,
+              "w": 390,
+              "h": 638
+            },
+            "currRect": {
+              "x": 0,
+              "y": 113,
+              "w": 390,
+              "h": 664
+            },
+            "deltaY": -13
+          }
+        ]
+      }
+    ],
+    "domNodes": 187,
+    "loadTimeMs": 2301
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Customer Services Catalog",
+    "path": "/services",
+    "fcp": 328,
+    "lcp": 1924,
+    "cls": 0.0816,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 352,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00007,
+        "startTime": 450,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 319,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 319,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08097,
+        "startTime": 755,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Highway Breakdown Safety ProtocolEssential steps while waiti",
+            "prevRect": {
+              "x": 7,
+              "y": 515,
+              "w": 376,
+              "h": 329
+            },
+            "currRect": {
+              "x": 7,
+              "y": 591,
+              "w": 376,
+              "h": 253
+            },
+            "deltaY": 77
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "⚡ 15–20 minBook a MechanicAt-scene roadside visit, live trac",
+            "prevRect": {
+              "x": 7,
+              "y": 176,
+              "w": 376,
+              "h": 240
+            },
+            "currRect": {
+              "x": 7,
+              "y": 253,
+              "w": 376,
+              "h": 240
+            },
+            "deltaY": 77
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Roadside Emergency24×7Breakdown, flat tyre, dead battery or ",
+            "prevRect": {
+              "x": 4,
+              "y": 66,
+              "w": 382,
+              "h": 116
+            },
+            "currRect": {
+              "x": 4,
+              "y": 142,
+              "w": 382,
+              "h": 116
+            },
+            "deltaY": 77
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "REGISTERED GARAGEAdd VehicleNo Vehicle Registered YetActive ",
+            "prevRect": {
+              "x": 7,
+              "y": 413,
+              "w": 376,
+              "h": 105
+            },
+            "currRect": {
+              "x": 7,
+              "y": 489,
+              "w": 376,
+              "h": 105
+            },
+            "deltaY": 77
+          }
+        ]
+      }
+    ],
+    "domNodes": 247,
+    "loadTimeMs": 2300
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Customer Mechanic Radar",
+    "path": "/radar",
+    "fcp": 296,
+    "lcp": 1152,
+    "cls": 2.2121,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 315,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00011,
+        "startTime": 380,
+        "sources": [
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "Locating...",
+            "prevRect": {
+              "x": 277,
+              "y": 181,
+              "w": 75,
+              "h": 24
+            },
+            "currRect": {
+              "x": 263,
+              "y": 181,
+              "w": 89,
+              "h": 24
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08707,
+        "startTime": 407,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 230,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 340,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchBroadcastingREQUESTED SERVICEEmergency ",
+            "prevRect": {
+              "x": 10,
+              "y": 571,
+              "w": 370,
+              "h": 273
+            },
+            "currRect": {
+              "x": 10,
+              "y": 681,
+              "w": 370,
+              "h": 163
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 341,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 341
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 263,
+              "y": 181,
+              "w": 89,
+              "h": 24
+            },
+            "currRect": {
+              "x": 277,
+              "y": 181,
+              "w": 75,
+              "h": 24
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "svg",
+            "id": "",
+            "className": "[object SVGAnimatedString]",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 143,
+              "y": 817,
+              "w": 16,
+              "h": 16
+            },
+            "currRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "deltaY": -817
+          }
+        ]
+      },
+      {
+        "value": 0.09288,
+        "startTime": 419,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 340,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -111
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchBroadcastingREQUESTED SERVICEEmergency ",
+            "prevRect": {
+              "x": 10,
+              "y": 681,
+              "w": 370,
+              "h": 163
+            },
+            "currRect": {
+              "x": 10,
+              "y": 570,
+              "w": 370,
+              "h": 274
+            },
+            "deltaY": -111
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 337,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 230,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -107
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "SOSScanning...",
+            "prevRect": {
+              "x": 181,
+              "y": 100,
+              "w": 184,
+              "h": 56
+            },
+            "currRect": {
+              "x": 169,
+              "y": 100,
+              "w": 196,
+              "h": 56
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 528,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 528
+          }
+        ]
+      },
+      {
+        "value": 0.15978,
+        "startTime": 436,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 202
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchBroadcastingREQUESTED SERVICEEmergency ",
+            "prevRect": {
+              "x": 10,
+              "y": 570,
+              "w": 370,
+              "h": 274
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 202
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "svg",
+            "id": "",
+            "className": "[object SVGAnimatedString]",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 139,
+              "y": 816,
+              "w": 16,
+              "h": 16
+            },
+            "currRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "deltaY": -816
+          }
+        ]
+      },
+      {
+        "value": 0.09938,
+        "startTime": 467,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "currRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 428,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 322,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -106
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 620,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 620
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 484,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 503,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "currRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 428,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 322,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -106
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 620,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 620
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 517,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 617,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "currRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 428,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 322,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -106
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 620,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 620
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 667,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 684,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "currRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 428,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 322,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -106
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 620,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 620
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 699,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 733,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "currRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 428,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 322,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -106
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 620,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 620
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 783,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 800,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "currRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 428,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 322,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -106
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 620,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 620
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 834,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 849,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "currRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 428,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 322,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -106
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 620,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 620
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 900,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 916,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "currRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 428,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 322,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -106
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 620,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 620
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 950,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 968,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "currRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 428,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 322,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -106
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 620,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 620
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 1033,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 1050,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "currRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 428,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 322,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -106
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 620,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 620
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 1100,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 1117,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "currRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": -110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 26,
+              "y": 428,
+              "w": 338,
+              "h": 70
+            },
+            "currRect": {
+              "x": 26,
+              "y": 322,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": -106
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 30,
+              "y": 620,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 620
+          }
+        ]
+      },
+      {
+        "value": 0.08427,
+        "startTime": 1133,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 25,
+              "y": 321,
+              "w": 340,
+              "h": 340
+            },
+            "currRect": {
+              "x": 25,
+              "y": 431,
+              "w": 340,
+              "h": 340
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 10,
+              "y": 661,
+              "w": 370,
+              "h": 183
+            },
+            "currRect": {
+              "x": 10,
+              "y": 772,
+              "w": 370,
+              "h": 72
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 25,
+              "y": 229,
+              "w": 340,
+              "h": 78
+            },
+            "currRect": {
+              "x": 25,
+              "y": 339,
+              "w": 340,
+              "h": 78
+            },
+            "deltaY": 110
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 26,
+              "y": 432,
+              "w": 338,
+              "h": 66
+            },
+            "deltaY": 432
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "Locating...",
+            "prevRect": {
+              "x": 256,
+              "y": 181,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 275,
+              "y": 181,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00273,
+        "startTime": 1684,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 251,
+              "y": 228,
+              "w": 56,
+              "h": 56
+            },
+            "currRect": {
+              "x": 336,
+              "y": 226,
+              "w": 41,
+              "h": 56
+            },
+            "deltaY": -2
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 91,
+              "y": 213,
+              "w": 38,
+              "h": 46
+            },
+            "currRect": {
+              "x": 176,
+              "y": 211,
+              "w": 38,
+              "h": 46
+            },
+            "deltaY": -2
+          }
+        ]
+      }
+    ],
+    "domNodes": 267,
+    "loadTimeMs": 2342
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Customer Booking Flow",
+    "path": "/book-mechanic",
+    "fcp": 312,
+    "lcp": 668,
+    "cls": 0.0007,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 317,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00007,
+        "startTime": 433,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 319,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 319,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 138,
+    "loadTimeMs": 2268
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Customer Live Tracking",
+    "path": "/tracking/6ae75e64142f6f3ed00f9aad",
+    "fcp": 304,
+    "lcp": 2136,
+    "cls": 0.0134,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 314,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.01006,
+        "startTime": 670,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Your arrival PINShare this PIN only when the mechanic is phy",
+            "prevRect": {
+              "x": 0,
+              "y": 735,
+              "w": 390,
+              "h": 109
+            },
+            "currRect": {
+              "x": 0,
+              "y": 769,
+              "w": 390,
+              "h": 75
+            },
+            "deltaY": 33
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Call mechanicMessage",
+            "prevRect": {
+              "x": 33,
+              "y": 669,
+              "w": 327,
+              "h": 47
+            },
+            "currRect": {
+              "x": 21,
+              "y": 695,
+              "w": 339,
+              "h": 65
+            },
+            "deltaY": 25
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Bangalore Precision Mechanics(New Partner)• VerifiedPrecisio",
+            "prevRect": {
+              "x": 92,
+              "y": 620,
+              "w": 265,
+              "h": 22
+            },
+            "currRect": {
+              "x": 93,
+              "y": 606,
+              "w": 264,
+              "h": 82
+            },
+            "deltaY": -13
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 33,
+              "y": 607,
+              "w": 48,
+              "h": 48
+            },
+            "currRect": {
+              "x": 33,
+              "y": 624,
+              "w": 48,
+              "h": 48
+            },
+            "deltaY": 17
+          }
+        ]
+      },
+      {
+        "value": 0.00006,
+        "startTime": 697,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "SOS",
+            "prevRect": {
+              "x": 304,
+              "y": 72,
+              "w": 83,
+              "h": 44
+            },
+            "currRect": {
+              "x": 301,
+              "y": 73,
+              "w": 86,
+              "h": 43
+            },
+            "deltaY": 1
+          },
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "Accepted",
+            "prevRect": {
+              "x": 46,
+              "y": 534,
+              "w": 44,
+              "h": 15
+            },
+            "currRect": {
+              "x": 43,
+              "y": 534,
+              "w": 50,
+              "h": 15
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00273,
+        "startTime": 1065,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 251,
+              "y": 228,
+              "w": 56,
+              "h": 56
+            },
+            "currRect": {
+              "x": 336,
+              "y": 226,
+              "w": 41,
+              "h": 56
+            },
+            "deltaY": -2
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 91,
+              "y": 213,
+              "w": 38,
+              "h": 46
+            },
+            "currRect": {
+              "x": 176,
+              "y": 211,
+              "w": 38,
+              "h": 46
+            },
+            "deltaY": -2
+          }
+        ]
+      }
+    ],
+    "domNodes": 411,
+    "loadTimeMs": 2287
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Customer Garage History",
+    "path": "/history",
+    "fcp": 312,
+    "lcp": 680,
+    "cls": 0.0007,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 327,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "A",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00007,
+        "startTime": 418,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 319,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 319,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 135,
+    "loadTimeMs": 2270
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Customer Bill & Invoice",
+    "path": "/request/6ae75e64142f6f3ed00f9aad/bill",
+    "fcp": 292,
+    "lcp": 676,
+    "cls": 0.0014,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 316,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "A",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00007,
+        "startTime": 405,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 319,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 319,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00077,
+        "startTime": 662,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "1Payment",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 29,
+              "y": 84,
+              "w": 51,
+              "h": 48
+            },
+            "deltaY": 84
+          }
+        ]
+      }
+    ],
+    "domNodes": 150,
+    "loadTimeMs": 2253
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Customer Profile",
+    "path": "/profile",
+    "fcp": 324,
+    "lcp": 592,
+    "cls": 0.0007,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 341,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00007,
+        "startTime": 452,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 319,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 319,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 94,
+    "loadTimeMs": 2265
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Mechanic Login",
+    "path": "/login",
+    "fcp": 300,
+    "lcp": 348,
+    "cls": 0.1012,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.10125,
+        "startTime": 429,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "responsive-hero-split",
+            "textSnippet": "24/7 Roadside Emergency Fleet • Real-Time GPS TrackingFastes",
+            "prevRect": {
+              "x": 0,
+              "y": 126,
+              "w": 390,
+              "h": 638
+            },
+            "currRect": {
+              "x": 0,
+              "y": 113,
+              "w": 390,
+              "h": 664
+            },
+            "deltaY": -13
+          }
+        ]
+      }
+    ],
+    "domNodes": 187,
+    "loadTimeMs": 2297
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Mechanic Shift Dashboard",
+    "path": "/mechanic/dashboard",
+    "fcp": 372,
+    "lcp": 2312,
+    "cls": 0.0067,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 395,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "B",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00007,
+        "startTime": 498,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 319,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 319,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00607,
+        "startTime": 965,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Device GPS RequiredRapidFix Highway Operations requires your",
+            "prevRect": {
+              "x": 0,
+              "y": 257,
+              "w": 390,
+              "h": 351
+            },
+            "currRect": {
+              "x": 0,
+              "y": 248,
+              "w": 390,
+              "h": 369
+            },
+            "deltaY": -9
+          },
+          {
+            "nodeName": "A",
+            "id": "",
+            "className": "",
+            "textSnippet": "View Full Ledger",
+            "prevRect": {
+              "x": 256,
+              "y": 701,
+              "w": 120,
+              "h": 27
+            },
+            "currRect": {
+              "x": 252,
+              "y": 701,
+              "w": 124,
+              "h": 27
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 1728,
+        "sources": [
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "GPS Live 🛰️",
+            "prevRect": {
+              "x": 175,
+              "y": 254,
+              "w": 63,
+              "h": 17
+            },
+            "currRect": {
+              "x": 172,
+              "y": 254,
+              "w": 63,
+              "h": 17
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "•",
+            "prevRect": {
+              "x": 163,
+              "y": 254,
+              "w": 6,
+              "h": 17
+            },
+            "currRect": {
+              "x": 160,
+              "y": 254,
+              "w": 6,
+              "h": 17
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 352,
+    "loadTimeMs": 2335
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Mechanic Turn-by-Turn Nav",
+    "path": "/mechanic/nav/6ae75e64142f6f3ed00f9aad",
+    "fcp": 300,
+    "lcp": 628,
+    "cls": 0.0007,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 305,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "B",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00007,
+        "startTime": 474,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 319,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 319,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 214,
+    "loadTimeMs": 2261
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Mechanic Active Repair Job",
+    "path": "/mechanic/job/6ae75e64142f6f3ed00f9aad",
+    "fcp": 328,
+    "lcp": 724,
+    "cls": 0.0007,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 344,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00007,
+        "startTime": 468,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 319,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 319,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 127,
+    "loadTimeMs": 2292
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Mechanic Earnings & Ledger",
+    "path": "/mechanic/earnings",
+    "fcp": 308,
+    "lcp": 660,
+    "cls": 0.0007,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 327,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "B",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00007,
+        "startTime": 484,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 319,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 319,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 257,
+    "loadTimeMs": 2279
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Mechanic KYC Submission",
+    "path": "/mechanic/kyc",
+    "fcp": 340,
+    "lcp": 684,
+    "cls": 0.0007,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00059,
+        "startTime": 344,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "B",
+            "prevRect": {
+              "x": 282,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 336,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00007,
+        "startTime": 494,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 319,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 319,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 80,
+    "loadTimeMs": 2291
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Admin Login",
+    "path": "/admin/login",
+    "fcp": 308,
+    "lcp": 592,
+    "cls": 0.0001,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00007,
+        "startTime": 437,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 319,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 319,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 178,
+    "loadTimeMs": 2277
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Admin Operations Overview",
+    "path": "/admin",
+    "fcp": 312,
+    "lcp": 652,
+    "cls": 0.0003,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00007,
+        "startTime": 461,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 257,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 257,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00018,
+        "startTime": 683,
+        "sources": [
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "Sync Telemetry",
+            "prevRect": {
+              "x": 312,
+              "y": 40,
+              "w": 78,
+              "h": 31
+            },
+            "currRect": {
+              "x": 312,
+              "y": 32,
+              "w": 78,
+              "h": 47
+            },
+            "deltaY": -8
+          },
+          {
+            "nodeName": "#text",
+            "id": "",
+            "className": "",
+            "textSnippet": "Sync Telemetry",
+            "prevRect": {
+              "x": 346,
+              "y": 48,
+              "w": 44,
+              "h": 32
+            },
+            "currRect": {
+              "x": 342,
+              "y": 40,
+              "w": 48,
+              "h": 32
+            },
+            "deltaY": -8
+          }
+        ]
+      },
+      {
+        "value": 0.00004,
+        "startTime": 702,
+        "sources": [
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "Fleet (0)",
+            "prevRect": {
+              "x": 149,
+              "y": 771,
+              "w": 79,
+              "h": 25
+            },
+            "currRect": {
+              "x": 145,
+              "y": 771,
+              "w": 79,
+              "h": 25
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "#text",
+            "id": "",
+            "className": "",
+            "textSnippet": ")",
+            "prevRect": {
+              "x": 62,
+              "y": 776,
+              "w": 71,
+              "h": 15
+            },
+            "currRect": {
+              "x": 62,
+              "y": 776,
+              "w": 68,
+              "h": 15
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 427,
+    "loadTimeMs": 2301
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Admin KYC Moderation Queue",
+    "path": "/admin/kyc",
+    "fcp": 436,
+    "lcp": 776,
+    "cls": 0.0161,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00007,
+        "startTime": 604,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 257,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 257,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.01606,
+        "startTime": 789,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Queue is ClearAll mechanic applications have been reviewed.S",
+            "prevRect": {
+              "x": 4,
+              "y": 436,
+              "w": 386,
+              "h": 409
+            },
+            "currRect": {
+              "x": 4,
+              "y": 415,
+              "w": 386,
+              "h": 429
+            },
+            "deltaY": -20
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Pending Review (0)Approved Fleet (1)Rejected / Incomplete (0",
+            "prevRect": {
+              "x": 16,
+              "y": 301,
+              "w": 358,
+              "h": 131
+            },
+            "currRect": {
+              "x": 16,
+              "y": 281,
+              "w": 358,
+              "h": 131
+            },
+            "deltaY": -20
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "Refresh",
+            "prevRect": {
+              "x": 229,
+              "y": 218,
+              "w": 120,
+              "h": 33
+            },
+            "currRect": {
+              "x": 238,
+              "y": 208,
+              "w": 94,
+              "h": 33
+            },
+            "deltaY": -10
+          },
+          {
+            "nodeName": "svg",
+            "id": "",
+            "className": "[object SVGAnimatedString]",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 54,
+              "y": 227,
+              "w": 14,
+              "h": 15
+            },
+            "currRect": {
+              "x": 54,
+              "y": 217,
+              "w": 15,
+              "h": 15
+            },
+            "deltaY": -10
+          }
+        ]
+      }
+    ],
+    "domNodes": 106,
+    "loadTimeMs": 2431
+  },
+  {
+    "viewport": "Mobile (390x844)",
+    "width": 390,
+    "height": 844,
+    "route": "Admin Dispatches Console",
+    "path": "/admin/dispatches",
+    "fcp": 352,
+    "lcp": 720,
+    "cls": 0.0004,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00007,
+        "startTime": 501,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 148,
+              "y": 257,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 144,
+              "y": 257,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00029,
+        "startTime": 735,
+        "sources": [
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "Sync Telemetry",
+            "prevRect": {
+              "x": 312,
+              "y": 40,
+              "w": 78,
+              "h": 31
+            },
+            "currRect": {
+              "x": 312,
+              "y": 32,
+              "w": 78,
+              "h": 47
+            },
+            "deltaY": -8
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "Critical SOS0",
+            "prevRect": {
+              "x": 304,
+              "y": 703,
+              "w": 86,
+              "h": 27
+            },
+            "currRect": {
+              "x": 300,
+              "y": 703,
+              "w": 90,
+              "h": 27
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "#text",
+            "id": "",
+            "className": "",
+            "textSnippet": "Sync Telemetry",
+            "prevRect": {
+              "x": 346,
+              "y": 48,
+              "w": 44,
+              "h": 32
+            },
+            "currRect": {
+              "x": 342,
+              "y": 40,
+              "w": 48,
+              "h": 32
+            },
+            "deltaY": -8
+          }
+        ]
+      },
+      {
+        "value": 0.00006,
+        "startTime": 1151,
+        "sources": [
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "Google Maps Live",
+            "prevRect": {
+              "x": 64,
+              "y": 662,
+              "w": 117,
+              "h": 34
+            },
+            "currRect": {
+              "x": 69,
+              "y": 662,
+              "w": 112,
+              "h": 34
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 360,
+    "loadTimeMs": 2318
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Customer Login / Landing",
+    "path": "/",
+    "fcp": 388,
+    "lcp": 388,
+    "cls": 0.0003,
+    "tbt": 79,
+    "longTasks": 1,
+    "shifts": [
+      {
+        "value": 0.00034,
+        "startTime": 549,
+        "sources": [
+          {
+            "nodeName": "#text",
+            "id": "",
+            "className": "",
+            "textSnippet": "Enter your 10-digit mobile number. We will send an instant S",
+            "prevRect": {
+              "x": 818,
+              "y": 376,
+              "w": 320,
+              "h": 35
+            },
+            "currRect": {
+              "x": 818,
+              "y": 375,
+              "w": 320,
+              "h": 35
+            },
+            "deltaY": -1
+          },
+          {
+            "nodeName": "#text",
+            "id": "",
+            "className": "",
+            "textSnippet": "1800-RAPID-FIX (1800-72743-349)",
+            "prevRect": {
+              "x": 129,
+              "y": 668,
+              "w": 463,
+              "h": 16
+            },
+            "currRect": {
+              "x": 129,
+              "y": 668,
+              "w": 494,
+              "h": 16
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "P",
+            "id": "",
+            "className": "",
+            "textSnippet": "On-Demand Roadside Assistance & Emergency Fleet",
+            "prevRect": {
+              "x": 839,
+              "y": 237,
+              "w": 280,
+              "h": 18
+            },
+            "currRect": {
+              "x": 827,
+              "y": 237,
+              "w": 303,
+              "h": 18
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "A",
+            "id": "",
+            "className": "",
+            "textSnippet": "1800-RAPID-FIX (Toll Free 24/7)",
+            "prevRect": {
+              "x": 870,
+              "y": 700,
+              "w": 216,
+              "h": 20
+            },
+            "currRect": {
+              "x": 866,
+              "y": 699,
+              "w": 224,
+              "h": 20
+            },
+            "deltaY": -1
+          },
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "Highway Emergency Offline Helpline:",
+            "prevRect": {
+              "x": 885,
+              "y": 679,
+              "w": 186,
+              "h": 17
+            },
+            "currRect": {
+              "x": 880,
+              "y": 678,
+              "w": 195,
+              "h": 17
+            },
+            "deltaY": -1
+          }
+        ]
+      }
+    ],
+    "domNodes": 187,
+    "loadTimeMs": 2318
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Customer Services Catalog",
+    "path": "/services",
+    "fcp": 344,
+    "lcp": 1956,
+    "cls": 0.0201,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 366,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "A",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 524,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.01993,
+        "startTime": 724,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Highway Breakdown Safety ProtocolEssential steps while waiti",
+            "prevRect": {
+              "x": 408,
+              "y": 460,
+              "w": 464,
+              "h": 295
+            },
+            "currRect": {
+              "x": 408,
+              "y": 536,
+              "w": 464,
+              "h": 264
+            },
+            "deltaY": 77
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "⚡ 15–20 minBook a MechanicAt-scene roadside visit, live trac",
+            "prevRect": {
+              "x": 408,
+              "y": 155,
+              "w": 464,
+              "h": 205
+            },
+            "currRect": {
+              "x": 408,
+              "y": 232,
+              "w": 464,
+              "h": 205
+            },
+            "deltaY": 77
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "REGISTERED GARAGEAdd VehicleNo Vehicle Registered YetActive ",
+            "prevRect": {
+              "x": 408,
+              "y": 358,
+              "w": 464,
+              "h": 105
+            },
+            "currRect": {
+              "x": 408,
+              "y": 434,
+              "w": 464,
+              "h": 105
+            },
+            "deltaY": 77
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Roadside Emergency24×7Breakdown, flat tyre, dead battery or ",
+            "prevRect": {
+              "x": 405,
+              "y": 67,
+              "w": 470,
+              "h": 95
+            },
+            "currRect": {
+              "x": 405,
+              "y": 143,
+              "w": 470,
+              "h": 95
+            },
+            "deltaY": 77
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Track ServiceLive RadarTrip HistoryTax InvoicesRF Wallet₹0",
+            "prevRect": {
+              "x": 408,
+              "y": 751,
+              "w": 464,
+              "h": 49
+            },
+            "currRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "deltaY": -751
+          }
+        ]
+      }
+    ],
+    "domNodes": 247,
+    "loadTimeMs": 2317
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Customer Mechanic Radar",
+    "path": "/radar",
+    "fcp": 344,
+    "lcp": 440,
+    "cls": 0.2393,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 360,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "A",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.0174,
+        "startTime": 418,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 216,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 308,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchBroadcastingREQUESTED SERVICEEmergency ",
+            "prevRect": {
+              "x": 419,
+              "y": 557,
+              "w": 442,
+              "h": 243
+            },
+            "currRect": {
+              "x": 419,
+              "y": 648,
+              "w": 442,
+              "h": 152
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 435,
+              "y": 309,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": 309
+          },
+          {
+            "nodeName": "svg",
+            "id": "",
+            "className": "[object SVGAnimatedString]",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 588,
+              "y": 784,
+              "w": 16,
+              "h": 16
+            },
+            "currRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "deltaY": -784
+          },
+          {
+            "nodeName": "svg",
+            "id": "",
+            "className": "[object SVGAnimatedString]",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 466,
+              "y": 733,
+              "w": 14,
+              "h": 14
+            },
+            "currRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "deltaY": -733
+          }
+        ]
+      },
+      {
+        "value": 0.00002,
+        "startTime": 424,
+        "sources": [
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "Locating...",
+            "prevRect": {
+              "x": 758,
+              "y": 167,
+              "w": 75,
+              "h": 24
+            },
+            "currRect": {
+              "x": 744,
+              "y": 167,
+              "w": 89,
+              "h": 24
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00049,
+        "startTime": 437,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "ESTIMATED FARE₹550",
+            "prevRect": {
+              "x": 687,
+              "y": 740,
+              "w": 128,
+              "h": 40
+            },
+            "currRect": {
+              "x": 727,
+              "y": 740,
+              "w": 87,
+              "h": 40
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "EN_ROUTE",
+            "prevRect": {
+              "x": 745,
+              "y": 676,
+              "w": 84,
+              "h": 23
+            },
+            "currRect": {
+              "x": 757,
+              "y": 676,
+              "w": 72,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00043,
+        "startTime": 479,
+        "sources": [
+          {
+            "nodeName": "#text",
+            "id": "",
+            "className": "",
+            "textSnippet": "Redirecting to live tracking...",
+            "prevRect": {
+              "x": 475,
+              "y": 247,
+              "w": 358,
+              "h": 35
+            },
+            "currRect": {
+              "x": 475,
+              "y": 246,
+              "w": 358,
+              "h": 35
+            },
+            "deltaY": -1
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "SOSScanning...",
+            "prevRect": {
+              "x": 662,
+              "y": 97,
+              "w": 184,
+              "h": 56
+            },
+            "currRect": {
+              "x": 650,
+              "y": 97,
+              "w": 196,
+              "h": 56
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 518,
+              "y": 327,
+              "w": 260,
+              "h": 18
+            },
+            "currRect": {
+              "x": 509,
+              "y": 326,
+              "w": 278,
+              "h": 18
+            },
+            "deltaY": -1
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "Locating...",
+            "prevRect": {
+              "x": 744,
+              "y": 167,
+              "w": 89,
+              "h": 24
+            },
+            "currRect": {
+              "x": 737,
+              "y": 167,
+              "w": 96,
+              "h": 23
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "EN_ROUTE",
+            "prevRect": {
+              "x": 757,
+              "y": 676,
+              "w": 72,
+              "h": 23
+            },
+            "currRect": {
+              "x": 753,
+              "y": 675,
+              "w": 76,
+              "h": 23
+            },
+            "deltaY": -1
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 553,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "currRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 435,
+              "y": 400,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": 400
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 737,
+              "y": 167,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 756,
+              "y": 167,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 569,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "currRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 435,
+              "y": 396,
+              "w": 410,
+              "h": 70
+            },
+            "currRect": {
+              "x": 435,
+              "y": 308,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": -88
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 439,
+              "y": 606,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 606
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 585,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "currRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 435,
+              "y": 400,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": 400
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 737,
+              "y": 167,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 756,
+              "y": 167,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 619,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "currRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 435,
+              "y": 396,
+              "w": 410,
+              "h": 70
+            },
+            "currRect": {
+              "x": 435,
+              "y": 308,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": -88
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 439,
+              "y": 606,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 606
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 687,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "currRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 435,
+              "y": 400,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": 400
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 737,
+              "y": 167,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 756,
+              "y": 167,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 704,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "currRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 435,
+              "y": 396,
+              "w": 410,
+              "h": 70
+            },
+            "currRect": {
+              "x": 435,
+              "y": 308,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": -88
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 439,
+              "y": 606,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 606
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 720,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "currRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 435,
+              "y": 400,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": 400
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 737,
+              "y": 167,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 756,
+              "y": 167,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 753,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "currRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 435,
+              "y": 396,
+              "w": 410,
+              "h": 70
+            },
+            "currRect": {
+              "x": 435,
+              "y": 308,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": -88
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 439,
+              "y": 606,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 606
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 771,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "currRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 435,
+              "y": 400,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": 400
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 737,
+              "y": 167,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 756,
+              "y": 167,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 786,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "currRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 435,
+              "y": 396,
+              "w": 410,
+              "h": 70
+            },
+            "currRect": {
+              "x": 435,
+              "y": 308,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": -88
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 439,
+              "y": 606,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 606
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 802,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "currRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 435,
+              "y": 400,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": 400
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 737,
+              "y": 167,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 756,
+              "y": 167,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 819,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "currRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": -92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 435,
+              "y": 396,
+              "w": 410,
+              "h": 70
+            },
+            "currRect": {
+              "x": 435,
+              "y": 308,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": -88
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": ">4.0 High 2.5–4.0 <2.5",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 439,
+              "y": 606,
+              "w": 211,
+              "h": 38
+            },
+            "deltaY": 606
+          }
+        ]
+      },
+      {
+        "value": 0.01699,
+        "startTime": 886,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics... >4.0 High 2",
+            "prevRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 340
+            },
+            "currRect": {
+              "x": 434,
+              "y": 399,
+              "w": 412,
+              "h": 340
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Active Radar DispatchEN_ROUTEREQUESTED SERVICEBattery comple",
+            "prevRect": {
+              "x": 419,
+              "y": 647,
+              "w": 442,
+              "h": 153
+            },
+            "currRect": {
+              "x": 419,
+              "y": 739,
+              "w": 442,
+              "h": 61
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Booking ConfirmedMechanic partner assigned & accepted! Redir",
+            "prevRect": {
+              "x": 434,
+              "y": 215,
+              "w": 412,
+              "h": 78
+            },
+            "currRect": {
+              "x": 434,
+              "y": 307,
+              "w": 412,
+              "h": 78
+            },
+            "deltaY": 92
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Scanning 50 km radius for certified mechanics...",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 435,
+              "y": 400,
+              "w": 410,
+              "h": 66
+            },
+            "deltaY": 400
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "My GPS",
+            "prevRect": {
+              "x": 737,
+              "y": 167,
+              "w": 96,
+              "h": 23
+            },
+            "currRect": {
+              "x": 756,
+              "y": 167,
+              "w": 77,
+              "h": 23
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 283,
+    "loadTimeMs": 2349
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Customer Booking Flow",
+    "path": "/book-mechanic",
+    "fcp": 356,
+    "lcp": 696,
+    "cls": 0.0001,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 359,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 509,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 138,
+    "loadTimeMs": 2326
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Customer Live Tracking",
+    "path": "/tracking/6ae75e64142f6f3ed00f9aad",
+    "fcp": 320,
+    "lcp": 676,
+    "cls": 0.0009,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 322,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 468,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00079,
+        "startTime": 676,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Call mechanicMessage",
+            "prevRect": {
+              "x": 434,
+              "y": 682,
+              "w": 415,
+              "h": 46
+            },
+            "currRect": {
+              "x": 422,
+              "y": 686,
+              "w": 427,
+              "h": 64
+            },
+            "deltaY": 3
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Your arrival PINShare this PIN only when the mechanic is phy",
+            "prevRect": {
+              "x": 401,
+              "y": 747,
+              "w": 478,
+              "h": 53
+            },
+            "currRect": {
+              "x": 401,
+              "y": 759,
+              "w": 478,
+              "h": 41
+            },
+            "deltaY": 11
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Bangalore Precision Mechanics(New Partner)• VerifiedPrecisio",
+            "prevRect": {
+              "x": 493,
+              "y": 633,
+              "w": 353,
+              "h": 22
+            },
+            "currRect": {
+              "x": 494,
+              "y": 619,
+              "w": 352,
+              "h": 60
+            },
+            "deltaY": -13
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 434,
+              "y": 620,
+              "w": 48,
+              "h": 48
+            },
+            "currRect": {
+              "x": 434,
+              "y": 626,
+              "w": 48,
+              "h": 48
+            },
+            "deltaY": 6
+          }
+        ]
+      }
+    ],
+    "domNodes": 281,
+    "loadTimeMs": 2291
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Customer Garage History",
+    "path": "/history",
+    "fcp": 316,
+    "lcp": 684,
+    "cls": 0.0001,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 335,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "A",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 432,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 135,
+    "loadTimeMs": 2287
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Customer Bill & Invoice",
+    "path": "/request/6ae75e64142f6f3ed00f9aad/bill",
+    "fcp": 344,
+    "lcp": 708,
+    "cls": 0.0009,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 364,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "A",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 456,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.0008,
+        "startTime": 702,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "1Payment",
+            "prevRect": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0
+            },
+            "currRect": {
+              "x": 430,
+              "y": 85,
+              "w": 51,
+              "h": 48
+            },
+            "deltaY": 85
+          }
+        ]
+      }
+    ],
+    "domNodes": 150,
+    "loadTimeMs": 2303
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Customer Profile",
+    "path": "/profile",
+    "fcp": 324,
+    "lcp": 600,
+    "cls": 0.0001,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 344,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 439,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 94,
+    "loadTimeMs": 2290
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Mechanic Login",
+    "path": "/login",
+    "fcp": 284,
+    "lcp": 352,
+    "cls": 0.0003,
+    "tbt": 53,
+    "longTasks": 1,
+    "shifts": [
+      {
+        "value": 0.00034,
+        "startTime": 466,
+        "sources": [
+          {
+            "nodeName": "#text",
+            "id": "",
+            "className": "",
+            "textSnippet": "Enter your 10-digit mobile number. We will send an instant S",
+            "prevRect": {
+              "x": 818,
+              "y": 375,
+              "w": 320,
+              "h": 35
+            },
+            "currRect": {
+              "x": 818,
+              "y": 375,
+              "w": 320,
+              "h": 35
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "#text",
+            "id": "",
+            "className": "",
+            "textSnippet": "1800-RAPID-FIX (1800-72743-349)",
+            "prevRect": {
+              "x": 129,
+              "y": 668,
+              "w": 463,
+              "h": 16
+            },
+            "currRect": {
+              "x": 129,
+              "y": 668,
+              "w": 494,
+              "h": 16
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "P",
+            "id": "",
+            "className": "",
+            "textSnippet": "On-Demand Roadside Assistance & Emergency Fleet",
+            "prevRect": {
+              "x": 839,
+              "y": 237,
+              "w": 280,
+              "h": 18
+            },
+            "currRect": {
+              "x": 827,
+              "y": 237,
+              "w": 303,
+              "h": 18
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "A",
+            "id": "",
+            "className": "",
+            "textSnippet": "1800-RAPID-FIX (Toll Free 24/7)",
+            "prevRect": {
+              "x": 870,
+              "y": 700,
+              "w": 216,
+              "h": 20
+            },
+            "currRect": {
+              "x": 866,
+              "y": 699,
+              "w": 224,
+              "h": 20
+            },
+            "deltaY": -1
+          },
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "Highway Emergency Offline Helpline:",
+            "prevRect": {
+              "x": 885,
+              "y": 679,
+              "w": 186,
+              "h": 17
+            },
+            "currRect": {
+              "x": 880,
+              "y": 678,
+              "w": 195,
+              "h": 17
+            },
+            "deltaY": -1
+          }
+        ]
+      }
+    ],
+    "domNodes": 187,
+    "loadTimeMs": 2262
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Mechanic Shift Dashboard",
+    "path": "/mechanic/dashboard",
+    "fcp": 312,
+    "lcp": 788,
+    "cls": 0.0002,
+    "tbt": 74,
+    "longTasks": 1,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 345,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "B",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 506,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00002,
+        "startTime": 823,
+        "sources": [
+          {
+            "nodeName": "A",
+            "id": "",
+            "className": "",
+            "textSnippet": "View Full Ledger",
+            "prevRect": {
+              "x": 745,
+              "y": 687,
+              "w": 120,
+              "h": 27
+            },
+            "currRect": {
+              "x": 741,
+              "y": 687,
+              "w": 124,
+              "h": 27
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "Authorize Device GPS",
+            "prevRect": {
+              "x": 579,
+              "y": 480,
+              "w": 145,
+              "h": 19
+            },
+            "currRect": {
+              "x": 577,
+              "y": 481,
+              "w": 150,
+              "h": 17
+            },
+            "deltaY": 1
+          },
+          {
+            "nodeName": "svg",
+            "id": "",
+            "className": "[object SVGAnimatedString]",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 556,
+              "y": 481,
+              "w": 16,
+              "h": 16
+            },
+            "currRect": {
+              "x": 553,
+              "y": 481,
+              "w": 16,
+              "h": 16
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0,
+        "startTime": 1651,
+        "sources": [
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "GPS Live 🛰️",
+            "prevRect": {
+              "x": 576,
+              "y": 255,
+              "w": 63,
+              "h": 17
+            },
+            "currRect": {
+              "x": 573,
+              "y": 255,
+              "w": 63,
+              "h": 17
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "•",
+            "prevRect": {
+              "x": 564,
+              "y": 255,
+              "w": 6,
+              "h": 17
+            },
+            "currRect": {
+              "x": 561,
+              "y": 255,
+              "w": 6,
+              "h": 17
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 353,
+    "loadTimeMs": 2274
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Mechanic Turn-by-Turn Nav",
+    "path": "/mechanic/nav/6ae75e64142f6f3ed00f9aad",
+    "fcp": 384,
+    "lcp": 2328,
+    "cls": 0.0001,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 400,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 509,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 376,
+    "loadTimeMs": 2342
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Mechanic Active Repair Job",
+    "path": "/mechanic/job/6ae75e64142f6f3ed00f9aad",
+    "fcp": 320,
+    "lcp": 720,
+    "cls": 0.0001,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 352,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "B",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 449,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 127,
+    "loadTimeMs": 2278
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Mechanic Earnings & Ledger",
+    "path": "/mechanic/earnings",
+    "fcp": 332,
+    "lcp": 688,
+    "cls": 0.0001,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 347,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "B",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 449,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 257,
+    "loadTimeMs": 2300
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Mechanic KYC Submission",
+    "path": "/mechanic/kyc",
+    "fcp": 312,
+    "lcp": 652,
+    "cls": 0.0001,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00012,
+        "startTime": 343,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "B",
+            "prevRect": {
+              "x": 1152,
+              "y": 16,
+              "w": 92,
+              "h": 30
+            },
+            "currRect": {
+              "x": 1206,
+              "y": 12,
+              "w": 38,
+              "h": 38
+            },
+            "deltaY": -4
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 441,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 80,
+    "loadTimeMs": 2273
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Admin Login",
+    "path": "/admin/login",
+    "fcp": 300,
+    "lcp": 600,
+    "cls": 0,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00001,
+        "startTime": 423,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 306,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 306,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 178,
+    "loadTimeMs": 2276
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Admin Operations Overview",
+    "path": "/admin",
+    "fcp": 300,
+    "lcp": 668,
+    "cls": 0.2648,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00001,
+        "startTime": 441,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 244,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 244,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.26367,
+        "startTime": 687,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "responsive-card",
+            "textSnippet": "Live Citywide Dispatches MatrixReal-time status stream of cu",
+            "prevRect": {
+              "x": 551,
+              "y": 269,
+              "w": 710,
+              "h": 531
+            },
+            "currRect": {
+              "x": 482,
+              "y": 269,
+              "w": 798,
+              "h": 531
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "svg",
+            "id": "",
+            "className": "[object SVGAnimatedString]",
+            "textSnippet": "#0F9AAD",
+            "prevRect": {
+              "x": 285,
+              "y": 359,
+              "w": 181,
+              "h": 360
+            },
+            "currRect": {
+              "x": 285,
+              "y": 391,
+              "w": 181,
+              "h": 360
+            },
+            "deltaY": 32
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Critical / SOSEn RouteIn ProgressCompletedPartner Fleet",
+            "prevRect": {
+              "x": 285,
+              "y": 719,
+              "w": 181,
+              "h": 81
+            },
+            "currRect": {
+              "x": 285,
+              "y": 751,
+              "w": 181,
+              "h": 49
+            },
+            "deltaY": 32
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Incidents (1)Fleet (0)",
+            "prevRect": {
+              "x": 301,
+              "y": 321,
+              "w": 165,
+              "h": 25
+            },
+            "currRect": {
+              "x": 301,
+              "y": 338,
+              "w": 149,
+              "h": 40
+            },
+            "deltaY": 17
+          },
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "Precision Telemetry Radar",
+            "prevRect": {
+              "x": 330,
+              "y": 290,
+              "w": 136,
+              "h": 17
+            },
+            "currRect": {
+              "x": 324,
+              "y": 290,
+              "w": 117,
+              "h": 34
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00113,
+        "startTime": 693,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "MongoDB Live09:15:55 pmSync Telemetry",
+            "prevRect": {
+              "x": 1014,
+              "y": 20,
+              "w": 242,
+              "h": 31
+            },
+            "currRect": {
+              "x": 885,
+              "y": 20,
+              "w": 371,
+              "h": 31
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00001,
+        "startTime": 1107,
+        "sources": [
+          {
+            "nodeName": "SPAN",
+            "id": "",
+            "className": "",
+            "textSnippet": "Google Maps Live",
+            "prevRect": {
+              "x": 324,
+              "y": 290,
+              "w": 117,
+              "h": 34
+            },
+            "currRect": {
+              "x": 329,
+              "y": 290,
+              "w": 112,
+              "h": 34
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 424,
+    "loadTimeMs": 2282
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Admin KYC Moderation Queue",
+    "path": "/admin/kyc",
+    "fcp": 292,
+    "lcp": 628,
+    "cls": 0.0005,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00001,
+        "startTime": 424,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 244,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 244,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.00045,
+        "startTime": 644,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "Dashboard OverviewRefresh",
+            "prevRect": {
+              "x": 902,
+              "y": 58,
+              "w": 317,
+              "h": 38
+            },
+            "currRect": {
+              "x": 927,
+              "y": 58,
+              "w": 292,
+              "h": 38
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "Rejected / Incomplete (0)",
+            "prevRect": {
+              "x": 424,
+              "y": 139,
+              "w": 227,
+              "h": 37
+            },
+            "currRect": {
+              "x": 419,
+              "y": 139,
+              "w": 227,
+              "h": 37
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "#text",
+            "id": "",
+            "className": "",
+            "textSnippet": ")",
+            "prevRect": {
+              "x": 270,
+              "y": 149,
+              "w": 126,
+              "h": 17
+            },
+            "currRect": {
+              "x": 270,
+              "y": 149,
+              "w": 122,
+              "h": 17
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 106,
+    "loadTimeMs": 2278
+  },
+  {
+    "viewport": "Desktop (1280x800)",
+    "width": 1280,
+    "height": 800,
+    "route": "Admin Dispatches Console",
+    "path": "/admin/dispatches",
+    "fcp": 300,
+    "lcp": 2172,
+    "cls": 0.0402,
+    "tbt": 0,
+    "longTasks": 0,
+    "shifts": [
+      {
+        "value": 0.00001,
+        "startTime": 399,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "RapidFixLoading module...",
+            "prevRect": {
+              "x": 593,
+              "y": 244,
+              "w": 95,
+              "h": 42
+            },
+            "currRect": {
+              "x": 589,
+              "y": 244,
+              "w": 103,
+              "h": 42
+            },
+            "deltaY": 0
+          }
+        ]
+      },
+      {
+        "value": 0.0402,
+        "startTime": 681,
+        "sources": [
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "admin-cockpit-queue-col",
+            "textSnippet": "All1Critical SOS0Assigned0En Route1In Progress0Completed#0F9",
+            "prevRect": {
+              "x": 632,
+              "y": 193,
+              "w": 636,
+              "h": 607
+            },
+            "currRect": {
+              "x": 638,
+              "y": 193,
+              "w": 630,
+              "h": 607
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "DIV",
+            "id": "",
+            "className": "",
+            "textSnippet": "MongoDB Live09:16:00 pmSync Telemetry",
+            "prevRect": {
+              "x": 1014,
+              "y": 20,
+              "w": 242,
+              "h": 31
+            },
+            "currRect": {
+              "x": 882,
+              "y": 20,
+              "w": 374,
+              "h": 31
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "BUTTON",
+            "id": "",
+            "className": "",
+            "textSnippet": "Fleet (1)",
+            "prevRect": {
+              "x": 409,
+              "y": 252,
+              "w": 79,
+              "h": 25
+            },
+            "currRect": {
+              "x": 405,
+              "y": 252,
+              "w": 75,
+              "h": 25
+            },
+            "deltaY": 0
+          },
+          {
+            "nodeName": "#text",
+            "id": "",
+            "className": "",
+            "textSnippet": ")",
+            "prevRect": {
+              "x": 322,
+              "y": 257,
+              "w": 71,
+              "h": 15
+            },
+            "currRect": {
+              "x": 322,
+              "y": 257,
+              "w": 68,
+              "h": 15
+            },
+            "deltaY": 0
+          }
+        ]
+      }
+    ],
+    "domNodes": 579,
+    "loadTimeMs": 2346
+  }
+]

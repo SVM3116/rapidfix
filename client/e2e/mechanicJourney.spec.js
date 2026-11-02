@@ -119,11 +119,6 @@ test.describe('RapidFix Mechanic Partner Complete Roadside Journey', () => {
       }
     }
 
-    // ── Safe Cleanup of Test Administrator for this Run ──────────────────────
-    if (process.env.TEST_ADMIN_EMAIL) {
-      await User.deleteOne({ email: process.env.TEST_ADMIN_EMAIL }).catch(() => {});
-    }
-
     // Verify all test user collections return to 0 documents
     const remainingRequests = await ServiceRequest.countDocuments();
     const remainingUsers = await User.countDocuments({ role: { $ne: 'admin' } });
@@ -333,10 +328,16 @@ test.describe('RapidFix Mechanic Partner Complete Roadside Journey', () => {
     await mechanicPage.waitForURL('**/mechanic/dashboard', { timeout: 10000 });
     expect(mechanicPage.url()).toContain('/mechanic/dashboard');
 
-    // Toggle duty switch to go Online
+    // Toggle duty switch to go Online (synchronize on PATCH /api/mechanics/status response)
     const dutySwitch = mechanicPage.locator('button[role="switch"]');
     await expect(dutySwitch).toBeVisible({ timeout: 10000 });
-    await dutySwitch.click();
+    const [statusResponse] = await Promise.all([
+      mechanicPage.waitForResponse(
+        (res) => res.url().includes('/api/mechanics/status') && res.status() === 200
+      ),
+      dutySwitch.click(),
+    ]);
+    expect(statusResponse.ok()).toBe(true);
 
     // Verify switch is checked (On-Duty)
     await expect(dutySwitch).toHaveAttribute('aria-checked', 'true', { timeout: 10000 });

@@ -9,17 +9,6 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: [
-        'favicon.ico',
-        'apple-touch-icon.png',
-        'logo.svg',
-        'icons/pwa-192x192.png',
-        'icons/pwa-512x512.png',
-        'icons/pwa-maskable-192x192.png',
-        'icons/pwa-maskable-512x512.png',
-        'screenshots/desktop.png',
-        'screenshots/mobile.png',
-      ],
       manifest: {
         id: '/',
         name: 'RapidFix - On-Demand Roadside Assistance & Emergency Fleet',
@@ -77,7 +66,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        globIgnores: ['**/node_modules/**/*', 'sw.js', 'workbox-*.js', 'firebase-messaging-sw.js'],
+        globIgnores: ['**/node_modules/**/*', 'sw.js', 'workbox-*.js', 'firebase-messaging-sw.js', 'screenshots/**/*', 'icons/**/*'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         importScripts: ['/firebase-messaging-sw.js'],
         navigateFallback: '/index.html',

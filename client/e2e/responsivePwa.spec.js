@@ -39,7 +39,7 @@ import ServiceRequest from '../../server/models/ServiceRequest.js';
 const EXPECTED_TEST_DB = 'rapidfix_test_e2e';
 const SAFE_HOSTS = ['127.0.0.1', 'localhost', '::1'];
 
-// Mandatory Viewports required by Day 48 Master Implementation Sheet
+// Mandatory Viewports required by Day 48 Master Implementation Sheet & Day 49 Matrix
 const REQUIRED_VIEWPORTS = [
   { width: 320, height: 568, name: '320px (iPhone SE 1st Gen / Ultra Compact)' },
   { width: 360, height: 640, name: '360px (Galaxy S8 / Compact Android)' },
@@ -48,7 +48,9 @@ const REQUIRED_VIEWPORTS = [
   { width: 414, height: 896, name: '414px (iPhone 11 / XR / Plus)' },
   { width: 430, height: 932, name: '430px (iPhone 14 / 15 Pro Max)' },
   { width: 768, height: 1024, name: '768px (iPad Mini / Tablet Portrait)' },
+  { width: 1024, height: 768, name: '1024px (Tablet Landscape / Small Laptop)' },
   { width: 1280, height: 800, name: '1280px (Desktop / Laptop)' },
+  { width: 1440, height: 900, name: '1440px (Large Desktop / QHD)' },
 ];
 
 // Run-scoped tracking sets for atomic cleanup

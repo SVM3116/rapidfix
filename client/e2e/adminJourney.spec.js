@@ -56,6 +56,7 @@ test.describe('RapidFix Administrator Governance & Operations Journey', () => {
   let adminEmail;
   let adminPassword;
   let jwtSecret;
+  let serverSeededAdminId;
 
   test.beforeAll(async () => {
     // ── 1. Enforce Strict Database Isolation & Host Allowlist ─────────────────
@@ -90,11 +91,14 @@ test.describe('RapidFix Administrator Governance & Operations Journey', () => {
 
     jwtSecret = process.env.JWT_SECRET || 'rapidfix_test_secret_for_e2e_jwt_1234567890';
 
-    // Seed test admin if missing in this project lifecycle
+    // Identify and record server-seeded administrator ID
     const existingAdmin = await User.findOne({ email: adminEmail });
-    if (!existingAdmin) {
+    if (existingAdmin) {
+      serverSeededAdminId = existingAdmin._id.toString();
+    } else {
+      // Seed test admin if missing in this project lifecycle (e.g. standalone execution)
       const hashedPassword = await bcrypt.hash(adminPassword, 10);
-      await User.create({
+      const newlyCreatedAdmin = await User.create({
         name: 'RapidFix Platform Administrator',
         email: adminEmail,
         password: hashedPassword,
@@ -102,6 +106,7 @@ test.describe('RapidFix Administrator Governance & Operations Journey', () => {
         phone: `+9199${Math.floor(10000000 + Math.random() * 90000000)}`,
         isPhoneVerified: true,
       });
+      serverSeededAdminId = newlyCreatedAdmin._id.toString();
     }
   });
 
@@ -115,11 +120,6 @@ test.describe('RapidFix Administrator Governance & Operations Journey', () => {
     }
     for (const id of trackedMechanicIds) {
       await Mechanic.findByIdAndDelete(id).catch(() => {});
-    }
-
-    // Delete seeded admin account for this test run
-    if (adminEmail) {
-      await User.deleteOne({ email: adminEmail }).catch(() => {});
     }
 
     // ── 2. Safe Uploaded Test Files Cleanup (path.relative traversal guard) ─────
@@ -142,13 +142,16 @@ test.describe('RapidFix Administrator Governance & Operations Journey', () => {
       }
     }
 
-    // Verify all test collections return to 0 documents
+    // Verify all test collections return to clean state:
+    // The server-seeded E2E admin remains active for running test server; zero test-created users remain.
     const remainingRequests = await ServiceRequest.countDocuments();
-    const remainingUsers = await User.countDocuments();
+    const remainingTestUsers = serverSeededAdminId
+      ? await User.countDocuments({ _id: { $ne: serverSeededAdminId } })
+      : await User.countDocuments({ email: { $ne: adminEmail } });
     const remainingMechanics = await Mechanic.countDocuments();
 
     expect(remainingRequests).toBe(0);
-    expect(remainingUsers).toBe(0);
+    expect(remainingTestUsers).toBe(0);
     expect(remainingMechanics).toBe(0);
 
     if (mongoose.connection.readyState !== 0) {

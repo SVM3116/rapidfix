@@ -705,6 +705,9 @@ MechanicSchema.index({ currentLocation: '2dsphere' });
 // Filter: only show verified + online mechanics
 MechanicSchema.index({ isVerified: 1, isOnline: 1, isOnDuty: 1 });
 
+// KYC verification queue & admin status filtering: equality filter + reverse chronological sort
+MechanicSchema.index({ verificationStatus: 1, createdAt: -1 });
+
 // ─────────────────────────────────────────────────────────────────────────────
 // EXPORT
 // ─────────────────────────────────────────────────────────────────────────────

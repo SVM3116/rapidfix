@@ -147,6 +147,7 @@ export default function RadarPage() {
   const [selectedMechanic, setSelectedMechanic] = useState(null);
   const [isLocating, setIsLocating] = useState(false);
   const [isScanning, setIsScanning] = useState(true);
+  const [hasInitialScanCompleted, setHasInitialScanCompleted] = useState(false);
   const [isBooking, setIsBooking] = useState(false);
   const [isOfflineCached, setIsOfflineCached] = useState(false);
   const [cachedAtTime, setCachedAtTime] = useState(null);
@@ -174,6 +175,7 @@ export default function RadarPage() {
   const customerMarkerRef = useRef(null);
   const mechanicMarkersRef = useRef([]);
   const radarOverlayRef = useRef(null);
+  const lastScannedKeyRef = useRef('');
   const [overlayPortalContainer, setOverlayPortalContainer] = useState(null);
 
   // ── Step 0: Auto-Transition to Live Tracking when Mechanic Accepts ─────────
@@ -315,7 +317,12 @@ export default function RadarPage() {
     try {
       const res = await locationCtx.requestDeviceLocation();
       if (res && res.success && res.coordinates) {
-        setCoords(res.coordinates);
+        setCoords(prev => {
+          if (prev && prev.latitude === res.coordinates.latitude && prev.longitude === res.coordinates.longitude) {
+            return prev;
+          }
+          return res.coordinates;
+        });
         if (res.address) setAddress(res.address);
       } else {
         throw new Error(res?.message || 'Could not acquire GPS position');
@@ -323,6 +330,8 @@ export default function RadarPage() {
     } catch (err) {
       console.warn('[RadarPage] Geolocation error:', err);
       setLocationError(err.message || 'Location permission denied or unavailable.');
+      setIsScanning(false);
+      setHasInitialScanCompleted(true);
     } finally {
       setIsLocating(false);
     }
@@ -422,14 +431,19 @@ export default function RadarPage() {
         await new Promise((resolve) => setTimeout(resolve, remaining));
       }
       setIsScanning(false);
+      setHasInitialScanCompleted(true);
     }
   }, []);
 
   useEffect(() => {
     if (coords?.latitude && coords?.longitude) {
-      fetchNearbyMechanics(coords.latitude, coords.longitude);
+      const key = String(coords.latitude.toFixed(4)) + ',' + String(coords.longitude.toFixed(4));
+      if (lastScannedKeyRef.current !== key) {
+        lastScannedKeyRef.current = key;
+        fetchNearbyMechanics(coords.latitude, coords.longitude);
+      }
     }
-  }, [coords, fetchNearbyMechanics]);
+  }, [coords?.latitude, coords?.longitude, fetchNearbyMechanics]);
 
   // Auto-refresh when device reconnects to internet
   useEffect(() => {
@@ -887,6 +901,7 @@ export default function RadarPage() {
       console.warn('[RadarPage] Cancel request error:', err);
     } finally {
       setIsScanning(false);
+      setHasInitialScanCompleted(true);
       localStorage.removeItem('rapidfix_active_booking');
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('rapidfix-active-booking-cleared'));
@@ -916,7 +931,12 @@ export default function RadarPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <SOSButton size="sm" variant="compact" label="SOS" />
               <button
-                onClick={() => coords && fetchNearbyMechanics(coords.latitude, coords.longitude)}
+                onClick={() => {
+                  if (coords) {
+                    lastScannedKeyRef.current = '';
+                    fetchNearbyMechanics(coords.latitude, coords.longitude);
+                  }
+                }}
                 disabled={isScanning}
                 style={styles.refreshButton}
                 title="Re-scan certified mechanics"
@@ -946,7 +966,63 @@ export default function RadarPage() {
           </div>
         </div>
 
-        {/* ── Status Alerts & Error Banners ─────────────────────────────────── */}
+        {/* ── 1. The Single Unified Google Map (Sole Spatial Centerpiece) ── */}
+        <div style={styles.mapWrapper}>
+          {/* Actual Google Maps Canvas Element */}
+          <div ref={mapContainerRef} style={styles.mapCanvas} />
+
+          {/* Geographically Locked Pulse Waves & Vehicle Badge (Pinned to GPS via Google Maps OverlayView) */}
+          {(!selectedMechanic || isScanning) && overlayPortalContainer && createPortal(
+            <div style={styles.mapRippleContainer} aria-hidden="true">
+              <div style={styles.mapRippleRing1} />
+              <div style={styles.mapRippleRing2} />
+              <div style={styles.mapRippleRing3} />
+              <div style={styles.mapCenterIconBadge}>
+                {resolvedVehicleCategory === 'bike' || resolvedVehicleCategory === 'two_wheeler' ? (
+                  <Bike size={22} color="#0F172A" />
+                ) : resolvedVehicleCategory === 'car' || resolvedVehicleCategory === 'four_wheeler' ? (
+                  <Car size={22} color="#0F172A" />
+                ) : (
+                  <Wrench size={22} color="#0F172A" />
+                )}
+              </div>
+            </div>,
+            overlayPortalContainer
+          )}
+
+          {/* Single Unified Top Status Pill (Option 1: Clean Dynamic Search Pill) */}
+          <div style={styles.floatingScanPill}>
+            <span style={styles.scanDot} />
+            <span style={styles.scanText}>
+              {isScanning
+                ? 'Scanning 50 km radius for certified mechanics...'
+                : isOfflineCached
+                ? `${mechanics.length} Cached Mechanic${mechanics.length === 1 ? '' : 's'} (Offline)`
+                : mechanics.length === 0
+                ? (typeof navigator !== 'undefined' && !navigator.onLine
+                    ? 'No cached mechanics found for this area (Offline)'
+                    : 'No certified mechanics currently active nearby')
+                : `${mechanics.length} Verified Mechanic${mechanics.length === 1 ? '' : 's'} Found • Tap pin to book`}
+            </span>
+          </div>
+
+          {/* Bottom Floating Trust Score Legend Pill */}
+          <div style={styles.floatingLegendPill}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ ...styles.legendDot, backgroundColor: '#16A34A' }} /> &gt;4.0 High
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ ...styles.legendDot, backgroundColor: '#D97706' }} /> 2.5–4.0
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ ...styles.legendDot, backgroundColor: '#64748B' }} /> &lt;2.5
+            </span>
+          </div>
+        </div>
+
+        {/* ── Status Alerts & Notifications (Anchored Below Map to Prevent Map CLS) ─ */}
+        <div style={styles.notificationZone} role="region" aria-label="Status notifications">
+{/* ── Status Alerts & Error Banners ─────────────────────────────────── */}
         {/* ── Day 40: Stale / Offline Cached Notice ────────────────────────── */}
         {isOfflineCached && (
           <div
@@ -989,7 +1065,7 @@ export default function RadarPage() {
         )}
 
         {/* ── Empty State (No Mechanics Found / Offline with no cache) ───── */}
-        {!selectedMechanic && mechanics.length === 0 && !isScanning && (
+        {!selectedMechanic && mechanics.length === 0 && !isScanning && hasInitialScanCompleted && (
           <div style={{
             marginTop: '1.25rem',
             padding: '1.5rem 1rem',
@@ -1060,59 +1136,6 @@ export default function RadarPage() {
             </div>
           </div>
         )}
-
-        {/* ── 1. The Single Unified Google Map (Sole Spatial Centerpiece) ── */}
-        <div style={styles.mapWrapper}>
-          {/* Actual Google Maps Canvas Element */}
-          <div ref={mapContainerRef} style={styles.mapCanvas} />
-
-          {/* Geographically Locked Pulse Waves & Vehicle Badge (Pinned to GPS via Google Maps OverlayView) */}
-          {(!selectedMechanic || isScanning) && overlayPortalContainer && createPortal(
-            <div style={styles.mapRippleContainer} aria-hidden="true">
-              <div style={styles.mapRippleRing1} />
-              <div style={styles.mapRippleRing2} />
-              <div style={styles.mapRippleRing3} />
-              <div style={styles.mapCenterIconBadge}>
-                {resolvedVehicleCategory === 'bike' || resolvedVehicleCategory === 'two_wheeler' ? (
-                  <Bike size={22} color="#0F172A" />
-                ) : resolvedVehicleCategory === 'car' || resolvedVehicleCategory === 'four_wheeler' ? (
-                  <Car size={22} color="#0F172A" />
-                ) : (
-                  <Wrench size={22} color="#0F172A" />
-                )}
-              </div>
-            </div>,
-            overlayPortalContainer
-          )}
-
-          {/* Single Unified Top Status Pill (Option 1: Clean Dynamic Search Pill) */}
-          <div style={styles.floatingScanPill}>
-            <span style={styles.scanDot} />
-            <span style={styles.scanText}>
-              {isScanning
-                ? 'Scanning 50 km radius for certified mechanics...'
-                : isOfflineCached
-                ? `${mechanics.length} Cached Mechanic${mechanics.length === 1 ? '' : 's'} (Offline)`
-                : mechanics.length === 0
-                ? (typeof navigator !== 'undefined' && !navigator.onLine
-                    ? 'No cached mechanics found for this area (Offline)'
-                    : 'No certified mechanics currently active nearby')
-                : `${mechanics.length} Verified Mechanic${mechanics.length === 1 ? '' : 's'} Found • Tap pin to book`}
-            </span>
-          </div>
-
-          {/* Bottom Floating Trust Score Legend Pill */}
-          <div style={styles.floatingLegendPill}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ ...styles.legendDot, backgroundColor: '#16A34A' }} /> &gt;4.0 High
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ ...styles.legendDot, backgroundColor: '#D97706' }} /> 2.5–4.0
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ ...styles.legendDot, backgroundColor: '#64748B' }} /> &lt;2.5
-            </span>
-          </div>
         </div>
 
         {/* ── 2. Consolidated Live Telemetry & Database Job Snapshot Tray ───── */}
@@ -1639,6 +1662,12 @@ const styles = {
     fontWeight: '700',
     cursor: 'pointer',
     transition: 'all 0.15s ease',
+  },
+  notificationZone: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.65rem',
+    marginTop: '0.85rem',
   },
   mapWrapper: {
     position: 'relative',

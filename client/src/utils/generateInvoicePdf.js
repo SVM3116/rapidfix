@@ -16,7 +16,6 @@
  * ============================================================================
  */
 
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { requestAPI } from '../services/api';
 import { formatVehicleName } from './vehicleUtils';
 
@@ -48,6 +47,17 @@ export async function downloadInvoicePdf(requestOrId) {
     }
 
     if (!req) throw new Error('Service Request record could not be loaded.');
+
+    // Dynamic import of PDF-generation libraries on demand
+    let pdfLib;
+    try {
+      pdfLib = await import('pdf-lib');
+    } catch (importErr) {
+      console.error('[generateInvoicePdf] Failed to dynamically load pdf-lib:', importErr);
+      throw new Error('Unable to load PDF generation library. Please check your network connection and try again.');
+    }
+
+    const { PDFDocument, rgb, StandardFonts } = pdfLib;
 
     const doc = await PDFDocument.create();
     const fontReg = await doc.embedFont(StandardFonts.Helvetica);
@@ -365,7 +375,9 @@ export async function downloadInvoicePdf(requestOrId) {
     return true;
   } catch (err) {
     console.error('[generateInvoicePdf] Generation error:', err);
-    alert(`Failed to download invoice: ${err.message || 'Unknown error'}`);
+    if (typeof window !== 'undefined' && typeof window.alert === 'function') {
+      window.alert(`Failed to download invoice: ${err.message || 'Unknown error'}`);
+    }
     return false;
   }
 }

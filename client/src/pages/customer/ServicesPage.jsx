@@ -209,61 +209,70 @@ export default function ServicesPage() {
     <div style={styles.appContainer}>
       <div style={styles.screenWrapper}>
         
-        {/* ─── 1. CURRENT ACTIVE BOOKING BANNER (IF IN-FLIGHT) ────────────── */}
-        {activeBooking && (
-          <div 
-            style={styles.activeOrderBanner}
-            onClick={() => {
-              const reqId = activeBooking._id || activeBooking.requestId || activeBooking.id;
-              if (reqId && activeBooking.status && ['accepted', 'en_route', 'arrived', 'in_progress'].includes(activeBooking.status)) {
-                navigate(`/tracking/${reqId}`);
-              } else {
-                navigate('/request/radar');
-              }
-            }}
-            title="Click to view live mechanic dispatch status"
-          >
-            <div style={styles.activeOrderLeft}>
-              <div style={styles.radarPulseDot}>
-                <div style={styles.radarInnerDot} />
+        {/* ─── 1. TOP DISPATCH & EMERGENCY HERO BANNER SLOT ──────────────── */}
+        <div style={styles.topHeroBannerSlot}>
+          {activeBooking ? (
+            <div 
+              style={styles.activeOrderBanner}
+              onClick={() => {
+                const reqId = activeBooking._id || activeBooking.requestId || activeBooking.id;
+                if (reqId && activeBooking.status && ['accepted', 'en_route', 'arrived', 'in_progress'].includes(activeBooking.status)) {
+                  navigate(`/tracking/${reqId}`);
+                } else {
+                  navigate('/request/radar');
+                }
+              }}
+              title="Click to view live mechanic dispatch status"
+            >
+              <div style={styles.activeOrderLeft}>
+                <div style={styles.radarPulseDot}>
+                  <div style={styles.radarInnerDot} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <span style={styles.activeOrderTag}>CURRENT BOOKING • EN-ROUTE</span>
+                  <p style={styles.activeOrderTitle}>
+                    {activeBooking.serviceTitle || 'Roadside Assistance'} (~{activeBooking.eta || '12 mins'} ETA)
+                  </p>
+                </div>
               </div>
-              <div style={{ minWidth: 0 }}>
-                <span style={styles.activeOrderTag}>CURRENT BOOKING • EN-ROUTE</span>
-                <p style={styles.activeOrderTitle}>
-                  {activeBooking.serviceTitle || 'Roadside Assistance'} (~{activeBooking.eta || '12 mins'} ETA)
-                </p>
+              <div style={styles.activeOrderRightGroup}>
+                <div style={styles.activeOrderAction}>
+                  <span>Track</span>
+                  <ArrowRight size={14} color="#FFFFFF" />
+                </div>
+                <SOSButton 
+                  onClick={handleOpenSos} 
+                  variant="compact"
+                  label="SOS"
+                  style={styles.compactSosBtn}
+                />
               </div>
             </div>
-            <div style={styles.activeOrderAction}>
-              <span>Track</span>
-              <ArrowRight size={14} color="#FFFFFF" />
-            </div>
-          </div>
-        )}
+          ) : (
+            <div style={styles.emergencyBanner}>
+              <div style={styles.emergencyBannerLeft}>
+                <div style={styles.shieldIconWrap}>
+                  <ShieldCheck size={20} color="#FFFFFF" />
+                </div>
+                <div style={styles.bannerTextCol}>
+                  <div style={styles.bannerTagRow}>
+                    <span style={styles.bannerTitle}>Roadside Emergency</span>
+                    <span style={styles.bannerLiveTag}>24×7</span>
+                  </div>
+                  <p style={styles.bannerSubtitle}>
+                    Breakdown, flat tyre, dead battery or stall
+                  </p>
+                </div>
+              </div>
 
-        {/* ─── 2. ROADSIDE EMERGENCY 24×7 BANNER ──────────────────────────── */}
-        <div style={styles.emergencyBanner}>
-          <div style={styles.emergencyBannerLeft}>
-            <div style={styles.shieldIconWrap}>
-              <ShieldCheck size={20} color="#FFFFFF" />
+              <SOSButton 
+                onClick={handleOpenSos} 
+                variant="compact"
+                label="Get help"
+                style={styles.getHelpBtn}
+              />
             </div>
-            <div style={styles.bannerTextCol}>
-              <div style={styles.bannerTagRow}>
-                <span style={styles.bannerTitle}>Roadside Emergency</span>
-                <span style={styles.bannerLiveTag}>24×7</span>
-              </div>
-              <p style={styles.bannerSubtitle}>
-                Breakdown, flat tyre, dead battery or stall
-              </p>
-            </div>
-          </div>
-
-          <SOSButton 
-            onClick={handleOpenSos} 
-            variant="compact"
-            label="Get help"
-            style={styles.getHelpBtn}
-          />
+          )}
         </div>
 
         {/* ─── 3. PRIMARY ACTION CARDS (2-CARD GRID) ────────────────────────── */}
@@ -496,15 +505,40 @@ const styles = {
     gap: '0.95rem',
   },
 
+  topHeroBannerSlot: {
+    height: '72px',
+    minHeight: '72px',
+    marginBottom: '1rem',
+  },
+  activeOrderRightGroup: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.65rem',
+    flexShrink: 0,
+  },
+  compactSosBtn: {
+    padding: '0.35rem 0.65rem',
+    fontSize: '0.75rem',
+    backgroundColor: '#DC2626',
+    color: '#FFFFFF',
+    borderRadius: '8px',
+    border: 'none',
+    fontWeight: '800',
+    cursor: 'pointer',
+    flexShrink: 0,
+  },
   // 1. In-flight active order banner
   activeOrderBanner: {
+    height: '72px',
+    minHeight: '72px',
+    boxSizing: 'border-box',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#0F172A',
     color: '#FFFFFF',
     borderRadius: '16px',
-    padding: '0.75rem 1rem',
+    padding: '0.65rem 1rem',
     cursor: 'pointer',
     border: '1px solid #1E293B',
     boxShadow: '0 2px 8px rgba(15, 23, 42, 0.08)',
@@ -560,12 +594,15 @@ const styles = {
 
   // 2. Authoritative 24x7 Roadside Emergency banner
   emergencyBanner: {
+    height: '72px',
+    minHeight: '72px',
+    boxSizing: 'border-box',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#0F172A',
     borderRadius: '16px',
-    padding: '0.85rem 1rem',
+    padding: '0.65rem 1rem',
     border: '1px solid #1E293B',
     boxShadow: '0 2px 8px rgba(15, 23, 42, 0.06)',
   },

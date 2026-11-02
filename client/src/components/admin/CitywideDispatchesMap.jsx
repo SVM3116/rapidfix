@@ -723,14 +723,16 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    minHeight: '52px',
+    boxSizing: 'border-box',
     gap: '0.5rem',
   },
   hudLeft: {
     display: 'flex',
     alignItems: 'center',
     gap: '0.65rem',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
+    overflowX: 'auto',
   },
   radarBadge: {
     display: 'flex',
@@ -742,6 +744,8 @@ const styles = {
     padding: '0.25rem 0.55rem',
     borderRadius: '8px',
     backgroundColor: '#F1F5F9',
+    flexShrink: 0,
+    whiteSpace: 'nowrap',
   },
   radarText: {
     textTransform: 'uppercase',
@@ -752,6 +756,7 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '0.35rem',
+    flexShrink: 0,
   },
   layerBtn: {
     display: 'flex',
@@ -765,6 +770,8 @@ const styles = {
     fontSize: '0.72rem',
     fontWeight: '600',
     cursor: 'pointer',
+    flexShrink: 0,
+    whiteSpace: 'nowrap',
   },
   layerBtnActive: {
     borderColor: '#0F172A',
@@ -797,18 +804,18 @@ const styles = {
   mapViewport: {
     flex: 1,
     position: 'relative',
-    minHeight: '360px',
+    minHeight: '460px',
     backgroundColor: '#F8FAFC',
   },
   googleMapsContainer: {
     width: '100%',
     height: '100%',
-    minHeight: '360px',
+    minHeight: '460px',
   },
   svgContainer: {
     width: '100%',
     height: '100%',
-    minHeight: '360px',
+    minHeight: '460px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
