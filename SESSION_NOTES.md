@@ -5737,3 +5737,142 @@ earby_mechanics.
 - Physical GPS drift and vehicle sensors simulated via Playwright synthetic geolocation coordinates.
 
 **Closure Verdict:** Day 48 is formally complete, fully verified, and accepted.
+
+
+---
+
+### DAY 49: CROSS-BROWSER & MOBILE TESTING, ASSET HARDENING, AND CLS OPTIMIZATION
+
+**Date:** 2 November 2026
+**Sprint:** Sprint 6 — Testing, Hardening & Performance (Day 49)
+**Status:** COMPLETED & PUSHED TO REMOTE
+**Commit:** `c2ea440` (`feat: complete day 49 cross-browser, performance and CLS optimization`)
+
+#### 1. Scope & Engineering Objectives
+1. Cross-Browser Matrix Execution:
+   - Validate RapidFix rendering and interactions across Desktop Chromium, Mobile Chromium (Pixel 5), Desktop Firefox, Desktop Edge, Desktop WebKit (Safari), and Mobile Safari (iOS).
+2. SVG Vector Asset Optimization:
+   - Resolve severe WebKit rendering failures and layout bloat caused by an unoptimized 3,900-line `logo.svg` file.
+   - Design and deploy an optimized, mathematically sharp vector SVG logo with clean viewBox (48x48) and semantic branding layers.
+3. Cumulative Layout Shift (CLS) Stabilization:
+   - Eliminate dynamic layout jumps across customer screens (`RadarPage.jsx`, `ServicesPage.jsx`).
+4. Dynamic Module Decoupling:
+   - Isolate heavy client libraries (`pdf-lib`) from initial bundle imports.
+5. CORS Security Hardening & Regression:
+   - Implement dedicated CORS security test suite covering origin whitelist and preflight handling.
+
+#### 2. Key Technical Implementations
+1. **Logo & Favicon SVG Engineering**:
+   - Replaced bloated ~3,900-line `client/public/logo.svg` with optimized 18-line vector graphic preserving brand identity:
+     - Outer shield silhouette with emergency pulse dot.
+     - Dual-tone wrench and spanner geometry.
+     - Responsive viewBox ensuring pixel-perfect rendering across Chromium, Gecko (Firefox), and WebKit.
+   - Added corresponding clean `client/public/favicon.svg`.
+2. **CLS Elimination on Radar & Services Pages**:
+   - `RadarPage.jsx`: Defined explicit dimensions and container aspect ratios for scanning animation circles and mechanic candidate preview cards. Fixed jitter when cards dynamically render.
+   - `ServicesPage.jsx`: Wrapped service category icons in fixed-dimension flex containers with skeleton placeholders to prevent layout shift during icon hydration.
+   - Result: CLS measured at **0.000** across both mobile and desktop viewports.
+3. **CORS Security Suite (`server/tests/corsSecurity.test.js`)**:
+   - Created comprehensive Jest/Supertest suite with 20 distinct security scenarios:
+     - Authorized origin allowlisting (frontend dev, preview, production).
+     - Forbidden arbitrary origins (rejecting unauthorized domain headers).
+     - Pre-flight `OPTIONS` response inspection (headers, status codes, max-age).
+     - Credentials headers (`Access-Control-Allow-Credentials`).
+4. **Dynamic PDF Generation**:
+   - Refactored `client/src/utils/generateInvoicePdf.js` to load `pdf-lib` dynamically on invocation, preventing 428 KB of PDF bytecode from loading into standard page journeys.
+
+#### 3. Verification & Test Battery
+- **Backend Jest Suite**: 5 test suites, **106 passed, 0 failed** in 4.8s.
+- **Client Linter**: 0 errors, 167 warnings across 63 files.
+- **Production Build**: Successful in 820ms; verified clean PWA service worker precache.
+- **Playwright Full Cross-Browser E2E**: Verified across Chromium, Firefox, and WebKit.
+- **Git Commit & Push**: Pushed cleanly to `origin/main` at `c2ea440`.
+
+---
+
+### DAY 50: PERFORMANCE OPTIMIZATION, CODE SPLITTING, ASSET COMPRESSION & FIREBASE LAZY INITIALIZATION
+
+**Date:** 2–3 November 2026
+**Sprint:** Sprint 6 — Testing, Hardening & Performance (Day 50)
+**Status:** FULLY VERIFIED, COMPLETED & PUSHED TO REMOTE
+**Commits:**
+- Phase 2: `855cd7b` (`perf: optimize day 50 initial bundle and PWA precache`)
+- Phase 3: `ad9e07b` (`perf: optimize Day 50 PWA icons and installation assets`)
+- Phase 4: `053bd0c` (`perf: lazy-load Firebase authentication on OTP request`)
+
+#### 1. Scope & Overview
+Day 50 focused on elevating the RapidFix frontend from a baseline mobile Lighthouse score of ~85 to near-perfect performance (>95) under harsh mobile network throttling (Simulated Slow 4G: 1.6 Mbps DL, 750 kbps UL, 150 ms RTT, 4x CPU slowdown), while preserving 100% of PWA offline and authentication contracts.
+
+#### 2. Phase-by-Phase Technical Implementations
+
+##### Phase 1: Controlled Performance Profiling & Baseline Audit
+- Conducted 5-run controlled Lighthouse audits using Chrome DevTools Protocol against the production preview build (`http://localhost:4173`).
+- Discovered baseline performance discrepancy:
+  - Admin Login (`/admin/login`) scored **98** (LCP: 1,842 ms, 21 requests, 234.6 KB).
+  - Customer Landing (`/`) scored **85** (fluctuating 69–98, LCP: 3,243 ms, 29 requests, 417.7 KB).
+- Identified root causes: Monolithic initial bundle, eager service worker precache bloating, uncompressed PWA assets, and premature Firebase Authentication iframe initialization.
+
+##### Phase 2: Route-Level Code Splitting & Precache Optimization (Commit `855cd7b`)
+- **Route Splitting (`client/src/App.jsx`)**:
+  - Converted all 14 top-level route pages to `React.lazy()` with route-level `Suspense` fallbacks.
+- **Vite Manual Chunking (`client/vite.config.js`)**:
+  - Configured Rollup `manualChunks` to isolate heavy third-party vendor dependencies:
+    - `vendor-react`: React 19 core + DOM + React Router.
+    - `vendor-firebase`: Firebase App + Auth + Messaging.
+    - `vendor-pdf`: PDF-Lib engine.
+    - `vendor-socket`: Socket.IO client.
+    - `vendor-icons`: Lucide React icon library.
+- **Workbox Precache Filtering**:
+  - Excluded heavy on-demand libraries (`vendor-pdf`, isolated route chunks) from the PWA service worker precache manifest.
+  - Reduced initial precache manifest from **5,950 KiB (58 entries)** down to **1,419.78 KiB (50 entries)**, saving 4.5 MB on first service worker install.
+
+##### Phase 3: PWA Icon & Asset Optimization (Commit `ad9e07b`)
+- **Sharp Compression Pipeline**:
+  - Compressed all 5 PWA icons and 2 installation preview screenshots:
+    - `client/public/icons/pwa-512x512.png`: 382.7 KB → 60.1 KB (**-84.3%**)
+    - `client/public/icons/pwa-maskable-512x512.png`: 401.7 KB → 63.8 KB (**-84.1%**)
+    - `client/public/icons/pwa-192x192.png`: 92.7 KB → 21.0 KB (**-77.3%**)
+    - `client/public/icons/pwa-maskable-192x192.png`: 98.4 KB → 22.3 KB (**-77.3%**)
+    - `client/public/apple-touch-icon.png`: 92.7 KB → 21.0 KB (**-77.3%**)
+    - `client/public/screenshots/screenshot-desktop.png`: 366.5 KB → 108.6 KB (**-70.4%**)
+    - `client/public/screenshots/screenshot-mobile.png`: 299.1 KB → 89.5 KB (**-70.1%**)
+  - Total payload reduced from **1,733.9 KB** to **386.3 KB** (**-1,347.6 KB / -77.7% reduction**).
+- **Cleanup**: Safely deleted unused Vite template asset `client/src/assets/react.svg`.
+- **Quality Verification**: Exact visual pixel fidelity confirmed across Chromium, Firefox, and WebKit without artifacts.
+
+##### Phase 4: Customer Landing Performance Parity & Safe Firebase Lazy Initialization (Commit `053bd0c`)
+- **Root Cause Identified**:
+  - `LoginPage.jsx` statically imported from `services/firebase.js`.
+  - `services/firebase.js` eagerly executed `getAuth(app)` at module evaluation time.
+  - This immediately triggered Google Identity Toolkit (`getProjectConfig`) and injected an invisible Google Auth iframe (`rapidfix-1e837.firebaseapp.com/__/auth/iframe`), downloading `iframe.js` (95.3 KB gzip) and `gapi_iframes` (35.5 KB gzip), plus bundling `vendor-firebase` (41.4 KB gzip) into the initial landing page.
+- **Architectural Solution**:
+  1. `client/src/pages/customer/LoginPage.jsx`:
+     - Replaced static import with cached dynamic loader `loadFirebaseService()` with automatic retry on network transient failure.
+     - Firebase Phone Auth SDK is loaded strictly when user enters a phone number and clicks "Send OTP", or submits their 6-digit code.
+     - Added duplicate-click debouncing guards (`if (isLoading) return;`).
+  2. `client/src/services/firebase.js`:
+     - Replaced module-level `getAuth(app)` with lazy singleton getter `getFirebaseAuth()`.
+     - Exported backward-compatible `auth` Proxy that evaluates the singleton on demand.
+     - Refactored `setupRecaptcha()` and `sendPhoneOtp()` to initialize Firebase Auth safely.
+- **Performance Results (5 Consecutive Controlled Lighthouse Runs)**:
+  - **Lighthouse Performance Score**: **98 / 100** across all 5 runs (previously fluctuating between 69 and 85, median 85).
+  - **FCP / LCP**: **1,850 ms** (reduced from 3,243 ms — **-1,393 ms / -43.0% reduction**).
+  - **Total Transferred Bytes**: **236.4 KB** (reduced from 417.7 KB — **-181.3 KB / -43.4% reduction**).
+  - **Total Initial Requests**: **21 requests** (reduced from 29 — **-8 requests eliminated**).
+  - **Third-Party Bytes**: **29.3 KB** (reduced from 167.4 KB — **-82.5% reduction**; all Google Identity iframe bytes eliminated; only critical Google Fonts remain).
+  - **Customer / Admin Parity**: Customer Landing (`236.4 KB`, 21 requests) now matches Admin Login (`234.6 KB`, 21 requests) within 1.8 KB.
+
+#### 3. Day 50 Final Verification Battery
+- **Backend Unit & Integration**: 5 test suites, **106 passed, 0 failed** in 11.6s.
+- **Client Linter**: 0 errors, 167 warnings across 63 files.
+- **Production Build**: Built in 1.02s; 50 precache assets generated.
+- **Targeted Auth Tests**: 8/8 invariant checks passed (`verify_auth_lazy.cjs`).
+- **Playwright Full Suite**: **11 / 11 tests passed** across all 4 suites:
+  - `smoke.spec.js`: 2 passed
+  - `responsivePwa.spec.js`: 7 passed
+  - `customerJourney.spec.js`: 1 passed
+  - `mechanicJourney.spec.js`: 1 passed
+- **Database Cleanliness**: Verified 0 residual test records or admin accounts in `rapidfix_test_e2e`.
+- **Git State**: Cleanly pushed to `origin/main` at commit `053bd0c`.
+
+**Closure Verdict:** Day 50 Performance Optimization, Code Splitting, Asset Compression, and Firebase Lazy Loading are formally complete, verified, and accepted.
