@@ -40,9 +40,20 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { sendPhoneOtp, verifyPhoneOtp } from '../../services/firebase';
 import { authAPI } from '../../services/api';
 import Button from '../../components/ui/Button';
+
+// Cached dynamic loader for Firebase Phone Auth SDK
+let firebaseServicePromise = null;
+const loadFirebaseService = () => {
+  if (!firebaseServicePromise) {
+    firebaseServicePromise = import('../../services/firebase').catch((err) => {
+      firebaseServicePromise = null; // Allow retry on network transient failure
+      throw err;
+    });
+  }
+  return firebaseServicePromise;
+};
 import Badge from '../../components/ui/Badge';
 import PulseDot from '../../components/ui/PulseDot';
 import { 
@@ -133,6 +144,7 @@ export default function LoginPage() {
    */
   const handleSendOtp = async (e) => {
     if (e) e.preventDefault();
+    if (isLoading) return; // Prevent duplicate dispatch on repeated clicks
     setErrorMessage('');
     setSuccessMessage('');
 
@@ -148,8 +160,9 @@ export default function LoginPage() {
     try {
       /**
        * Call Firebase Client Phone Auth SDK:
-       * Dispatches SMS via Google telecom gateway with invisible reCAPTCHA bot defense.
+       * Dynamically loaded on-demand to keep initial landing page bundle lightweight.
        */
+      const { sendPhoneOtp } = await loadFirebaseService();
       const result = await sendPhoneOtp(digitsOnly);
 
       if (result.success && result.confirmationResult) {
@@ -252,6 +265,7 @@ export default function LoginPage() {
    * Submits the 6-digit OTP code to Firebase and exchanges it with the Express backend.
    */
   const triggerVerification = async (otpCode) => {
+    if (isLoading) return; // Prevent duplicate verification clicks
     setIsLoading(true);
     setErrorMessage('');
 
@@ -261,6 +275,7 @@ export default function LoginPage() {
 
       // Verify with real Firebase if confirmationResult is live
       if (confirmationResult && typeof confirmationResult.confirm === 'function') {
+        const { verifyPhoneOtp } = await loadFirebaseService();
         const verifyRes = await verifyPhoneOtp(confirmationResult, otpCode);
         if (!verifyRes.success) {
           throw new Error(verifyRes.error || 'Invalid OTP code.');

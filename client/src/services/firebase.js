@@ -76,9 +76,35 @@ const firebaseConfig = {
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
 /**
- * Exported Firebase Auth instance for direct SDK operations if needed
+ * Cached singleton Firebase Auth instance.
+ * Initialized lazily on first invocation of getFirebaseAuth() to eliminate
+ * premature Google Identity Toolkit network requests and iframe injection
+ * on initial landing page visits.
  */
-export const auth = getAuth(app);
+let authInstance = null;
+
+export const getFirebaseAuth = () => {
+  if (typeof window === 'undefined') return null;
+  if (!authInstance) {
+    authInstance = getAuth(app);
+  }
+  return authInstance;
+};
+
+/**
+ * Backward-compatible proxy for direct SDK operations.
+ * Evaluates the singleton instance on property access rather than at module load time.
+ */
+export const auth = typeof Proxy !== 'undefined'
+  ? new Proxy({}, {
+      get: (_target, prop) => {
+        const instance = getFirebaseAuth();
+        if (!instance) return undefined;
+        const val = instance[prop];
+        return typeof val === 'function' ? val.bind(instance) : val;
+      }
+    })
+  : null;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. INVISIBLE GOOGLE reCAPTCHA VERIFIER
@@ -109,13 +135,19 @@ export const setupRecaptcha = (containerId = 'recaptcha-container') => {
     }
   }
 
+  const firebaseAuth = getFirebaseAuth();
+  if (!firebaseAuth) {
+    console.error('Firebase Auth unavailable for reCAPTCHA initialization');
+    return null;
+  }
+
   /**
    * Instantiate Google RecaptchaVerifier:
    * - size: 'invisible' means zero visual friction for human drivers
    * - callback: automatically triggered once bot-check passes
    * - expired-callback: handles token timeout if user leaves screen idle
    */
-  window.recaptchaVerifier = new RecaptchaVerifier(auth, containerId, {
+  window.recaptchaVerifier = new RecaptchaVerifier(firebaseAuth, containerId, {
     size: 'invisible',
     callback: () => {
       // Bot verification succeeded; proceed with SMS dispatch
@@ -146,8 +178,16 @@ export const setupRecaptcha = (containerId = 'recaptcha-container') => {
  */
 export const sendPhoneOtp = async (rawPhoneNumber, appVerifier = null) => {
   try {
+    const firebaseAuth = getFirebaseAuth();
+    if (!firebaseAuth) {
+      throw new Error('Firebase Auth failed to initialize.');
+    }
+
     // Acquire active verifier or create a fresh invisible container
     const verifier = appVerifier || window.recaptchaVerifier || setupRecaptcha();
+    if (!verifier) {
+      throw new Error('Failed to initialize reCAPTCHA security verifier.');
+    }
 
     // Strip all non-numeric characters
     const digitsOnly = String(rawPhoneNumber).replace(/\D/g, '');
@@ -170,7 +210,7 @@ export const sendPhoneOtp = async (rawPhoneNumber, appVerifier = null) => {
      * Returns a confirmationResult object containing the internal verification ID
      * needed in Step 4 to match the 6 digits the user types.
      */
-    const confirmationResult = await signInWithPhoneNumber(auth, formattedPhone, verifier);
+    const confirmationResult = await signInWithPhoneNumber(firebaseAuth, formattedPhone, verifier);
 
     return {
       success: true,
