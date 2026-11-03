@@ -42,6 +42,15 @@ const ServiceRequest = require('../models/ServiceRequest');
 const TrustScore = require('../models/TrustScore');
 const notificationService = require('../services/notificationService');
 
+/**
+ * Escapes regex metacharacters in user search queries to ensure
+ * queries are evaluated as literal substring matches and prevent ReDoS.
+ */
+const escapeRegex = (text) => {
+  if (typeof text !== 'string') return '';
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // CONTROLLER 1: getPendingMechanics
 // ─────────────────────────────────────────────────────────────────────────────
@@ -88,15 +97,30 @@ const getPendingMechanics = async (req, res, next) => {
       filter.skills = req.query.skill.trim();
     }
 
-    // Text search on name, phone, shopName, or workshopName
-    if (req.query.search && req.query.search.trim()) {
-      const searchRegex = new RegExp(req.query.search.trim(), 'i');
-      filter.$or = [
-        { name: searchRegex },
-        { phone: searchRegex },
-        { shopName: searchRegex },
-        { workshopName: searchRegex },
-      ];
+    // Text search on name, phone, shopName, or workshopName (validated & escaped against ReDoS)
+    if (req.query.search !== undefined && req.query.search !== null) {
+      if (typeof req.query.search !== 'string') {
+        return res.status(400).json({
+          success: false,
+          message: 'Search query must be a string.',
+        });
+      }
+      const rawSearch = req.query.search.trim();
+      if (rawSearch.length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: 'Search query cannot exceed 100 characters.',
+        });
+      }
+      if (rawSearch.length > 0) {
+        const searchRegex = new RegExp(escapeRegex(rawSearch), 'i');
+        filter.$or = [
+          { name: searchRegex },
+          { phone: searchRegex },
+          { shopName: searchRegex },
+          { workshopName: searchRegex },
+        ];
+      }
     }
 
     // ── Step 2: Query database with pagination and field projection ─────────
@@ -432,14 +456,33 @@ const getAllDispatches = async (req, res, next) => {
       filter.issueType = req.query.issueType.trim();
     }
 
-    if (req.query.search && req.query.search.trim()) {
-      const searchRegex = new RegExp(req.query.search.trim(), 'i');
-      filter.$or = [
-        { 'vehicle.registrationNo': searchRegex },
-        { 'vehicle.model': searchRegex },
-        { 'location.address': searchRegex },
-        { issueDescription: searchRegex },
-      ];
+    // Text search on vehicle or location (validated & escaped against ReDoS)
+    if (req.query.search !== undefined && req.query.search !== null) {
+      if (typeof req.query.search !== 'string') {
+        return res.status(400).json({
+          success: false,
+          message: 'Search query must be a string.',
+        });
+      }
+      const rawSearch = req.query.search.trim();
+      if (rawSearch.length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: 'Search query cannot exceed 100 characters.',
+        });
+      }
+      if (rawSearch.length > 0) {
+        const searchRegex = new RegExp(escapeRegex(rawSearch), 'i');
+        filter.$or = [
+          { 'vehicle.registrationNo': searchRegex },
+          { 'vehicleSnapshot.registrationNo': searchRegex },
+          { 'vehicle.model': searchRegex },
+          { 'vehicleSnapshot.model': searchRegex },
+          { 'location.address': searchRegex },
+          { 'userLocation.address': searchRegex },
+          { issueDescription: searchRegex },
+        ];
+      }
     }
 
     const [total, rawRequests] = await Promise.all([
@@ -508,16 +551,32 @@ const getAllMechanics = async (req, res, next) => {
       filter.skills = req.query.skill.trim();
     }
 
-    if (req.query.search && req.query.search.trim()) {
-      const searchRegex = new RegExp(req.query.search.trim(), 'i');
-      filter.$or = [
-        { name: searchRegex },
-        { phone: searchRegex },
-        { shopName: searchRegex },
-        { workshopName: searchRegex },
-        { ownVehicleNumber: searchRegex },
-        { ownVehicleModel: searchRegex },
-      ];
+    // Text search on partner profile & fleet details (validated & escaped against ReDoS)
+    if (req.query.search !== undefined && req.query.search !== null) {
+      if (typeof req.query.search !== 'string') {
+        return res.status(400).json({
+          success: false,
+          message: 'Search query must be a string.',
+        });
+      }
+      const rawSearch = req.query.search.trim();
+      if (rawSearch.length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: 'Search query cannot exceed 100 characters.',
+        });
+      }
+      if (rawSearch.length > 0) {
+        const searchRegex = new RegExp(escapeRegex(rawSearch), 'i');
+        filter.$or = [
+          { name: searchRegex },
+          { phone: searchRegex },
+          { shopName: searchRegex },
+          { workshopName: searchRegex },
+          { ownVehicleNumber: searchRegex },
+          { ownVehicleModel: searchRegex },
+        ];
+      }
     }
 
     const [total, mechanics] = await Promise.all([

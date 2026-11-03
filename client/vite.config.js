@@ -2,6 +2,22 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const cspReportOnlyPolicy = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com https://www.google.com https://www.gstatic.com https://recaptcha.net",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "img-src 'self' data: blob: https://maps.googleapis.com https://maps.gstatic.com https://*.googleapis.com https://*.gstatic.com https://www.google.com https://www.gstatic.com http://localhost:5000 http://127.0.0.1:5000 http://localhost:5001 http://127.0.0.1:5001 http://localhost:8080 http://127.0.0.1:8080 http://localhost:8081 http://127.0.0.1:8081",
+  "font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com",
+  "connect-src 'self' ws: wss: https://maps.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com https://nominatim.openstreetmap.org https://www.google.com https://www.gstatic.com http://localhost:5000 http://127.0.0.1:5000 http://localhost:5001 http://127.0.0.1:5001 ws://localhost:5000 ws://127.0.0.1:5000 ws://localhost:5001 ws://127.0.0.1:5001",
+  "frame-src 'self' https://*.firebaseapp.com https://*.web.app https://www.google.com https://recaptcha.google.com https://recaptcha.net https://www.openstreetmap.org",
+  "worker-src 'self' blob: https://www.gstatic.com",
+  "media-src 'self' blob: data: http://localhost:5000 http://127.0.0.1:5000 http://localhost:5001 http://127.0.0.1:5001",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ')
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -143,6 +159,12 @@ export default defineConfig({
     port: 8080,
     strictPort: true,
     host: true,
+    headers: {
+      'Content-Security-Policy-Report-Only': cspReportOnlyPolicy,
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+      'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), payment=()',
+    },
     proxy: {
       '/uploads': {
         target: 'http://localhost:5000',
@@ -154,6 +176,12 @@ export default defineConfig({
     port: 4173,
     strictPort: true,
     host: true,
+    headers: {
+      'Content-Security-Policy-Report-Only': cspReportOnlyPolicy,
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+      'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), payment=()',
+    },
     proxy: {
       '/uploads': {
         target: 'http://localhost:5000',

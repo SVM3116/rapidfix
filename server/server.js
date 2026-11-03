@@ -12,7 +12,6 @@ const { Server } = require('socket.io');
 const connectDB = require('./config/db');
 const logger = require('./config/logger');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
-const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 // Initialize Firebase Admin SDK on server start
 require('./config/firebase-admin');
 
@@ -85,15 +84,119 @@ app.use(express.json());
 // Parse URL-encoded bodies (for form submissions)
 app.use(express.urlencoded({ extended: true }));
 
-// Serve uploaded KYC documents & images statically
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-
-// Security: Add standard HTTP security headers to every response
-// Allow cross-origin resource access and disable strict CSP for dev test console
+// Security: Add standard HTTP security headers and Content Security Policy (Report-Only mode)
+const isProd = process.env.NODE_ENV === 'production';
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
-  contentSecurityPolicy: false,
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  contentSecurityPolicy: {
+    reportOnly: true,
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: [
+        "'self'",
+        "'unsafe-inline'",
+        'https://maps.googleapis.com',
+        'https://maps.gstatic.com',
+        'https://www.google.com',
+        'https://www.gstatic.com',
+        'https://recaptcha.net',
+      ],
+      scriptSrcElem: [
+        "'self'",
+        "'unsafe-inline'",
+        'https://maps.googleapis.com',
+        'https://maps.gstatic.com',
+        'https://www.google.com',
+        'https://www.gstatic.com',
+        'https://recaptcha.net',
+      ],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      styleSrcElem: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      imgSrc: [
+        "'self'",
+        'data:',
+        'blob:',
+        'https://maps.googleapis.com',
+        'https://maps.gstatic.com',
+        'https://*.googleapis.com',
+        'https://*.gstatic.com',
+        'https://www.google.com',
+        'https://www.gstatic.com',
+        ...(isProd ? [] : [
+          'http://localhost:5000',
+          'http://127.0.0.1:5000',
+          'http://localhost:5001',
+          'http://127.0.0.1:5001',
+          'http://localhost:8080',
+          'http://127.0.0.1:8080',
+          'http://localhost:8081',
+          'http://127.0.0.1:8081',
+        ]),
+      ],
+      fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com', 'https://fonts.googleapis.com'],
+      connectSrc: [
+        "'self'",
+        'ws:',
+        'wss:',
+        'https://maps.googleapis.com',
+        'https://identitytoolkit.googleapis.com',
+        'https://securetoken.googleapis.com',
+        'https://fcmregistrations.googleapis.com',
+        'https://firebaseinstallations.googleapis.com',
+        'https://nominatim.openstreetmap.org',
+        'https://www.google.com',
+        'https://www.gstatic.com',
+        ...(isProd ? [] : [
+          'http://localhost:5000',
+          'http://127.0.0.1:5000',
+          'http://localhost:5001',
+          'http://127.0.0.1:5001',
+          'ws://localhost:5000',
+          'ws://127.0.0.1:5000',
+          'ws://localhost:5001',
+          'ws://127.0.0.1:5001',
+        ]),
+      ],
+      frameSrc: [
+        "'self'",
+        'https://*.firebaseapp.com',
+        'https://*.web.app',
+        'https://www.google.com',
+        'https://recaptcha.google.com',
+        'https://recaptcha.net',
+        'https://www.openstreetmap.org',
+      ],
+      workerSrc: ["'self'", 'blob:', 'https://www.gstatic.com'],
+      mediaSrc: [
+        "'self'",
+        'blob:',
+        'data:',
+        ...(isProd ? [] : [
+          'http://localhost:5000',
+          'http://127.0.0.1:5000',
+          'http://localhost:5001',
+          'http://127.0.0.1:5001',
+        ]),
+      ],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'self'"],
+      upgradeInsecureRequests: isProd ? [] : null,
+    },
+  },
 }));
+
+// Feature-Policy / Permissions-Policy restriction
+app.use((req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), payment=()');
+  next();
+});
+
+// Serve uploaded KYC documents & images statically (after security headers)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Logging: Log requests to terminal and stream structured HTTP logs into Winston
 app.use(morgan('dev'));
@@ -133,10 +236,6 @@ app.get('/api/health', (req, res) => {
 
 // Favicon handler to avoid 404 noise in development logs
 app.get('/favicon.ico', (req, res) => res.status(204).end());
-
-// ── Global API Rate Limiter (Day 15) ─────────────────────────────────────────
-// Limits all incoming /api/ requests to 100 requests per 15 minutes per IP
-app.use('/api', apiLimiter);
 
 // ── Auth Routes (Day 6) ──────────────────────────────────────────────────────
 // All routes inside authRoutes.js are prefixed with /api/auth

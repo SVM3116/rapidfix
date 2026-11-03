@@ -47,6 +47,16 @@ const {
 } = require('../services/financialService');
 
 /**
+ * Safely extracts string ObjectId representation from populated or unpopulated Mongoose references.
+ * Returns null if reference is missing, null, or undefined.
+ */
+const getRefId = (ref) => {
+  if (!ref) return null;
+  if (ref._id) return ref._id.toString();
+  return typeof ref.toString === 'function' ? ref.toString() : null;
+};
+
+/**
  * Generates a cryptographically secure 4-digit arrival PIN (1000 - 9999).
  * Used for physical verification before work can begin (Uber/Rapido model).
  */
@@ -1088,6 +1098,21 @@ const updateRequestStatus = async (req, res, next) => {
 
       // ── Transition F: 'cancelled' ─────────────────────────────────────────
       case 'cancelled': {
+        const callerId = currentUserId ? currentUserId.toString() : null;
+        const requestOwnerId = getRefId(serviceRequest.userId);
+        const assignedMechanicId = getRefId(serviceRequest.mechanicId);
+
+        // Strict IDOR Authorization: only the customer owner or assigned mechanic can cancel
+        const isOwner = Boolean(callerId && requestOwnerId && callerId === requestOwnerId && userRole === 'user');
+        const isAssigned = Boolean(callerId && assignedMechanicId && callerId === assignedMechanicId && userRole === 'mechanic');
+
+        if (!isOwner && !isAssigned) {
+          return res.status(403).json({
+            success: false,
+            message: 'Access denied — only the booking-owning customer or the assigned mechanic can cancel this service request.',
+          });
+        }
+
         // Atomic status transition on ServiceRequest to capture true latest mechanicId
         const updatedCancel = await ServiceRequest.findOneAndUpdate(
           {
@@ -1098,7 +1123,7 @@ const updateRequestStatus = async (req, res, next) => {
             $set: {
               status: 'cancelled',
               cancelledAt: new Date(),
-              cancelledBy: userRole === 'mechanic' ? 'mechanic' : 'user',
+              cancelledBy: isAssigned ? 'mechanic' : 'user',
               cancellationReason: cancellationReason || 'Cancelled by participant',
             },
           },
@@ -2094,6 +2119,9 @@ const addConsumablePart = async (req, res) => {
   try {
     const { id } = req.params;
     const { name, price } = req.body;
+    const currentUserId = req.user?.id || req.user?._id;
+    const userRole = req.user?.role;
+    const callerId = currentUserId ? currentUserId.toString() : null;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Part description is required.' });
@@ -2107,6 +2135,20 @@ const addConsumablePart = async (req, res) => {
     const serviceRequest = await ServiceRequest.findById(id);
     if (!serviceRequest) {
       return res.status(404).json({ success: false, message: 'Service request not found.' });
+    }
+
+    // Strict IDOR Authorization: only the assigned mechanic partner can add parts
+    const assignedMechanicId = getRefId(serviceRequest.mechanicId);
+    if (
+      userRole !== 'mechanic' ||
+      !callerId ||
+      !assignedMechanicId ||
+      callerId !== assignedMechanicId
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied — only the assigned mechanic partner can add parts to this service request.',
+      });
     }
 
     if (!['in_progress', 'arrived'].includes(serviceRequest.status)) {
@@ -2161,10 +2203,29 @@ const respondToPartApproval = async (req, res) => {
   try {
     const { id, partId } = req.params;
     const { approved } = req.body;
+    const currentUserId = req.user?.id || req.user?._id;
+    const callerId = currentUserId ? currentUserId.toString() : null;
 
     const serviceRequest = await ServiceRequest.findById(id);
     if (!serviceRequest) {
       return res.status(404).json({ success: false, message: 'Service request not found.' });
+    }
+
+    // Strict IDOR Authorization: only the booking-owning customer can approve or decline proposed parts
+    const requestOwnerId = getRefId(serviceRequest.userId);
+    if (!callerId || !requestOwnerId || callerId !== requestOwnerId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied — only the booking-owning customer can approve or reject proposed parts.',
+      });
+    }
+
+    // Terminal status protection
+    if (['completed', 'cancelled', 'expired'].includes(serviceRequest.status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot respond to part approval for request in terminal status '${serviceRequest.status}'.`,
+      });
     }
 
     const part = serviceRequest.consumableParts?.id(partId);

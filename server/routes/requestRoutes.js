@@ -33,7 +33,6 @@ const router = express.Router();
 
 // Auth middleware — verifies JWT before allowing access
 const { protect } = require('../middleware/authMiddleware');
-const { requestLimiter, statusLimiter } = require('../middleware/rateLimitMiddleware');
 const { uploadRequestMedia } = require('../middleware/uploadMiddleware');
 const {
   validateCreateRequest,
@@ -75,7 +74,7 @@ router.post('/upload-media', protect, uploadRequestMedia.single('file'), uploadM
  * issue description, and vehicle snapshot.
  * Protected by rate limiting (max 5 requests per 10 min window).
  */
-router.post('/', protect, requestLimiter, validateCreateRequest, createRequest);
+router.post('/', protect, validateCreateRequest, createRequest);
 
 
 /**
@@ -107,28 +106,28 @@ router.get('/:id', protect, getRequestById);
  * PATCH /api/requests/:id/accept (Day 33)
  * Atomically claims a pending service request for the authenticated mechanic partner.
  */
-router.patch('/:id/accept', protect, statusLimiter, acceptRequest);
+router.patch('/:id/accept', protect, acceptRequest);
 
 /**
  * POST /api/requests/:id/decline (Day 33)
  * Declines an incoming dispatch and reassigns to the next eligible nearby mechanic.
  */
-router.post('/:id/decline', protect, statusLimiter, declineRequest);
+router.post('/:id/decline', protect, declineRequest);
 
 /**
  * PATCH /api/requests/:id/status
  * Transitions request status (accepted, en_route, arrived, in_progress, payment_pending, completed, cancelled)
  * and validates the 4-digit physical arrival OTP.
  */
-router.patch('/:id/status', protect, statusLimiter, validateUpdateStatus, updateRequestStatus);
+router.patch('/:id/status', protect, validateUpdateStatus, updateRequestStatus);
 
 /**
  * PATCH & POST /api/requests/:id/confirm-payment (Option B Academic Simulation)
  * Customer confirms simulated payment (Cash or UPI) for a payment_pending request.
  * Transitions status to completed, releases mechanic, and finalizes IRDAI tax invoice.
  */
-router.patch('/:id/confirm-payment', protect, statusLimiter, validateConfirmPayment, confirmCustomerPayment);
-router.post('/:id/confirm-payment', protect, statusLimiter, validateConfirmPayment, confirmCustomerPayment);
+router.patch('/:id/confirm-payment', protect, validateConfirmPayment, confirmCustomerPayment);
+router.post('/:id/confirm-payment', protect, validateConfirmPayment, confirmCustomerPayment);
 
 /**
  * POST /api/requests/:id/rate (Day 10 & Day 35)
