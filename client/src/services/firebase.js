@@ -56,16 +56,16 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 /**
  * In Vite, environment variables exposed to the browser must be prefixed with `VITE_`.
- * We provide safe development fallbacks matching our project `rapidfix-1e837`
+ * We provide safe development fallbacks matching our project `rapidfix-efafd`
  * so the application boots gracefully even if .env variables are pending.
  */
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAGVXFUCyjpy5OZaBRIWvHVbMfuc15Wizo',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'rapidfix-1e837.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'rapidfix-1e837',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'rapidfix-1e837.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '946098468360',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:946098468360:web:ecdf60fa0772d732d083bd'
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyBiODH6omEqIVqe758bHnEDgymfJ3RZQEM',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'rapidfix-efafd.firebaseapp.com',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'rapidfix-efafd',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'rapidfix-efafd.firebasestorage.app',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '217654167597',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:217654167597:web:896c4644ff2c4a7a8690a4'
 };
 
 /**

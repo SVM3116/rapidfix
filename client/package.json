@@ -34,5 +34,10 @@
     "tailwindcss": "^4.3.3",
     "vite": "^8.2.0",
     "vite-plugin-pwa": "^2.0.0"
+  },
+  "jest": {
+    "testPathIgnorePatterns": [
+      "<rootDir>/e2e/"
+    ]
   }
 }

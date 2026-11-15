@@ -195,8 +195,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Serve uploaded KYC documents & images statically (after security headers)
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Secure local upload delivery (Day 52 Stage A: Zero-Trust Database Authorization)
+const { secureUploadHandler } = require('./middleware/secureUploadMiddleware');
+app.use('/uploads', secureUploadHandler);
 
 // Logging: Log requests to terminal and stream structured HTTP logs into Winston
 app.use(morgan('dev'));

@@ -47,6 +47,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { requestAPI } from '../../services/api';
+import { useAuthenticatedBlob } from '../../hooks/useAuthenticatedBlob';
 import {
   loadGoogleMaps,
   getDeviceCoordinates,
@@ -727,11 +728,7 @@ export default function NavigationPage() {
     (Array.isArray(request?.issueMedia) && request.issueMedia.find((m) => m.mediaType === 'image')?.fileUrl) ||
     null;
 
-  const vehiclePhoto = rawVehiclePhoto
-    ? (rawVehiclePhoto.startsWith('http://') || rawVehiclePhoto.startsWith('https://')
-        ? rawVehiclePhoto
-        : `${import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') : 'http://localhost:5000'}${rawVehiclePhoto.startsWith('/') ? '' : '/'}${rawVehiclePhoto}`)
-    : null;
+  const { blobUrl: vehiclePhoto } = useAuthenticatedBlob(rawVehiclePhoto);
 
   const estimatedFare =
     request?.fare?.estimatedFare ??

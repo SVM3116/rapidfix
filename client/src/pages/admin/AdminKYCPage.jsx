@@ -21,7 +21,10 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import axios from 'axios';
 import { adminAPI } from '../../services/api';
+import { useAuthenticatedBlob } from '../../hooks/useAuthenticatedBlob';
+import SecureImage from '../../components/common/SecureImage';
 import {
   FileSearch,
   ZoomIn,
@@ -54,6 +57,57 @@ import {
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const SERVER_BASE = API_URL.replace(/\/api\/?$/, '');
 
+/**
+ * Sub-component for authenticated forensic document inspection
+ */
+function ForensicCanvas({ doc, zoomLevel, rotation }) {
+  const { blobUrl, loading, error } = useAuthenticatedBlob(doc?.fileUrl);
+  const isPdf = doc?.fileUrl?.toLowerCase().endsWith('.pdf');
+
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '400px', gap: '0.75rem', color: '#64748B' }}>
+        <Loader2 size={32} style={styles.spinIcon} />
+        <span style={{ fontSize: '0.9rem', fontWeight: '500' }}>Decrypting & streaming document securely...</span>
+      </div>
+    );
+  }
+
+  if (error || !blobUrl) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '400px', gap: '0.75rem', color: '#991B1B' }}>
+        <AlertCircle size={32} />
+        <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>Document Preview Unavailable</span>
+        <span style={{ fontSize: '0.8rem', color: '#64748B' }}>Access denied by policy or the requested file was not found on the server.</span>
+      </div>
+    );
+  }
+
+  if (isPdf) {
+    return (
+      <iframe
+        src={blobUrl}
+        title="PDF Document"
+        style={{ width: '100%', height: '550px', border: 'none', borderRadius: 'var(--radius-md)' }}
+      />
+    );
+  }
+
+  return (
+    <div style={styles.imageCanvasViewport}>
+      <img
+        src={blobUrl}
+        alt="Inspected Document"
+        style={{
+          ...styles.canvasImg,
+          transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
+          transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+        }}
+      />
+    </div>
+  );
+}
+
 export default function AdminKYCPage({ isEmbedded = false }) {
   const [mechanics, setMechanics] = useState([]);
   const [selectedMechanic, setSelectedMechanic] = useState(null);
@@ -65,6 +119,7 @@ export default function AdminKYCPage({ isEmbedded = false }) {
   const [inspectingDoc, setInspectingDoc] = useState(null);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [rotation, setRotation] = useState(0);
+  const [isOpeningFull, setIsOpeningFull] = useState(false);
 
   // Decision Modal State
   const [decisionModal, setDecisionModal] = useState({
@@ -217,8 +272,57 @@ export default function AdminKYCPage({ isEmbedded = false }) {
   // Helper to resolve full document URL
   const getFullFileUrl = (url) => {
     if (!url) return '';
-    if (url.startsWith('http://') || url.startsWith('https://')) return url;
-    return `${SERVER_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
+    let normalized = url;
+    if (normalized.startsWith('storage://')) {
+      normalized = `/uploads/${normalized.replace(/^storage:\/\//, '')}`;
+    }
+    if (normalized.startsWith('http://') || normalized.startsWith('https://')) return normalized;
+    return `${SERVER_BASE}${normalized.startsWith('/') ? '' : '/'}${normalized}`;
+  };
+
+  // Authenticated full-size document viewer using Axios Blob streaming and temporary object URL
+  const handleOpenFull = async (doc) => {
+    if (!doc || !doc.fileUrl) return;
+    setIsOpeningFull(true);
+    try {
+      const fullUrl = getFullFileUrl(doc.fileUrl);
+
+      const token = localStorage.getItem('rapidfix_token');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+      const response = await axios.get(fullUrl, {
+        responseType: 'blob',
+        headers,
+        timeout: 20000,
+      });
+
+      const blobType =
+        response.data.type ||
+        (doc.fileUrl.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+      const blob = new Blob([response.data], { type: blobType });
+      const objectUrl = URL.createObjectURL(blob);
+
+      const newWindow = window.open(objectUrl, '_blank');
+      if (!newWindow) {
+        const tempLink = document.createElement('a');
+        tempLink.href = objectUrl;
+        tempLink.target = '_blank';
+        tempLink.rel = 'noopener noreferrer';
+        document.body.appendChild(tempLink);
+        tempLink.click();
+        document.body.removeChild(tempLink);
+      }
+
+      // Automatically revoke object URL after window loads to release browser memory
+      setTimeout(() => {
+        URL.revokeObjectURL(objectUrl);
+      }, 60000);
+    } catch (err) {
+      console.error('[AdminKYCPage] Secure full-document view failed:', err);
+      alert('Unable to load document securely. You may not have required permissions or the session expired.');
+    } finally {
+      setIsOpeningFull(false);
+    }
   };
 
   return (
@@ -593,15 +697,11 @@ export default function AdminKYCPage({ isEmbedded = false }) {
                                   <FileText size={36} color="var(--primary)" />
                                   <span style={{ fontSize: '0.75rem', fontWeight: '600' }}>PDF DOCUMENT</span>
                                 </div>
-                              ) : fileUrl ? (
-                                <img
-                                  src={fileUrl}
+                              ) : doc.fileUrl ? (
+                                <SecureImage
+                                  src={doc.fileUrl}
                                   alt={docLabel}
                                   style={styles.docThumbnailImg}
-                                  onError={(e) => {
-                                    e.target.style.display = 'none';
-                                    e.target.parentNode.innerHTML = '<div style="padding: 1.5rem; text-align: center; color: #94A3B8; font-size: 0.8rem;">Image preview unavailable</div>';
-                                  }}
                                 />
                               ) : (
                                 <div style={styles.pdfPlaceholder}>
@@ -705,15 +805,20 @@ export default function AdminKYCPage({ isEmbedded = false }) {
                 >
                   Reset
                 </button>
-                <a
-                  href={getFullFileUrl(inspectingDoc.fileUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={() => handleOpenFull(inspectingDoc)}
+                  disabled={isOpeningFull}
                   style={styles.zoomCtrlBtn}
-                  title="Open original file in new tab"
+                  title="Open original file in new window via authenticated blob"
                 >
-                  <ExternalLink size={14} /> Open Full
-                </a>
+                  {isOpeningFull ? (
+                    <Loader2 size={14} style={styles.spinIcon} />
+                  ) : (
+                    <ExternalLink size={14} />
+                  )}
+                  <span>Open Full</span>
+                </button>
                 <button
                   type="button"
                   onClick={closeForensicInspector}
@@ -727,25 +832,7 @@ export default function AdminKYCPage({ isEmbedded = false }) {
 
             {/* Document Inspection Canvas */}
             <div style={styles.inspectionCanvas}>
-              {inspectingDoc.fileUrl?.toLowerCase().endsWith('.pdf') ? (
-                <iframe
-                  src={getFullFileUrl(inspectingDoc.fileUrl)}
-                  title="PDF Document"
-                  style={{ width: '100%', height: '550px', border: 'none', borderRadius: 'var(--radius-md)' }}
-                />
-              ) : (
-                <div style={styles.imageCanvasViewport}>
-                  <img
-                    src={getFullFileUrl(inspectingDoc.fileUrl)}
-                    alt="Inspected Document"
-                    style={{
-                      ...styles.canvasImg,
-                      transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
-                      transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                    }}
-                  />
-                </div>
-              )}
+              <ForensicCanvas doc={inspectingDoc} zoomLevel={zoomLevel} rotation={rotation} />
             </div>
           </div>
         </div>

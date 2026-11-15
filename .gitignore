@@ -37,7 +37,14 @@ npm-debug.log*
 # Firebase service account key (CRITICAL - contains private key, never commit)
 serviceAccountKey.json
 *serviceAccount*.json
-firebase-adminsdk*.json
+*serviceAccount*
+firebase-adminsdk*
+*.serviceaccount*
+
+# Credential, database and file backups (never commit)
+*.backup*
+*.bak
+*.old
 
 # Python utility scripts (used temporarily, not part of source code)
 *.py
@@ -45,9 +52,13 @@ firebase-adminsdk*.json
 # Server uploads directory (mechanic documents - user data, not source code)
 server/uploads/
 
+# Server backups directory (database snapshots - confidential, never commit)
+server/backups/
+
 # Test coverage reports
 coverage/
 .nyc_output/
+test-results/
 client/test-results/
 client/playwright-report/
 
@@ -96,3 +107,6 @@ client/lh_*.json
 
 # Raw Day 49 Lighthouse runs only
 audit/day49_phase6/lh_*run*.json
+
+# Stage and migration scratch artifacts (local only)
+server/stage_*.json

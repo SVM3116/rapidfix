@@ -40,6 +40,7 @@ const User = require('../models/User');
 const trustScoreService = require('../services/trustScoreService');
 const notificationService = require('../services/notificationService');
 const logger = require('../config/logger');
+const storageService = require('../services/storageService');
 const {
   calculateFinancialBreakdown,
   calculateEstimatedFare,
@@ -2092,7 +2093,15 @@ const uploadMedia = async (req, res, next) => {
       mediaType = 'image';
     }
 
-    const fileUrl = `/uploads/${file.filename}`;
+    // Process upload through dual-mode storage service (Cloud with local fallback)
+    const uploadResult = await storageService.processUploadedFile(file, 'requests', {
+      metadata: {
+        userId: req.user?.id || req.user?._id || 'unknown',
+        mediaType,
+      },
+    });
+
+    const fileUrl = uploadResult.storageRef;
 
     return res.status(200).json({
       success: true,
@@ -2101,8 +2110,9 @@ const uploadMedia = async (req, res, next) => {
         fileUrl,
         mediaType,
         fileName: file.originalname || file.filename,
-        fileSize: file.size,
+        fileSize: uploadResult.size || file.size,
         uploadedAt: new Date(),
+        storageMode: uploadResult.storageMode,
       },
     });
   } catch (error) {

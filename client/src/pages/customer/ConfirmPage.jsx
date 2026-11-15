@@ -49,6 +49,7 @@ import {
 import { useLocation as useLocationContext } from '../../context/LocationContext';
 import { requestAPI } from '../../services/api';
 import { parseVehicleInput } from '../../utils/vehicleUtils';
+import { useAuthenticatedBlob } from '../../hooks/useAuthenticatedBlob';
 
 const URGENCY_OPTIONS = [
   {
@@ -123,12 +124,15 @@ export default function ConfirmPage() {
   // Photo resolution: Prioritize permanent server uploads path or base64 over ephemeral in-memory blob
   const resolvePhotoUrl = (url) => {
     if (!url) return null;
-    if (url.startsWith('data:') || url.startsWith('http')) return url;
+    if (url.startsWith('data:') || url.startsWith('http') || url.startsWith('blob:')) return url;
+    if (url.startsWith('storage://')) {
+      const apiOrigin = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
+      return `${apiOrigin}/uploads/${url.replace(/^storage:\/\//, '')}`;
+    }
     if (url.startsWith('/uploads/')) {
       const apiOrigin = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
       return `${apiOrigin}${url}`;
     }
-    if (url.startsWith('blob:')) return url;
     return url;
   };
 
@@ -140,7 +144,7 @@ export default function ConfirmPage() {
     ? serverPhoto
     : (previewPhoto || serverPhoto || null);
 
-  const [activePhotoSrc, setActivePhotoSrc] = useState(resolvePhotoUrl(primaryCandidate));
+  const [activePhotoCandidate, setActivePhotoCandidate] = useState(primaryCandidate);
   const [photoError, setPhotoError] = useState(false);
 
   React.useEffect(() => {
@@ -148,12 +152,15 @@ export default function ConfirmPage() {
       ? serverPhoto
       : (previewPhoto || serverPhoto || null);
     if (candidate) {
-      setActivePhotoSrc(resolvePhotoUrl(candidate));
+      setActivePhotoCandidate(candidate);
       setPhotoError(false);
     }
   }, [serverPhoto, previewPhoto]);
 
-  const vehiclePlatePhoto = serverPhoto || activePhotoSrc;
+  // Authenticated blob hook resolves storage://, /uploads/, data:, blob:, and http(s)
+  const { blobUrl: authenticatedPhotoBlob, loading: isPhotoLoading, error: blobError } = useAuthenticatedBlob(activePhotoCandidate);
+
+  const vehiclePlatePhoto = serverPhoto || activePhotoCandidate;
 
   const address = state.address || locationCtx.formattedAddress || 'Highway Breakdown Spot';
   const landmark = state.landmark || locationCtx.landmark || '';
@@ -186,8 +193,8 @@ export default function ConfirmPage() {
       vehicleType,
       vehicleNumber,
       vehicleModel,
-      vehiclePlatePhoto: state.vehiclePlatePhoto || activePhotoSrc,
-      vehiclePlatePreview: activePhotoSrc || state.vehiclePlatePreview,
+      vehiclePlatePhoto: state.vehiclePlatePhoto || activePhotoCandidate,
+      vehiclePlatePreview: activePhotoCandidate || state.vehiclePlatePreview,
       selectedProblems: state.selectedProblems || state.problems || (state.problemTitle ? state.problemTitle.split(', ') : []),
       selectedProblemItems,
       problemTitle: state.problemTitle || serviceTitle,
@@ -405,15 +412,21 @@ export default function ConfirmPage() {
               </div>
 
               {/* Photo Thumbnail */}
-              {activePhotoSrc && !photoError ? (
+              {isPhotoLoading ? (
+                <div style={styles.platePhotoWrap}>
+                  <div style={{ ...styles.platePhotoFallback, border: 'none', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Loader2 size={18} color="#0F172A" style={styles.spinIcon} />
+                  </div>
+                </div>
+              ) : authenticatedPhotoBlob && !blobError && !photoError ? (
                 <div style={styles.platePhotoWrap}>
                   <img
-                    src={activePhotoSrc}
+                    src={authenticatedPhotoBlob}
                     alt="Vehicle and plate"
                     style={styles.platePhotoImg}
                     onError={() => {
-                      if (activePhotoSrc?.startsWith('blob:') && serverPhoto && !serverPhoto.startsWith('blob:')) {
-                        setActivePhotoSrc(resolvePhotoUrl(serverPhoto));
+                      if (activePhotoCandidate?.startsWith('blob:') && serverPhoto && !serverPhoto.startsWith('blob:')) {
+                        setActivePhotoCandidate(serverPhoto);
                       } else {
                         setPhotoError(true);
                       }

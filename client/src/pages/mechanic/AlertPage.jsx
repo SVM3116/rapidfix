@@ -42,6 +42,7 @@ import { requestAPI } from '../../services/api';
 import { joinRequestRoom } from '../../services/socket';
 import { formatVehicleName } from '../../utils/vehicleUtils';
 import { useAuth } from '../../context/AuthContext';
+import SecureImage from '../../components/common/SecureImage';
 
 export default function AlertPage() {
   const navigate = useNavigate();
@@ -323,10 +324,26 @@ export default function AlertPage() {
                       <ShieldCheck size={14} color="#16A34A" />
                       <span style={{ fontSize: '11px', fontWeight: 700, color: '#0F172A' }}>Vehicle Spotting Photo Attached</span>
                     </div>
-                    <img
+                    <SecureImage
                       src={vehiclePlatePhoto}
                       alt="Customer vehicle with plate"
                       style={{ width: '100%', height: '110px', objectFit: 'cover', borderRadius: '6px', display: 'block' }}
+                      fallback={
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            height: '110px',
+                            backgroundColor: '#F1F5F9',
+                            color: '#64748B',
+                            fontSize: '0.78rem',
+                            borderRadius: '6px',
+                          }}
+                        >
+                          Vehicle photo preview unavailable
+                        </div>
+                      }
                     />
                   </div>
                 )}

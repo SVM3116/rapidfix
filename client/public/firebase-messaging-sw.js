@@ -25,12 +25,12 @@ importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-com
 // Initialize Firebase App in service worker context (guarded against re-init)
 if (!firebase.apps || firebase.apps.length === 0) {
   firebase.initializeApp({
-    apiKey: 'AIzaSyAGVXFUCyjpy5OZaBRIWvHVbMfuc15Wizo',
-    authDomain: 'rapidfix-1e837.firebaseapp.com',
-    projectId: 'rapidfix-1e837',
-    storageBucket: 'rapidfix-1e837.firebasestorage.app',
-    messagingSenderId: '946098468360',
-    appId: '1:946098468360:web:ecdf60fa0772d732d083bd',
+    apiKey: 'AIzaSyBiODH6omEqIVqe758bHnEDgymfJ3RZQEM',
+    authDomain: 'rapidfix-efafd.firebaseapp.com',
+    projectId: 'rapidfix-efafd',
+    storageBucket: 'rapidfix-efafd.firebasestorage.app',
+    messagingSenderId: '217654167597',
+    appId: '1:217654167597:web:896c4644ff2c4a7a8690a4',
   });
 }
 

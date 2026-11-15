@@ -32,11 +32,14 @@ import {
   IndianRupee, 
   Navigation,
   Loader2,
-  Maximize2
+  Maximize2,
+  Car,
+  AlertTriangle
 } from 'lucide-react';
 import { requestAPI } from '../../services/api';
 import { joinRequestRoom } from '../../services/socket';
 import { formatVehicleName } from '../../utils/vehicleUtils';
+import { useAuthenticatedBlob } from '../../hooks/useAuthenticatedBlob';
 
 /**
  * Calculates straight-line distance in kilometers using the Haversine formula.
@@ -109,6 +112,7 @@ export default function DispatchAlertModal({
   const vehiclePlate = vehicle.registrationNo || 'Plate Not Provided';
   const vehicleCategory = vehicle.vehicleCategory || vehicle.category || 'Vehicle';
   const vehiclePlatePhoto = dispatch?.vehiclePlatePhoto || vehicle.vehiclePlatePhoto || null;
+  const { blobUrl: vehiclePhotoBlob, loading: isVehiclePhotoLoading, error: vehiclePhotoError } = useAuthenticatedBlob(vehiclePlatePhoto);
   const address = dispatch?.address || 'Breakdown Location';
   const landmark = dispatch?.landmark || '';
 
@@ -417,11 +421,21 @@ export default function DispatchAlertModal({
               title="Tap to enlarge vehicle photo"
               aria-label="Enlarge customer vehicle photo"
             >
-              <img
-                src={vehiclePlatePhoto}
-                alt="Vehicle spotting thumbnail"
-                style={styles.thumbnailImg}
-              />
+              {isVehiclePhotoLoading ? (
+                <div style={{ ...styles.thumbnailImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1E293B' }}>
+                  <Loader2 size={16} color="#94A3B8" style={{ animation: 'rfModalSpin 1s linear infinite' }} />
+                </div>
+              ) : vehiclePhotoBlob && !vehiclePhotoError ? (
+                <img
+                  src={vehiclePhotoBlob}
+                  alt="Vehicle spotting thumbnail"
+                  style={styles.thumbnailImg}
+                />
+              ) : (
+                <div style={{ ...styles.thumbnailImg, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1E293B' }}>
+                  <Car size={18} color="#94A3B8" />
+                </div>
+              )}
               <div style={styles.photoIndicatorBadge}>
                 <Maximize2 size={8} style={{ marginRight: '2px' }} />
                 <span>Zoom</span>
@@ -546,11 +560,23 @@ export default function DispatchAlertModal({
 
             {/* High-Resolution Uncropped Image Display */}
             <div style={styles.lightboxImageWrap}>
-              <img
-                src={vehiclePlatePhoto}
-                alt={`Customer vehicle: ${vehicleModel} (${vehiclePlate})`}
-                style={styles.lightboxImage}
-              />
+              {isVehiclePhotoLoading ? (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '180px', color: '#94A3B8', gap: '8px' }}>
+                  <Loader2 size={20} color="#94A3B8" style={{ animation: 'rfModalSpin 1s linear infinite' }} />
+                  <span style={{ fontSize: '0.85rem' }}>Loading full photo...</span>
+                </div>
+              ) : vehiclePhotoBlob && !vehiclePhotoError ? (
+                <img
+                  src={vehiclePhotoBlob}
+                  alt={`Customer vehicle: ${vehicleModel} (${vehiclePlate})`}
+                  style={styles.lightboxImage}
+                />
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '180px', color: '#94A3B8', gap: '6px' }}>
+                  <AlertTriangle size={24} color="#F59E0B" />
+                  <span style={{ fontSize: '0.85rem' }}>Vehicle photo preview unavailable</span>
+                </div>
+              )}
             </div>
 
             {/* Decision Status Bar & Return Button */}

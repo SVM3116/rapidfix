@@ -38,6 +38,7 @@
 const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
 const logger = require('../config/logger');
+const storageService = require('../services/storageService');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // REGISTER MECHANIC
@@ -156,13 +157,20 @@ const register = async (req, res, next) => {
     // ── Step 7: Process uploaded files ────────────────────────────────────
     // Retain existing documents if this is a re-submission/update
     const documents = (mechanic.documents && mechanic.documents.length > 0) ? [...mechanic.documents] : [];
+    const newlyUploadedCloudRefs = [];
 
-    const upsertDoc = (type, file) => {
+    const upsertDoc = async (type, file) => {
       if (!file) return;
+      const uploadRes = await storageService.processUploadedFile(file, 'kyc', {
+        metadata: { mechanicId: mechanic._id.toString() },
+      });
+      if (uploadRes.storageMode === 'cloud') {
+        newlyUploadedCloudRefs.push(uploadRes.storageRef);
+      }
       const idx = documents.findIndex(d => d.type === type);
       const docEntry = {
         type,
-        fileUrl: `/uploads/${file.filename}`,
+        fileUrl: uploadRes.storageRef,
         status: 'pending',
         uploadedAt: new Date(),
       };
@@ -174,12 +182,12 @@ const register = async (req, res, next) => {
     };
 
     if (req.files) {
-      if (req.files.aadhaar?.[0]) upsertDoc('aadhar', req.files.aadhaar[0]);
-      if (req.files.drivingLicence?.[0]) upsertDoc('driving_licence', req.files.drivingLicence[0]);
-      if (req.files.vehicleRC?.[0]) upsertDoc('other', req.files.vehicleRC[0]);
-      if (req.files.workshopPhoto?.[0]) upsertDoc('workshop_photo', req.files.workshopPhoto[0]);
-      if (req.files.toolkitPhoto?.[0]) upsertDoc('toolkit_photo', req.files.toolkitPhoto[0]);
-      if (req.files.policeCertificate?.[0]) upsertDoc('police_clearance', req.files.policeCertificate[0]);
+      if (req.files.aadhaar?.[0]) await upsertDoc('aadhar', req.files.aadhaar[0]);
+      if (req.files.drivingLicence?.[0]) await upsertDoc('driving_licence', req.files.drivingLicence[0]);
+      if (req.files.vehicleRC?.[0]) await upsertDoc('other', req.files.vehicleRC[0]);
+      if (req.files.workshopPhoto?.[0]) await upsertDoc('workshop_photo', req.files.workshopPhoto[0]);
+      if (req.files.toolkitPhoto?.[0]) await upsertDoc('toolkit_photo', req.files.toolkitPhoto[0]);
+      if (req.files.policeCertificate?.[0]) await upsertDoc('police_clearance', req.files.policeCertificate[0]);
     }
 
     // ── Step 8: Update the mechanic document with all registration data ──
@@ -219,8 +227,18 @@ const register = async (req, res, next) => {
     mechanic.isVerified        = false;
     mechanic.rejectionReason   = ''; // Clear any previous rejection note on fresh submission
 
-    // ── Step 9: Save to MongoDB ──────────────────────────────────────────
-    await mechanic.save();
+    // ── Step 9: Save to MongoDB (with cleanup if database write fails) ────
+    try {
+      await mechanic.save();
+    } catch (saveErr) {
+      // Clean up newly created cloud objects so no orphan objects are left
+      for (const cloudRef of newlyUploadedCloudRefs) {
+        try {
+          await storageService.deleteObject(cloudRef);
+        } catch (_) {}
+      }
+      throw saveErr;
+    }
 
     // ── Step 10: Return success response ─────────────────────────────────
     res.status(isAlreadyRegistered ? 200 : 201).json({
