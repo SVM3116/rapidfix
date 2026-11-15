@@ -58,8 +58,9 @@ rapidfix/
 │   │   ├── README.md
 │   │   ├── RapidFix_API_Collection.postman_collection.json
 │   │   └── RapidFix_Environment.postman_environment.json
-│   ├── operations/                            # Dual-mode storage & migration guide
-│   │   └── STORAGE_AND_MIGRATION.md
+│   ├── operations/                            # Dual-mode storage, migration & Docker guide
+│   │   ├── STORAGE_AND_MIGRATION.md
+│   │   └── DOCKER_SETUP.md
 │   └── development/                           # Local setup & testing documentation
 │       └── LOCAL_SETUP.md
 ├── .env.example                               # Sanitized root environment template
@@ -120,6 +121,7 @@ npm test -- --runInBand --detectOpenHandles --forceExit
 - [Detailed VTU Academic Project Report](docs/architecture/PROJECT_REPORT.md)
 - [API Documentation & Postman Governance Suite](docs/api/README.md)
 - [Dual-Mode Storage & Cloud Migration Guide](docs/operations/STORAGE_AND_MIGRATION.md)
+- [Backend Docker Containerization Guide](docs/operations/DOCKER_SETUP.md)
 - [Local Setup & Testing Guide](docs/development/LOCAL_SETUP.md)
 
 ---

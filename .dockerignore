@@ -1,0 +1,55 @@
+# ==============================================================================
+# RAPIDFIX ROOT .DOCKERIGNORE
+# Protects build contexts when Docker build is executed from repository root
+# ==============================================================================
+
+# Client frontend (backend container should not copy frontend source)
+client/
+
+# Node dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Environment files and secrets
+.env
+.env.*
+client/.env
+client/.env.*
+*.backup*
+
+# Credentials
+serviceAccountKey.json
+*serviceAccount*
+firebase-adminsdk*
+
+# Local uploads and backups
+server/uploads/
+server/backups/
+server/logs/
+*.log
+
+# Build & test outputs
+client/dist/
+client/dev-dist/
+client/playwright-report/
+client/test-results/
+server/coverage/
+coverage/
+
+# Audit evidence and docs
+stage_*.json
+server/stage_*.json
+audit/
+docs/
+*.md
+*.docx
+*.pdf
+
+# VCS & IDE
+.git/
+.github/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
