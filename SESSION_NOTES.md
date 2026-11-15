@@ -6041,3 +6041,180 @@ Day 52 completed three pivotal milestones required for production readiness:
 - **Google Cloud Run Deployment (Day 53)**: Backend cloud deployment has **NOT** been performed.
 - **Firebase Hosting Deployment (Day 54)**: Frontend cloud deployment has **NOT** been performed.
 - **Sprint 6 Status**: Day 52 implementation is completed; project is primed for Day 53 backend deployment.
+
+---
+
+### DAY 53: GOOGLE CLOUD RUN BACKEND DEPLOYMENT, CLUSTER SECRET MANAGER INTEGRATION & PRODUCTION HEALTH PROBES
+
+**Date:** 15 November 2026  
+**Sprint:** Sprint 6 — Testing & Deployment (Day 53)  
+**Status:** BACKEND DEPLOYMENT COMPLETED & VERIFIED; LIVE PRODUCTION SMOKE TESTS PASSED (7/7); ARTIFACT REGISTRY REPOSITORY & CLOUD RUN SERVICE ACTIVE  
+**Google Cloud Project ID:** `rapidfix-efafd`  
+**Project Number:** `217654167597`  
+**Region:** `asia-south1` (Mumbai)  
+**Artifact Registry Repository:** `asia-south1-docker.pkg.dev/rapidfix-efafd/rapidfix-repo`  
+**Target Container Image Tag:** `rapidfix-backend:day53-c1.2`  
+**Immutable Image Digest:** `sha256:550ab7c282756158482bce841f830f4841844f86166a26ee0b234c74898634cb`  
+**Deployed Cloud Run Service:** `rapidfix-backend`  
+**Active Production Revision:** `rapidfix-backend-00001-t45` (100% traffic allocation)  
+**Live Production URL:** `https://rapidfix-backend-3i2wjiepaq-el.a.run.app`  
+**Regional Direct URL:** `https://rapidfix-backend-217654167597.asia-south1.run.app`  
+**Runtime Service Account:** `rapidfix-backend-sa@rapidfix-efafd.iam.gserviceaccount.com`
+
+#### 1. Scope & Architectural Overview
+Day 53 accomplished the zero-downtime, secure deployment of the RapidFix Node.js/Express backend to Google Cloud Run in the `asia-south1` (Mumbai) region. This transitioned RapidFix from local/workstation execution to an enterprise, serverless production cloud architecture backed by Google Cloud Run, MongoDB Atlas, Google Secret Manager, and Google Cloud Storage.
+
+Key architectural achievements:
+1. **Infrastructure Preflight & Identity Audit (Stage B1)**: Verified GCP project `rapidfix-efafd`, project number `217654167597`, regional Artifact Registry `rapidfix-repo`, and runtime identity `rapidfix-backend-sa@rapidfix-efafd.iam.gserviceaccount.com`.
+2. **Secret Manager Integration & Cryptographic Key Rotation (Stages B2, B2.1, B2.2)**: Verified production MongoDB Atlas connection string and rotated the development JWT secret to a cryptographically secure 64-byte random hex key via Node.js `crypto.randomBytes(64)`. Provisioned Secret Manager secrets `rapidfix-mongodb-uri` and `rapidfix-jwt-secret` using secure stdin piping to eliminate log/history leakage, and bound least-privilege `roles/secretmanager.secretAccessor` IAM permissions to the backend runtime service account.
+3. **Cloud Build IAM Scope Remediation & Initial Container Build (Stages B3, B3.1, B3.2, B3.3)**: Solved local Docker CLI absence by leveraging Google Cloud Build. Diagnosed a 403 Forbidden error on staging bucket source extraction (`gs://rapidfix-efafd_cloudbuild`) caused by missing default compute service account permissions. Remediated exact 3 least-privilege IAM bindings (`roles/storage.objectViewer` on staging bucket, `roles/artifactregistry.writer` on `rapidfix-repo`, `roles/logging.logWriter` on project), built initial image `rapidfix-backend:day53-b3` (`@sha256:4e4360b5a7e978f8b36cf862f8f523806bef4b83bed4a3e4b02f6a25a26a6ab5`).
+4. **Cloud Run Parameter Correction & Health Check Decoupling (Stages C1, C1.1)**: Audited deployment parameters. Resolved `ALLOWED_ORIGINS` comma-splitting bug in `gcloud run deploy --set-env-vars` using custom delimiter `^@^`. Identified probe race condition where Express opened its HTTP port before MongoDB connected and `/api/health` returned 200 without checking database state.
+5. **Database-Aware Startup Health Check Implementation (Stage C1.2)**: Decoupled process liveness from database readiness in `server/server.js`. Implemented `GET /api/ready` checking `mongoose.connection.readyState === 1` (returning HTTP 200 when connected, HTTP 503 otherwise). Refactored boot sequencing into async `startServer()` awaiting `connectDB()` before `server.listen()`. Authored 14 unit and integration tests in `server/tests/healthCheck.test.js` (14/14 passing). Full backend test suite verified (243/243 tests passing across 10 suites).
+6. **Container Rebuild & Push (Stage C1.3)**: Built and pushed production image `rapidfix-backend:day53-c1.2` (`@sha256:550ab7c282756158482bce841f830f4841844f86166a26ee0b234c74898634cb`, 64.98 MB, 36 source files).
+7. **Cloud Run Deployment & Live Smoke Verification (Stage C2)**: Deployed container digest to Cloud Run service `rapidfix-backend`. Configured Secret Manager references, environment variables, startup and liveness probes, session affinity, 1-hour timeout, concurrency 80, and single-instance constraint (`max-instances=1`) to preserve in-memory Socket.IO state. Executed 7 live HTTP production smoke tests with 100% success.
+
+#### 2. Detailed Technical Implementations by Stage
+
+##### Stage B1: Google Cloud Infrastructure & Service Account Prerequisites Audit
+- Verified active Google Cloud configuration:
+  - Account: Authenticated GCP administrative identity
+  - Project ID: `rapidfix-efafd` (Project Number: `217654167597`)
+  - Target Region: `asia-south1` (Mumbai, India)
+- Audited Artifact Registry repository:
+  - Repository name: `rapidfix-repo`
+  - Format: `DOCKER`
+  - Location: `asia-south1`
+  - Full URI: `asia-south1-docker.pkg.dev/rapidfix-efafd/rapidfix-repo`
+- Audited Cloud Run Runtime Service Account:
+  - Service Account: `rapidfix-backend-sa@rapidfix-efafd.iam.gserviceaccount.com`
+  - State: Active (disabled: false)
+  - Pre-existing IAM bindings: `roles/datastore.user`, `roles/storage.objectAdmin` on `rapidfix-efafd.firebasestorage.app`
+
+##### Stage B2, B2.1 & B2.2: Secret Manager Secret Creation & Cryptographic Key Rotation
+- **MongoDB Atlas URI Validation (Stage B2.1)**:
+  - Verified local `.env` connection string against MongoDB Atlas cluster `rapidfix-efafd`.
+  - Confirmed target database `rapidfix` and standard connection options (`retryWrites=true&w=majority&appName=Cluster0`).
+- **Cryptographic Secret Rotation (Stage B2.2)**:
+  - Audited local `JWT_SECRET`; rotated development fallback to a 64-byte high-entropy cryptographic hex key generated via Node.js `crypto.randomBytes(64).toString('hex')`.
+  - Stored secrets without terminal/console echo or shell history leakage.
+- **Secret Manager Provisioning**:
+  - Created secret `rapidfix-mongodb-uri` and added version 1 via stdin payload.
+  - Created secret `rapidfix-jwt-secret` and added version 1 via stdin payload.
+- **Runtime Service Account Access Authorization**:
+  - Bound `roles/secretmanager.secretAccessor` on `rapidfix-mongodb-uri` to `serviceAccount:rapidfix-backend-sa@rapidfix-efafd.iam.gserviceaccount.com`.
+  - Bound `roles/secretmanager.secretAccessor` on `rapidfix-jwt-secret` to `serviceAccount:rapidfix-backend-sa@rapidfix-efafd.iam.gserviceaccount.com`.
+  - Verified zero broader project-wide IAM leakage.
+
+##### Stage B3, B3.1, B3.2 & B3.3: Cloud Build IAM Diagnostics & Initial Container Compilation
+- **Initial Build Submission Failure & Root Cause Diagnosis (Stage B3 & B3.1)**:
+  - Attempted initial build via `gcloud builds submit --config=server/cloudbuild.yaml server/`.
+  - Cloud Build stopped immediately with `storage.objects.get` access denied on `gs://rapidfix-efafd_cloudbuild/source/...`.
+  - Diagnosed that Google Cloud Build's default compute service account (`217654167597-compute@developer.gserviceaccount.com`) lacked access to the Cloud Build staging storage bucket and destination Artifact Registry repository.
+- **Least-Privilege IAM Remediation (Stage B3.2)**:
+  - Applied exactly 3 least-privilege IAM bindings:
+    1. Resource: `gs://rapidfix-efafd_cloudbuild` -> Principal: `serviceAccount:217654167597-compute@developer.gserviceaccount.com` -> Role: `roles/storage.objectViewer`
+    2. Resource: `projects/rapidfix-efafd/locations/asia-south1/repositories/rapidfix-repo` -> Principal: `serviceAccount:217654167597-compute@developer.gserviceaccount.com` -> Role: `roles/artifactregistry.writer`
+    3. Resource: Project `rapidfix-efafd` -> Principal: `serviceAccount:217654167597-compute@developer.gserviceaccount.com` -> Role: `roles/logging.logWriter`
+- **Initial Cloud Build Execution (Stage B3.3)**:
+  - Build ID: `4668b056-bb6b-4f95-ab32-bb91cf76eecf` (Duration: 1m 24s, Status: SUCCESS).
+  - Pushed: `asia-south1-docker.pkg.dev/rapidfix-efafd/rapidfix-repo/rapidfix-backend:day53-b3`.
+  - Digest: `sha256:4e4360b5a7e978f8b36cf862f8f523806bef4b83bed4a3e4b02f6a25a26a6ab5`.
+
+##### Stage C1 & C1.1: Cloud Run Deployment Readiness & Probe Correction Audit
+- **CORS Comma Delimiter Resolution**:
+  - `gcloud run deploy --set-env-vars` uses commas as variable separators by default, corrupting `ALLOWED_ORIGINS="https://rapidfix-efafd.web.app,https://rapidfix-efafd.firebaseapp.com"`.
+  - Formulated custom delimiter syntax: `--set-env-vars="^@^NODE_ENV=production@CLIENT_URL=https://rapidfix-efafd.web.app@ALLOWED_ORIGINS=https://rapidfix-efafd.web.app,https://rapidfix-efafd.firebaseapp.com@..."`.
+- **Health Probe & Startup Race Condition Analysis**:
+  - In `server/server.js`, `connectDB()` ran asynchronously in the background while `server.listen()` opened the HTTP port immediately.
+  - `/api/health` returned HTTP 200 unconditional OK without checking database status.
+  - If MongoDB Atlas connection timed out or failed, `connectDB()` called `process.exit(1)`, crashing a container that Cloud Run had already declared healthy.
+
+##### Stage C1.2: Database-Aware Startup Health Check Implementation
+- **Probe Decoupling in `server/server.js`**:
+  - `GET /api/health` (Process Liveness): Returns HTTP 200 `{ status: 'OK', message: 'RapidFix API is running', timestamp: ... }`. Used by Cloud Run liveness probe to detect deadlocks or unhandled event loop hangs.
+  - `GET /api/ready` (Database Readiness): Queries `mongoose.connection.readyState`.
+    - If `readyState === 1` (Connected): Returns HTTP 200 `{ status: 'READY', database: 'connected', timestamp: ... }`.
+    - If `readyState !== 1` (Disconnected `0`, Connecting `2`, Disconnecting `3`): Returns HTTP 503 `{ status: 'NOT_READY', database: 'disconnected', timestamp: ... }`.
+    - Sanitized payload: Zero credentials, MongoDB URIs, hostnames, or error stack traces exposed.
+- **Asynchronous Startup Sequencing (`startServer`)**:
+  - Wrapped boot logic in `startServer = async () => { ... }`.
+  - Awaits `await connectDB()`.
+  - Validates `mongoose.connection.readyState === 1` before invoking `server.listen()`.
+  - If connection fails, logs structured error and terminates process cleanly (`process.exit(1)`).
+  - Exported `startServer` for modular integration testing.
+- **Automated Test Suite (`server/tests/healthCheck.test.js`)**:
+  - Authored 14 tests across 3 groups:
+    - Group 1: Process Liveness Check (5 tests) — 200 OK across connected, disconnected, connecting, disconnecting states; zero leakages.
+    - Group 2: Database Readiness Check (6 tests) — 200 OK on state 1; 503 Service Unavailable on states 0, 2, 3, undefined, and unmapped states; zero leakages.
+    - Group 3: Startup Sequencing (3 tests) — verified `startServer` prevents `server.listen` on database failure.
+  - **Test Suite Results**: 14/14 tests passing in 2.27s.
+  - **Full Backend Regression**: 243/243 tests passing across all 10 suites (`npm --prefix server test`).
+  - **Frontend Build**: Vite 6 production build succeeded in 521ms.
+
+##### Stage C1.3: Backend Docker Image Rebuild & Artifact Registry Push
+- Executed Cloud Build for updated codebase:
+  - Command: `gcloud builds submit --config=server/cloudbuild.yaml --substitutions=_IMAGE_TAG=day53-c1.2 server/`
+  - Build ID: `46dfc879-1383-494b-9723-5e7bc23b2046` (Status: SUCCESS, Duration: 1m 27s)
+  - Image Tag: `asia-south1-docker.pkg.dev/rapidfix-efafd/rapidfix-repo/rapidfix-backend:day53-c1.2`
+  - Immutable Digest: `sha256:550ab7c282756158482bce841f830f4841844f86166a26ee0b234c74898634cb`
+  - Context size: 36 source files, 321.4 KiB tarball, 64.98 MB final image size.
+
+##### Stage C2: Controlled Cloud Run Backend Deployment & Production Smoke Testing
+- **Executed Cloud Run Deployment**:
+  - Target: `projects/rapidfix-efafd/locations/asia-south1/services/rapidfix-backend`
+  - Image URI: `asia-south1-docker.pkg.dev/rapidfix-efafd/rapidfix-repo/rapidfix-backend@sha256:550ab7c282756158482bce841f830f4841844f86166a26ee0b234c74898634cb`
+  - Runtime Service Account: `rapidfix-backend-sa@rapidfix-efafd.iam.gserviceaccount.com`
+  - Scaling & Resource Policy:
+    - CPU: 1 core
+    - Memory: 512 MiB
+    - Concurrency: 80
+    - Min Instances: 0 (Scale to zero enabled)
+    - Max Instances: 1 (Single instance constraint for Socket.IO state safety)
+    - Timeout: 3600s (1 hour for long-polling / persistent WebSocket connections)
+    - Session Affinity: Enabled (`sessionAffinity: true`)
+  - Container Probes:
+    - Startup Probe: `GET /api/ready` on port 5000 (initialDelay: 0s, period: 5s, timeout: 4s, failureThreshold: 24 -> 120s max startup budget)
+    - Liveness Probe: `GET /api/health` on port 5000 (initialDelay: 0s, period: 15s, timeout: 3s, failureThreshold: 3)
+  - Secret Environment Mounts:
+    - `MONGODB_URI` -> `rapidfix-mongodb-uri:latest`
+    - `JWT_SECRET` -> `rapidfix-jwt-secret:latest`
+  - Static Environment Variables:
+    - `NODE_ENV=production`
+    - `CLIENT_URL=https://rapidfix-efafd.web.app`
+    - `ALLOWED_ORIGINS=https://rapidfix-efafd.web.app,https://rapidfix-efafd.firebaseapp.com`
+    - `FIREBASE_STORAGE_BUCKET=rapidfix-efafd.firebasestorage.app`
+    - `FIREBASE_PROJECT_ID=rapidfix-efafd`
+- **Deployment Result**:
+  - Revision: `rapidfix-backend-00001-t45` created and allocated 100% of traffic.
+  - Service URL: `https://rapidfix-backend-3i2wjiepaq-el.a.run.app`
+  - Public Invoker IAM: `allUsers` bound to `roles/run.invoker`.
+
+#### 3. Live Production Smoke Test Battery (7/7 Passed)
+
+| Test ID | Endpoint / Scenario | Request Parameters | Expected Result | Actual Live Result | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **ST-01** | Liveness Probe | `GET /api/health` | HTTP 200 OK, `{"status":"OK"}` | HTTP 200 OK, `{"status":"OK","message":"RapidFix API is running","timestamp":"2026-11-15T11:09:44.204Z"}` | **PASS** |
+| **ST-02** | Readiness Probe | `GET /api/ready` | HTTP 200 OK, `{"status":"READY","database":"connected"}` | HTTP 200 OK, `{"status":"READY","database":"connected","timestamp":"2026-11-15T11:09:47.382Z"}` | **PASS** |
+| **ST-03** | CORS Allowed Origin 1 | `OPTIONS /api/health` (`Origin: https://rapidfix-efafd.web.app`) | HTTP 204/200, `access-control-allow-origin: https://rapidfix-efafd.web.app` | HTTP 204 No Content, `access-control-allow-origin: https://rapidfix-efafd.web.app`, `access-control-allow-credentials: true` | **PASS** |
+| **ST-04** | CORS Allowed Origin 2 | `OPTIONS /api/health` (`Origin: https://rapidfix-efafd.firebaseapp.com`) | HTTP 204/200, `access-control-allow-origin: https://rapidfix-efafd.firebaseapp.com` | HTTP 204 No Content, `access-control-allow-origin: https://rapidfix-efafd.firebaseapp.com`, `access-control-allow-credentials: true` | **PASS** |
+| **ST-05** | CORS Rejected Origin | `GET /api/health` (`Origin: https://malicious-site.com`) | HTTP 403 Forbidden, CORS error message | HTTP 403 Forbidden, `{"success":false,"message":"CORS error: Origin not allowed"}` | **PASS** |
+| **ST-06** | Protected Auth Route | `GET /api/auth/me` (No token) | HTTP 401 Unauthorized, token required | HTTP 401 Unauthorized, `{"success":false,"message":"Access denied. No token provided."}` | **PASS** |
+| **ST-07** | Socket.IO Polling Handshake | `GET /socket.io/?EIO=4&transport=polling` | HTTP 200 OK, Engine.IO session packet | HTTP 200 OK, `0{"sid":"...","upgrades":["websocket"],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}` | **PASS** |
+
+#### 4. Live Cloud Run Container System Logs Audit
+The live Cloud Run runtime logs for revision `rapidfix-backend-00001-t45` confirmed:
+- `Firebase Admin SDK initialized using Application Default Credentials (ADC)`
+- `MongoDB Connected: cluster0-shard-00-01.6qixk.mongodb.net`
+- `RapidFix server running on port 5000`
+- `Environment: production`
+- Zero unhandled rejections, crashes, or restart loops.
+
+#### 5. Verification & Code Quality Metrics
+- **Backend Test Suite**: **243 / 243 tests passed across 10 test suites** (14 new health check tests, 229 existing tests).
+- **Frontend Production Build**: Vite 6 production build succeeded in 521ms (14 code-split pages, 50 PWA assets precached).
+- **Security Check**: 0 credentials or secrets committed to repository. Secret Manager used for all sensitive values.
+
+#### 6. Next Steps (Day 54)
+- **Firebase Hosting Deployment (Day 54)**: Deploy React frontend to Firebase Hosting (`https://rapidfix-efafd.web.app` and `https://rapidfix-efafd.firebaseapp.com`).
+- **Client API URL Configuration**: Configure frontend environment to communicate with production Cloud Run URL `https://rapidfix-backend-3i2wjiepaq-el.a.run.app`.
+- **End-to-End Production Testing (Day 55)**: Validate user registration, GPS breakdown dispatching, mechanic tracking, dynamic PIN verification, and invoice generation against live deployed URLs.

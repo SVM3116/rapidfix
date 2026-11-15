@@ -1105,20 +1105,21 @@
   - [x] Create hardened `.dockerignore` and `server/.dockerignore` (excluding secrets, uploads, backups, logs, and tests)
   - [x] Make Firebase Admin initialization compatible with both local `serviceAccountKey.json` and Google Cloud Run ADC (`server/config/firebase-admin.js`)
   - [x] Full automated regression pass: 229/229 backend tests passing across 9 suites in 6.92s (exit code 0), frontend build passing in 425ms, oxlint clean in 26ms
-  - [ ] Build Docker image locally (docker build) — *PENDING: Docker CLI unavailable on current Windows workstation (to be run on Docker-enabled host / CI runner)*
-  - [ ] Run Docker container locally and test health check — *PENDING: Docker CLI unavailable on current Windows workstation*
+  - [x] Build Docker image via Google Cloud Build (resolved local Docker daemon absence; container built and pushed to Artifact Registry in Day 53 Stage B3/C1.3)
+  - [x] Run Docker container and test health check (verified via Cloud Run container startup and live /api/health and /api/ready probes in Day 53 Stage C2)
 
 
 ---
 
 ### Day 53 — Wednesday, 22 October 2026 *(Guide Review Day)*
 **Focus: Google Cloud Run Deployment (Backend)**
-- [ ] Install and configure Google Cloud CLI (gcloud)
-- [ ] Authenticate with Google Cloud account
-- [ ] Build and push Docker image to Google Artifact Registry
-- [ ] Deploy to Cloud Run (set environment variables from .env)
-- [ ] Verify backend health check at Cloud Run URL
-- [ ] Commit and push
+- [x] Install and configure Google Cloud CLI (gcloud) (GCP project `rapidfix-efafd`, number `217654167597`, region `asia-south1`)
+- [x] Authenticate with Google Cloud account & configure Secret Manager (Rotated JWT secret via `crypto.randomBytes(64)`; created secrets `rapidfix-mongodb-uri` and `rapidfix-jwt-secret`; granted `roles/secretmanager.secretAccessor` to `rapidfix-backend-sa@rapidfix-efafd.iam.gserviceaccount.com`)
+- [x] Resolve Cloud Build IAM permissions and push Docker image to Google Artifact Registry (Remediated staging bucket 403; built and pushed `asia-south1-docker.pkg.dev/rapidfix-efafd/rapidfix-repo/rapidfix-backend:day53-c1.2` `@sha256:550ab7c282756158482bce841f830f4841844f86166a26ee0b234c74898634cb`)
+- [x] Implement database-aware startup and liveness health checks (Implemented `GET /api/ready` checking Mongoose connection state; decoupled `GET /api/health` process liveness; refactored `server/server.js` with async `startServer()`; authored 14/14 passing tests in `server/tests/healthCheck.test.js`)
+- [x] Deploy to Google Cloud Run (Service `rapidfix-backend`, revision `rapidfix-backend-00001-t45`, runtime SA `rapidfix-backend-sa`, concurrency 80, max instances 1, timeout 3600s, session affinity enabled, Secret Manager mounts for `MONGODB_URI` and `JWT_SECRET`)
+- [x] Verify backend health check and live smoke test battery at Cloud Run URL (`https://rapidfix-backend-3i2wjiepaq-el.a.run.app` — 7/7 smoke tests passed: liveness, readiness, CORS for Firebase domains, unauthorized origin rejection, protected route 401, Socket.IO polling handshake)
+- [x] Commit and push
 
 ---
 
@@ -1191,13 +1192,13 @@
 | Sprint 3 — React UI | Days 16–27 | 12/12 Complete ✅ *(All tasks completed)* |
 | Sprint 4 — Maps & Tracking | Days 28–37 | 10/10 Complete ✅ (Days 28–37) |
 | Sprint 5 — PWA & Notifications | Days 38–45 | 8/8 Complete ✅ (Days 38–45) |
-| Sprint 6 — Testing & Deployment | Days 46–61 | 6/16 Complete ✅ *(Days 46–51 Complete; Day 52 In Progress / Implementation Complete with Docker build/run pending; Days 53–61 Pending)* |
-| **Total** | **61 working days** | **51/61 Complete (83.6%)** *(1 In Progress, 9 Pending)* |
+| Sprint 6 — Testing & Deployment | Days 46–61 | 8/16 Complete ✅ *(Days 46–53 Complete; Days 54–61 Pending)* |
+| **Total** | **61 working days** | **53/61 Complete (86.9%)** *(8 Pending)* |
 
 ---
 
-*Last updated: 15 November 2026 — Sprint 6 / Day 52: Firebase Storage Migration, Production Repository Preparation, and Docker Configuration Completed; Local Container Execution Pending on Docker-enabled Host*
-*Next session: Sprint 6 / Day 53 — Google Cloud Run Deployment (Backend)*
+*Last updated: 15 November 2026 — Sprint 6 / Day 53: Google Cloud Run Deployment, Secret Manager Integration, Database Readiness Probes, and Production Smoke Testing Completed (Live URL: https://rapidfix-backend-3i2wjiepaq-el.a.run.app)*
+*Next session: Sprint 6 / Day 54 — Firebase Hosting Deployment (Frontend)*
 
 
 

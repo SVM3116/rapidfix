@@ -8,6 +8,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const { Server } = require('socket.io');
+const mongoose = require('mongoose');
 
 const connectDB = require('./config/db');
 const logger = require('./config/logger');
@@ -18,11 +19,6 @@ require('./config/firebase-admin');
 // ─── Initialize Express App ───────────────────────────────────────────────────
 const app = express();
 const server = http.createServer(app); // Wrap Express in HTTP server for Socket.IO
-
-// ─── Connect to MongoDB Atlas ────────────────────────────────────────────────
-if (process.env.NODE_ENV !== 'test') {
-  connectDB();
-}
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
 
@@ -226,11 +222,28 @@ app.use((req, res, next) => {
 
 // ─── Routes ──────────────────────────────────────────────────────────────────
 
-// Health check — visit http://localhost:5000/api/health to confirm server is running
+// Health check (Liveness) — verifies process responsiveness without requiring DB
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'OK',
     message: 'RapidFix API is running',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Readiness check — verifies database connectivity (Mongoose state 1 = connected)
+app.get('/api/ready', (req, res) => {
+  const isConnected = mongoose.connection && mongoose.connection.readyState === 1;
+  if (isConnected) {
+    return res.status(200).json({
+      status: 'READY',
+      database: 'connected',
+      timestamp: new Date().toISOString(),
+    });
+  }
+  return res.status(503).json({
+    status: 'NOT_READY',
+    database: 'disconnected',
     timestamp: new Date().toISOString(),
   });
 });
@@ -267,16 +280,31 @@ app.use(notFound);       // Catches any undefined route
 app.use(errorHandler);   // Handles all errors passed via next(err)
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
-if (process.env.NODE_ENV !== 'test') {
-  const PORT = process.env.PORT || 5000;
-  server.listen(PORT, () => {
-    logger.info(`RapidFix server running on port ${PORT}`);
-    logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
+const startServer = async () => {
+  try {
+    await connectDB();
+    if (!mongoose.connection || mongoose.connection.readyState !== 1) {
+      logger.error('Failed to start server: Database is not connected');
+      process.exit(1);
+      return;
+    }
+    const PORT = process.env.PORT || 5000;
+    server.listen(PORT, () => {
+      logger.info(`RapidFix server running on port ${PORT}`);
+      logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
 
-    // Day 37: Initialize Concurrency Reconciliation Sweeper (Boot check + 60s background lease sweep)
-    const { startReconciliationSweeper } = require('./services/reconciliationService');
-    startReconciliationSweeper();
-  });
+      // Day 37: Initialize Concurrency Reconciliation Sweeper (Boot check + 60s background lease sweep)
+      const { startReconciliationSweeper } = require('./services/reconciliationService');
+      startReconciliationSweeper();
+    });
+  } catch (err) {
+    logger.error(`Failed to start server: ${err.message}`);
+    process.exit(1);
+  }
+};
+
+if (process.env.NODE_ENV !== 'test') {
+  startServer();
 }
 
-module.exports = { app, server, io, allowedOrigins };
+module.exports = { app, server, io, allowedOrigins, startServer };
