@@ -61,6 +61,7 @@ import {
 } from '../../services/socket';
 import { formatVehicleName } from '../../utils/vehicleUtils';
 import EmergencySosModal from '../../components/common/EmergencySosModal';
+import SecureImage from '../../components/common/SecureImage';
 
 // 5-Stage Milestone Progress Configuration (Day 32 Requirement - Image 5 Reference)
 const MILESTONE_STAGES = [
@@ -1278,7 +1279,12 @@ export default function TrackingPage() {
               <div style={styles.profileRow}>
                 <div style={styles.avatarBoxSmall}>
                   {mechanicPhoto ? (
-                    <img src={mechanicPhoto} alt={mechanicName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <SecureImage
+                      src={mechanicPhoto}
+                      alt={mechanicName}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      fallback={<User size={22} color="var(--slate-500)" />}
+                    />
                   ) : (
                     <User size={22} color="var(--slate-500)" />
                   )}
@@ -1480,7 +1486,12 @@ export default function TrackingPage() {
               <div style={styles.profileRow}>
                 <div style={styles.avatarBox}>
                   {mechanicPhoto ? (
-                    <img src={mechanicPhoto} alt={mechanicName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <SecureImage
+                      src={mechanicPhoto}
+                      alt={mechanicName}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      fallback={<User size={24} color="var(--slate-500)" />}
+                    />
                   ) : (
                     <User size={24} color="var(--slate-500)" />
                   )}
@@ -1674,7 +1685,12 @@ export default function TrackingPage() {
               <div style={styles.modalBody}>
                 <div style={styles.modalAvatarCircle}>
                   {mechanicPhoto ? (
-                    <img src={mechanicPhoto} alt={mechanicName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <SecureImage
+                      src={mechanicPhoto}
+                      alt={mechanicName}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      fallback={<User size={30} color="var(--slate-600)" />}
+                    />
                   ) : (
                     <User size={30} color="var(--slate-600)" />
                   )}

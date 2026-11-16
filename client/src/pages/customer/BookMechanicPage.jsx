@@ -54,6 +54,7 @@ import {
 import { useLocation } from '../../context/LocationContext';
 import { useAuth } from '../../context/AuthContext';
 import { requestAPI } from '../../services/api';
+import SecureImage from '../../components/common/SecureImage';
 
 // Available Vehicles (Step 1)
 const VEHICLES = [
@@ -222,16 +223,29 @@ export default function BookMechanicPage() {
     if (!file) return;
     setIsUploadingPlatePhoto(true);
 
-    // Read base64 data URL for offline/session-safe persistence
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target.result;
-      setVehiclePlatePhoto((prev) => ({
-        ...(prev || {}),
-        previewUrl: prev?.fileUrl?.startsWith('/uploads') ? prev.fileUrl : dataUrl,
-      }));
-    };
-    reader.readAsDataURL(file);
+    // 1. Create immediate local preview with clean async base64 reading (eliminates FileReader race)
+    const localBlob = URL.createObjectURL(file);
+    let base64DataUrl = null;
+
+    try {
+      base64DataUrl = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+    } catch {
+      base64DataUrl = null;
+    }
+
+    const safePreviewUrl = base64DataUrl || localBlob;
+
+    // Immediately show preview to user while cloud upload proceeds in background
+    setVehiclePlatePhoto({
+      fileUrl: safePreviewUrl,
+      previewUrl: safePreviewUrl,
+      fileName: file.name,
+    });
 
     try {
       const formData = new FormData();
@@ -240,23 +254,16 @@ export default function BookMechanicPage() {
       if (res && res.success && res.data) {
         setVehiclePlatePhoto({
           fileUrl: res.data.fileUrl,
-          previewUrl: res.data.fileUrl,
-          fileName: file.name,
-        });
-      } else {
-        const localPreview = URL.createObjectURL(file);
-        setVehiclePlatePhoto({
-          fileUrl: localPreview,
-          previewUrl: localPreview,
+          previewUrl: safePreviewUrl, // PRESERVE local base64/blob preview; NEVER overwrite with storage://
           fileName: file.name,
         });
       }
     } catch (err) {
       console.warn('Plate photo upload fallback:', err);
-      const localPreview = URL.createObjectURL(file);
+      // Retain local preview on network failure
       setVehiclePlatePhoto({
-        fileUrl: localPreview,
-        previewUrl: localPreview,
+        fileUrl: safePreviewUrl,
+        previewUrl: safePreviewUrl,
         fileName: file.name,
       });
     } finally {
@@ -1112,10 +1119,15 @@ export default function BookMechanicPage() {
                   /* Photo Preview Box */
                   <div style={styles.photoPreviewCard}>
                     <div style={styles.previewImageWrap}>
-                      <img
+                      <SecureImage
                         src={vehiclePlatePhoto.previewUrl || vehiclePlatePhoto.fileUrl}
                         alt="Vehicle with number plate"
                         style={styles.previewImage}
+                        fallback={
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', backgroundColor: '#F1F5F9', color: '#64748B', fontSize: '0.8rem' }}>
+                            Photo preview unavailable
+                          </div>
+                        }
                       />
                       <div style={styles.verifiedPhotoBadge}>
                         <CheckCircle2 size={12} color="#16A34A" />

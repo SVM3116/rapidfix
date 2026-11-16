@@ -494,6 +494,7 @@ async function getMetadata(storageRef) {
       contentType: MIME_MAP[ext] || 'application/octet-stream',
       updated: stat.mtime,
       type: 'local',
+      metadata: {},
     };
   }
 
@@ -506,6 +507,7 @@ async function getMetadata(storageRef) {
       contentType: metadata.contentType || 'application/octet-stream',
       updated: metadata.updated ? new Date(metadata.updated) : new Date(),
       type: 'cloud',
+      metadata: metadata.metadata || {},
     };
   }
 

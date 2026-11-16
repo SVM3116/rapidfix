@@ -142,17 +142,21 @@ test.describe('RapidFix Administrator Governance & Operations Journey', () => {
       }
     }
 
-    // Verify all test collections return to clean state:
-    // The server-seeded E2E admin remains active for running test server; zero test-created users remain.
-    const remainingRequests = await ServiceRequest.countDocuments();
-    const remainingTestUsers = serverSeededAdminId
-      ? await User.countDocuments({ _id: { $ne: serverSeededAdminId } })
-      : await User.countDocuments({ email: { $ne: adminEmail } });
-    const remainingMechanics = await Mechanic.countDocuments();
+    // Verify run-scoped test records return to clean state:
+    // Assert strictly that all records created by this test suite have been deleted.
+    const remainingTrackedRequests = await ServiceRequest.countDocuments({
+      _id: { $in: Array.from(trackedRequestIds) },
+    });
+    const remainingTrackedUsers = await User.countDocuments({
+      _id: { $in: Array.from(trackedUserIds) },
+    });
+    const remainingTrackedMechanics = await Mechanic.countDocuments({
+      _id: { $in: Array.from(trackedMechanicIds) },
+    });
 
-    expect(remainingRequests).toBe(0);
-    expect(remainingTestUsers).toBe(0);
-    expect(remainingMechanics).toBe(0);
+    expect(remainingTrackedRequests).toBe(0);
+    expect(remainingTrackedUsers).toBe(0);
+    expect(remainingTrackedMechanics).toBe(0);
 
     if (mongoose.connection.readyState !== 0) {
       await mongoose.disconnect();

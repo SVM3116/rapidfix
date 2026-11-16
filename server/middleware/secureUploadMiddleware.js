@@ -314,9 +314,17 @@ const secureUploadHandler = async (req, res, next) => {
         serviceRequest.mechanicId &&
         user.id.toString() === serviceRequest.mechanicId.toString();
 
+      // Enforces genuine request eligibility: must be a mechanic in broadcastedTo during pending/broadcasted status
+      const isEligibleBroadcastMechanic =
+        user.id &&
+        user.role === 'mechanic' &&
+        Array.isArray(serviceRequest.broadcastedTo) &&
+        serviceRequest.broadcastedTo.some((id) => id && id.toString() === user.id.toString()) &&
+        ['pending', 'broadcasted'].includes(serviceRequest.status);
+
       const isSystemAdmin = user.role === 'admin';
 
-      if (!isBookingCustomer && !isAssignedMechanic && !isSystemAdmin) {
+      if (!isBookingCustomer && !isAssignedMechanic && !isEligibleBroadcastMechanic && !isSystemAdmin) {
         logger.warn(
           `[secureUploadHandler] Unauthorized request media access attempt: user=${user.id} role=${user.role} requestId=${serviceRequest._id}`
         );
@@ -364,7 +372,45 @@ const secureUploadHandler = async (req, res, next) => {
       return streamTargetRecord(res, matchedRef, safeFilename);
     }
 
-    // Case D: File exists on local disk, but CANNOT be mapped to any MongoDB document
+    // Case D: Staged Customer Request Media (uploaded prior to ServiceRequest creation in MongoDB)
+    // Enforces strict zero-trust: Verifies server-controlled cloud object ownership metadata
+    if (pathParts.length === 2 && pathParts[0] === 'requests') {
+      const candidateRef = `storage://requests/${safeFilename}`;
+      const objectExists = await storageService.exists(candidateRef);
+
+      if (objectExists) {
+        if (!user) {
+          return res.status(401).json({
+            success: false,
+            message: 'Authentication required to access staged request media.',
+          });
+        }
+
+        const objectMeta = await storageService.getMetadata(candidateRef);
+        const ownerUserId = objectMeta.metadata?.userId;
+
+        const isUploader =
+          user.id &&
+          ownerUserId &&
+          user.id.toString() === ownerUserId.toString();
+
+        const isSystemAdmin = user.role === 'admin';
+
+        if (!isUploader && !isSystemAdmin) {
+          logger.warn(
+            `[secureUploadHandler] Unauthorized staged upload access attempt: user=${user.id} role=${user.role} targetOwner=${ownerUserId}`
+          );
+          return res.status(403).json({
+            success: false,
+            message: 'Access denied: You do not have permission to view this staged request media.',
+          });
+        }
+
+        return streamTargetRecord(res, candidateRef, safeFilename);
+      }
+    }
+
+    // Case E: File exists on local disk, but CANNOT be mapped to any MongoDB document
     // Strict Zero-Trust Guard: Deny access by default to unmapped/legacy orphaned files
     const localCheckPath = path.resolve(UPLOAD_DIR, safeFilename);
     if (localCheckPath.startsWith(UPLOAD_DIR) && fs.existsSync(localCheckPath)) {

@@ -44,7 +44,8 @@ import {
   FileText,
   Volume2,
   ShieldAlert,
-  Disc
+  Disc,
+  AlertCircle
 } from 'lucide-react';
 import { useLocation as useLocationContext } from '../../context/LocationContext';
 import { requestAPI } from '../../services/api';
@@ -139,18 +140,19 @@ export default function ConfirmPage() {
   const serverPhoto = state.vehiclePlatePhoto;
   const previewPhoto = state.vehiclePlatePreview;
 
-  // Prioritize server photo if it is a real file (survives refresh)
-  const primaryCandidate = (serverPhoto && !serverPhoto.startsWith('blob:'))
-    ? serverPhoto
-    : (previewPhoto || serverPhoto || null);
+  // During draft review, prioritize client-side preview (data: or blob:) for instant zero-latency display;
+  // Fall back to server photo (storage:// or /uploads/) when preview is absent or on direct refresh
+  const primaryCandidate = (previewPhoto && (previewPhoto.startsWith('data:') || previewPhoto.startsWith('blob:')))
+    ? previewPhoto
+    : (serverPhoto || previewPhoto || null);
 
   const [activePhotoCandidate, setActivePhotoCandidate] = useState(primaryCandidate);
   const [photoError, setPhotoError] = useState(false);
 
   React.useEffect(() => {
-    const candidate = (serverPhoto && !serverPhoto.startsWith('blob:'))
-      ? serverPhoto
-      : (previewPhoto || serverPhoto || null);
+    const candidate = (previewPhoto && (previewPhoto.startsWith('data:') || previewPhoto.startsWith('blob:')))
+      ? previewPhoto
+      : (serverPhoto || previewPhoto || null);
     if (candidate) {
       setActivePhotoCandidate(candidate);
       setPhotoError(false);
@@ -434,13 +436,18 @@ export default function ConfirmPage() {
                   />
                   <div style={styles.photoVerifiedBadge}>
                     <CheckCircle2 size={10} color="#16A34A" />
-                    <span>Photo</span>
+                    <span>Photo Attached</span>
                   </div>
+                </div>
+              ) : (blobError || photoError) ? (
+                <div style={styles.platePhotoFallback}>
+                  <AlertCircle size={22} color="#DC2626" />
+                  <span style={{ ...styles.photoFallbackBadge, color: '#DC2626' }}>Photo Unavailable</span>
                 </div>
               ) : (
                 <div style={styles.platePhotoFallback}>
                   <Camera size={22} color="#0F172A" />
-                  <span style={styles.photoFallbackBadge}>Plate Verified</span>
+                  <span style={styles.photoFallbackBadge}>No Photo Attached</span>
                 </div>
               )}
             </div>

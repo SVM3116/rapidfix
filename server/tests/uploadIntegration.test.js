@@ -507,4 +507,131 @@ describe('Day 52 Stage C - Backend Upload Integration & Dual-Mode Production', (
     expect(res.body.data).toHaveProperty('uploadedAt');
     expect(res.body.data).toHaveProperty('storageMode');
   });
+
+  // ── 17. Staged Upload Access via Server-Controlled Metadata ────────────────
+  describe('Requirement 17: Staged Upload Zero-Trust Authorization', () => {
+    const stagedUuid = 'a1b2c3d4-e5f6-7890-abcd-ef0123456789.jpg';
+    const stagedPath = `requests/${stagedUuid}`;
+
+    beforeEach(() => {
+      mockFileGetMetadata.mockResolvedValue([
+        {
+          size: String(mockPayload.length),
+          contentType: 'image/jpeg',
+          updated: new Date().toISOString(),
+          metadata: {
+            userId: customerId.toString(),
+            mediaType: 'image',
+          },
+        },
+      ]);
+      mockFileExists.mockResolvedValue([true]);
+    });
+
+    test('17.1: Uploader customer can access staged upload prior to ServiceRequest DB creation (HTTP 200)', async () => {
+      const res = await request(app)
+        .get(`/uploads/${stagedPath}`)
+        .set('Authorization', `Bearer ${customerToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toBe('image/jpeg');
+    });
+
+    test('17.2: System administrator can inspect staged upload (HTTP 200)', async () => {
+      const res = await request(app)
+        .get(`/uploads/${stagedPath}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(res.status).toBe(200);
+    });
+
+    test('17.3: Unauthorized customer is blocked from accessing another user\'s staged upload (HTTP 403)', async () => {
+      const res = await request(app)
+        .get(`/uploads/${stagedPath}`)
+        .set('Authorization', `Bearer ${unauthCustomerToken}`);
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/permission to view this staged request media/i);
+    });
+
+    test('17.4: Unauthenticated access to staged upload is rejected with HTTP 401', async () => {
+      const res = await request(app)
+        .get(`/uploads/${stagedPath}`);
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+    });
+  });
+
+  // ── 18. Genuine Eligible Broadcast Mechanic Access ─────────────────────────
+  describe('Requirement 18: Broadcast Mechanic Request Media Authorization', () => {
+    const broadcastUuid = 'b2c3d4e5-f6a7-8901-bcde-f01234567890.jpg';
+    const broadcastCloudRef = `storage://requests/${broadcastUuid}`;
+    const otherMechId = new mongoose.Types.ObjectId();
+    const otherMechanicToken = jwt.sign(
+      { id: otherMechId.toString(), role: 'mechanic', phone: '+919999888877' },
+      JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+    let broadcastReq;
+
+    beforeEach(async () => {
+      mockFileGetMetadata.mockResolvedValue([
+        {
+          size: String(mockPayload.length),
+          contentType: 'image/jpeg',
+          updated: new Date().toISOString(),
+        },
+      ]);
+      mockFileExists.mockResolvedValue([true]);
+
+      broadcastReq = await ServiceRequest.create({
+        userId: customerId,
+        userLocation: { type: 'Point', coordinates: [77.5946, 12.9716], address: 'Koramangala, Bangalore' },
+        issueType: 'puncture_repair',
+        status: 'pending',
+        vehiclePlatePhoto: broadcastCloudRef,
+        broadcastedTo: [mechanicId],
+        fare: { estimatedFare: 299 },
+      });
+    });
+
+    afterEach(async () => {
+      if (broadcastReq) {
+        await ServiceRequest.findByIdAndDelete(broadcastReq._id);
+      }
+    });
+
+    test('18.1: Eligible broadcast mechanic in broadcastedTo can view vehicle photo during pending status (HTTP 200)', async () => {
+      const res = await request(app)
+        .get(`/uploads/requests/${broadcastUuid}`)
+        .set('Authorization', `Bearer ${mechanicToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toBe('image/jpeg');
+    });
+
+    test('18.2: Mechanic NOT in broadcastedTo list is blocked (HTTP 403)', async () => {
+      const res = await request(app)
+        .get(`/uploads/requests/${broadcastUuid}`)
+        .set('Authorization', `Bearer ${otherMechanicToken}`);
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/not authorized to view this service request media/i);
+    });
+
+    test('18.3: Broadcast mechanic is blocked if request moves to in_progress with another mechanic (HTTP 403)', async () => {
+      broadcastReq.status = 'in_progress';
+      broadcastReq.mechanicId = new mongoose.Types.ObjectId(); // Assigned to another mechanic
+      await broadcastReq.save();
+
+      const res = await request(app)
+        .get(`/uploads/requests/${broadcastUuid}`)
+        .set('Authorization', `Bearer ${mechanicToken}`);
+
+      expect(res.status).toBe(403);
+    });
+  });
 });

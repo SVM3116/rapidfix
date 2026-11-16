@@ -58,6 +58,7 @@ import { loadGoogleMaps, calculateDistanceKm, getDrivingRouteEta } from '../../s
 import { joinRequestRoom, leaveRequestRoom, subscribeToStatusUpdates } from '../../services/socket';
 import { formatVehicleName, parseVehicleInput } from '../../utils/vehicleUtils';
 import SOSButton from '../../components/common/SOSButton';
+import SecureImage from '../../components/common/SecureImage';
 
 /**
  * Trust Score color and badge evaluation
@@ -1234,10 +1235,11 @@ export default function RadarPage() {
               <div style={styles.mechanicProfileRow}>
                 <div style={styles.avatarWrap}>
                   {selectedMechanic.profilePhoto ? (
-                    <img
+                    <SecureImage
                       src={selectedMechanic.profilePhoto}
                       alt={selectedMechanic.name}
                       style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+                      fallback={<Wrench size={24} color="#0F172A" />}
                     />
                   ) : (
                     <Wrench size={24} color="#0F172A" />

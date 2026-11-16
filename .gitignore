@@ -110,3 +110,6 @@ audit/day49_phase6/lh_*run*.json
 
 # Stage and migration scratch artifacts (local only)
 server/stage_*.json
+
+# Firebase CLI cache
+.firebase/

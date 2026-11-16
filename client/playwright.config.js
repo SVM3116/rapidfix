@@ -15,6 +15,12 @@ import path from 'path';
 const rootDir = path.resolve(import.meta.dirname, '..');
 const clientDir = import.meta.dirname;
 
+const isProduction = process.env.TEST_ENV === 'production' || process.env.PLAYWRIGHT_TARGET === 'production';
+const isLocalPreview = process.env.TEST_ENV === 'local_preview';
+const targetBaseURL = isProduction
+  ? (process.env.PROD_URL || 'https://rapidfix-efafd.web.app')
+  : (process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://127.0.0.1:8081');
+
 export default defineConfig({
   testDir: './e2e',
   // Strictly serial execution to eliminate race conditions in shared Socket.IO and DB states
@@ -30,7 +36,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never', outputFolder: './playwright-report' }]],
 
   use: {
-    baseURL: 'http://127.0.0.1:8081',
+    baseURL: targetBaseURL,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -81,8 +87,8 @@ export default defineConfig({
     },
   ],
 
-  // Dual webServer configuration: boots isolated backend (5001) and frontend test server (8081)
-  webServer: [
+  // Dual webServer configuration: boots isolated backend (5001) and frontend test server (8081) only during local testing
+  webServer: (isProduction || isLocalPreview) ? undefined : [
     {
       command: 'node server/tests/e2eTestServer.js',
       cwd: rootDir,
