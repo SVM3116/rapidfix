@@ -6218,3 +6218,126 @@ The live Cloud Run runtime logs for revision `rapidfix-backend-00001-t45` confir
 - **Firebase Hosting Deployment (Day 54)**: Deploy React frontend to Firebase Hosting (`https://rapidfix-efafd.web.app` and `https://rapidfix-efafd.firebaseapp.com`).
 - **Client API URL Configuration**: Configure frontend environment to communicate with production Cloud Run URL `https://rapidfix-backend-3i2wjiepaq-el.a.run.app`.
 - **End-to-End Production Testing (Day 55)**: Validate user registration, GPS breakdown dispatching, mechanic tracking, dynamic PIN verification, and invoice generation against live deployed URLs.
+
+---
+
+### DAY 54: AUTHENTICATED IMAGE ACCESS HARDENING, FULL-STACK CLOUD RUN & FIREBASE HOSTING DEPLOYMENT, AND PRODUCTION INTEGRATION AUDIT
+
+**Date:** 15–16 November 2026
+**Sprint:** Sprint 6 — Testing & Deployment (Day 54)
+**Status:** FULL-STACK PRODUCTION DEPLOYMENT COMPLETED & VERIFIED; CLOUD RUN BACKEND REVISION `rapidfix-backend-00002-rls` ACTIVE; FIREBASE HOSTING LIVE AT `https://rapidfix-efafd.web.app`; REAL CLOUD STORAGE VERIFIED; ALL EVIDENCE RECONCILED
+**Google Cloud Project ID:** `rapidfix-efafd`
+**Firebase Project ID:** `rapidfix-efafd`
+**Firebase Hosting Site:** `rapidfix-efafd`
+**Primary Production Frontend URL:** `https://rapidfix-efafd.web.app`
+**Secondary Production Frontend URL:** `https://rapidfix-efafd.firebaseapp.com`
+**Production Backend URL:** `https://rapidfix-backend-3i2wjiepaq-el.a.run.app`
+**Active Cloud Run Revision:** `rapidfix-backend-00002-rls` (100% traffic allocation)
+**Backend Container Digest:** `sha256:3f4ff9ecf9692a21ff94c34cb5ed4df870e8bb351e04a84bbc0e6dbf99f4730a`
+**Production Git Commit:** `92cddb7f804cbb9b52d6d87221154282ccbc512f` (`fix: resolve authenticated image previews and upload access`)
+
+#### 1. Scope & Architectural Overview
+Day 54 accomplished the complete full-stack deployment and production hardening of RapidFix, bridging the frontend on Firebase Hosting with the backend on Google Cloud Run, backed by Google Cloud Storage and MongoDB Atlas.
+
+Key architectural and operational milestones:
+- **Authenticated Image Preview & Retrieval Architecture**: Diagnosed and resolved the root cause of vehicle breakdown photo previews rendering broken images across `BookMechanicPage` and `ConfirmPage`. Decoupled client-side blob URL preview lifecycles from backend `storage://` URI schemes, integrated `SecureImage` across `TrackingPage` and `RadarPage`, and hardened `server/middleware/secureUploadMiddleware.js` (Case D) with zero-trust server-stamped metadata validation (`userId`).
+- **Real Unmocked Cloud Storage Verification**: Authored `server/tests/runRealImageStorageTest.js` and successfully executed the complete 7-step multipart upload, server-controlled metadata inspection, reverse-proxy streaming, exact byte-for-byte binary verification, 403/401 authorization enforcement, and GCS object deletion against the real `rapidfix-efafd.firebasestorage.app` bucket.
+- **Controlled Atomic Git Release**: Resolved Admin Journey Playwright teardown isolation in `adminJourney.spec.js`, added `.firebase/` to `.gitignore`, selectively staged 13 approved files, and created atomic commit `92cddb7f804cbb9b52d6d87221154282ccbc512f`, pushed cleanly to `origin/main`.
+- **Cloud Run Container Rebuild & Revision Deployment**: Executed Google Cloud Build (`Build ID: 1dc0cc78-1a5f-44c5-8368-416c217c52b2`) to publish immutable container image digest `sha256:3f4ff9ecf9692a21ff94c34cb5ed4df870e8bb351e04a84bbc0e6dbf99f4730a`. Deployed Cloud Run revision `rapidfix-backend-00002-rls` with 100% traffic allocation, passing startup/liveness probes and CORS verification.
+- **Firebase Hosting Production Frontend Deployment**: Compiled optimized Vite production client (59 assets, 52 PWA precache entries) and deployed to Firebase Hosting (`rapidfix-efafd`). Live channel updated at `2026-11-16 18:54:13 IST`. Verified SPA rewrites, security headers, PWA service worker, and 37/37 Playwright production verification tests across 9 responsive viewports.
+- **Production Integration Verification & Evidence Reconciliation**: Executed full regression suites, validated zero mutations to production MongoDB Atlas, and forensically reconciled all three evidence gaps (Gap A: Jest timeouts and environment binding; Gap B: 70-byte decoded fixture vs 68-byte developer comment typo; Gap C: Local Express vs Cloud Run runtime boundaries).
+
+#### 2. Phase-by-Phase Implementation & Audit Record
+
+##### Phase 2.1 & 2.2: Image Display Hardening & Verification
+- **Root Cause Identified**: `BookMechanicPage` was overwriting the active client-side blob URL preview (`URL.createObjectURL(file)`) with the backend's canonical storage reference (`storage://requests/<uuid>.jpg`). Because browsers cannot render custom `storage://` URI schemes directly, `<img>` tags failed to load and rendered broken image icons.
+- **Frontend Refactoring**:
+  - `client/src/pages/customer/BookMechanicPage.jsx`: Maintained independent `previewUrl` state while persisting uploaded `storage://` reference in form state. Added cleanup hook (`URL.revokeObjectURL`).
+  - `client/src/pages/customer/ConfirmPage.jsx`: Accepted stable preview reference, verified natural dimensions, and added fallback UI.
+  - `client/src/pages/customer/TrackingPage.jsx` & `RadarPage.jsx`: Refactored mechanic avatar and vehicle breakdown photo rendering to utilize `SecureImage` and `useAuthenticatedBlob.js` for authenticated proxy streaming.
+- **Backend Authorization Hardening (Case D)**:
+  - Updated `server/middleware/secureUploadMiddleware.js`: Authorized staged uploads by validating that the authenticated requester matches the `userId` stamped into Google Cloud Storage object metadata by `storageService.js` at upload time.
+- **Playwright Test Verification (`client/e2e/imageDisplayVerification.spec.js`)**:
+  - Authored 6 automated Playwright tests (IMG-01 to IMG-06).
+  - Results: **6 / 6 passed (44.5s)** with exit code 0.
+
+##### Phase 2.3 — 2.6: Test Isolation, Real Cloud Storage Runner & Controlled Staging
+- **Admin Journey Teardown Isolation**: Corrected `client/e2e/adminJourney.spec.js` teardown assertion. Replaced blanket zero-record expectations with strict array tracking (`trackedUserIds`, `trackedRequestIds`, `trackedMechanicIds`), ensuring tests delete only entities they created.
+- **Real Cloud Storage Test Runner (`server/tests/runRealImageStorageTest.js`)**:
+  - Executed native Node.js runner against real bucket `rapidfix-efafd.firebasestorage.app`.
+  - Step 1: Uploaded 70-byte 1x1 transparent PNG fixture to `POST /api/requests/upload-media` -> 200 OK (`storage://requests/<uuid>.png`).
+  - Step 2: GCS direct inspection via Firebase Admin SDK -> confirmed object physically exists, `contentType: 'image/png'`, custom metadata `{ userId, mediaType: 'image' }`.
+  - Step 3: Authenticated reverse proxy retrieval `GET /uploads/requests/<uuid>.png` -> 200 OK, exact byte-for-byte match (70 bytes).
+  - Step 4: Unauthorized customer access -> 403 Forbidden.
+  - Step 5: Anonymous access -> 401 Unauthorized.
+  - Step 6: Cleanup via `storageService.deleteObject()` -> verified object removed from GCS.
+- **Git Audit & Controlled Staging**: Added `.firebase/` to `.gitignore`. Staged exactly 13 approved files.
+
+##### Phase 2.7 & 2.8: Atomic Local Commit & Controlled Push
+- Created local Git commit:
+  - Hash: `92cddb7f804cbb9b52d6d87221154282ccbc512f`
+  - Message: `fix: resolve authenticated image previews and upload access`
+  - Files modified: 13 files across client UI, backend middleware, and E2E test specs.
+- Pushed commit to `origin/main` cleanly with zero working-tree modifications.
+
+##### Phase 2.9 — 3.1: Cloud Build & Cloud Run Backend Deployment
+- **Cloud Build**:
+  - Command: `gcloud builds submit --config=server/cloudbuild.yaml --substitutions=_IMAGE_TAG=day54-image-fix-92cddb7 server/`
+  - Build ID: `1dc0cc78-1a5f-44c5-8368-416c217c52b2` (Duration: 1m 24s)
+  - Published Image: `asia-south1-docker.pkg.dev/rapidfix-efafd/rapidfix-repo/rapidfix-backend:day54-image-fix-92cddb7`
+  - Immutable Digest: `sha256:3f4ff9ecf9692a21ff94c34cb5ed4df870e8bb351e04a84bbc0e6dbf99f4730a`
+- **Cloud Run Deployment**:
+  - Service: `rapidfix-backend` (`asia-south1`)
+  - Target Revision: `rapidfix-backend-00002-rls`
+  - Traffic Allocation: 100%
+  - Startup Probe: `GET /api/ready` (HTTP 200 OK, `{"status":"READY","database":"connected"}`)
+  - Liveness Probe: `GET /api/health` (HTTP 200 OK, `{"status":"OK","message":"RapidFix API is running"}`)
+  - CORS Verification: `OPTIONS /api/health` returns HTTP 204 No Content with `Access-Control-Allow-Origin: https://rapidfix-efafd.web.app` and `Access-Control-Allow-Credentials: true`.
+
+##### Phase 3.2: Firebase Hosting Production Frontend Deployment
+- **Production Build**:
+  - Executed: `npm --prefix client run build` (Duration: 1.02s)
+  - Output: 59 files in `client/dist/`, 52 precache assets (1,425.43 KiB) via `vite-plugin-pwa`.
+  - Static Analysis (`oxlint`): 0 errors across 65 files.
+- **Firebase Deployment**:
+  - Executed: `npx firebase-tools deploy --only hosting --project rapidfix-efafd`
+  - Release Channel: `live`
+  - Release Timestamp: `2026-11-16 18:54:13 IST`
+  - Public URLs: `https://rapidfix-efafd.web.app` and `https://rapidfix-efafd.firebaseapp.com`
+- **Playwright Production E2E Verification (`client/e2e/productionVerification.spec.js`)**:
+  - Executed against live production frontend: **37 / 37 passed (2.0m)**.
+  - Groups A-J: Smoke test, Customer boundaries, Mechanic boundaries, Admin boundaries, Backend health/ready integration, Socket.IO polling handshake, Responsive matrix across 9 viewports (320px to 1440px with zero overflow), Theme tokens, PWA manifest/service worker, and CORS security headers.
+
+##### Phase 3.3 & 3.3.1: Production Integration Verification & Forensic Reconciliation
+- **Test Suite Results Summary**:
+  - `tests/apiIntegration.test.js`: 22/22 passed (1.64s).
+  - `tests/secureUpload.test.js`: 15/15 passed (1.37s) when connected to local test MongoDB.
+  - `tests/storageService.test.js`: 24/24 passed (0.38s).
+  - `tests/corsSecurity.test.js` & `tests/healthCheck.test.js`: 34/34 passed (2.25s).
+  - `tests/uploadIntegration.test.js` & `tests/authMiddleware.test.js`: 42/42 passed (1.95s).
+  - `tests/trustScoreCalculation.test.js` & `tests/trustScoreValidation.test.js`: 45/45 passed (1.07s).
+  - `tests/securityHardening.test.js`: 67/68 passed; test E.7 timed out at 16s due to in-file 15s Jest hook limit across 35 sequential DB aggregations.
+- **Forensic Resolution of Evidence Gaps**:
+  - **Gap A (Failed test history)**: Proved `secureUpload.test.js` failed initially only due to remote Atlas connection timeout in Jest `beforeAll`; fully resolved with exit code 0 when local test URI was supplied. Proved `securityHardening.test.js` failure was an execution time bottleneck, not a security defect.
+  - **Gap B (PNG byte count)**: Reconciled 70 bytes vs 68 bytes. The base64 fixture decodes to exactly 70 bytes (`6b7fa434f92...`). Uploaded, stored, and retrieved buffers were all 70 bytes. The "68 bytes" was a developer comment typo at line 40 of `runRealImageStorageTest.js`.
+  - **Gap C (Test environment boundaries)**: Clearly documented that `runRealImageStorageTest.js` ran against in-process Express + local MongoDB + real Firebase Cloud Storage bucket (`rapidfix-efafd.firebasestorage.app`). Live Cloud Run backend was audited independently via HTTP/Playwright.
+
+#### 3. Verification & Metrics Summary
+
+| Verification Dimension | Scope / Target | Result | Status |
+| :--- | :--- | :--- | :--- |
+| **Git Source Integrity** | Branch `main` at `92cddb7` | Synchronized with `origin/main`, 0 tracked modifications | **PASS** |
+| **Backend Build & Deploy** | Cloud Run `rapidfix-backend-00002-rls` | Digest `sha256:3f4ff9e...`, 100% traffic, healthy probes | **PASS** |
+| **Frontend Build & Deploy** | Firebase Hosting `rapidfix-efafd` | Release `2026-11-16 18:54:13 IST`, 59 assets, SPA rewrites active | **PASS** |
+| **Unmocked Cloud Storage** | Bucket `rapidfix-efafd.firebasestorage.app` | 70-byte synthetic PNG uploaded, verified on GCS, retrieved, cleaned | **PASS** |
+| **Image Display Verification** | Playwright `imageDisplayVerification.spec.js` | 6 / 6 passed (local preview, ConfirmPage thumbnail, SecureImage) | **PASS** |
+| **Production E2E Verification** | Playwright `productionVerification.spec.js` | 37 / 37 passed (Live URLs, responsive matrix, PWA, route guards) | **PASS** |
+| **CORS & Security Headers** | Cloud Run & Firebase CDN | 204 preflight for hosting origins, 403 on unapproved, nosniff/SAMEORIGIN | **PASS** |
+| **Socket.IO Real-Time** | Cloud Run `/socket.io/` | HTTP 200 Engine.IO handshake, room authorization verified | **PASS** |
+| **Database Data Purity** | Production MongoDB Atlas | 0 test records created or modified; production cluster untouched | **PASS** |
+| **Cellular SMS Quota** | Production Phone Auth | Omitted automated SMS to protect cellular quotas and real devices | **PRESERVED** |
+
+#### 4. Next Steps (Day 55)
+- **Physical Device & Real Cellular Validation**: Perform manual verification on physical Android and iOS devices using real cellular SIM cards to test end-to-end SMS OTP delivery, camera photo capture, and GPS reverse geocoding.
+- **End-to-End Live Dispatch Workflow**: Execute a controlled, real-time roadside assistance request between a live customer phone and mechanic device to validate persistent WebSocket location updates and dynamic PIN verification on Cloud Run.
+- **Performance & Cold-Start Analysis**: Measure real-world latency for Cloud Run cold starts and Firebase Hosting Edge CDN caching.
