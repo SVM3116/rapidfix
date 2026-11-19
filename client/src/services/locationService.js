@@ -420,13 +420,118 @@ export const normalizeCoordinates = (coord) => {
 };
 
 /**
+ * Decodes Google Maps encoded polyline string into an array of {lat, lng} coordinates.
+ * Compatible with modern Google Routes API v2 polyline output.
+ *
+ * @param {string} encoded - Encoded polyline string
+ * @returns {Array<{lat: number, lng: number}>}
+ */
+export const decodePolyline = (encoded) => {
+  if (!encoded || typeof encoded !== 'string') return [];
+  const points = [];
+  let index = 0;
+  const len = encoded.length;
+  let lat = 0;
+  let lng = 0;
+
+  while (index < len) {
+    let b;
+    let shift = 0;
+    let result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlat = ((result & 1) ? ~(result >> 1) : (result >> 1));
+    lat += dlat;
+
+    shift = 0;
+    result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlng = ((result & 1) ? ~(result >> 1) : (result >> 1));
+    lng += dlng;
+
+    points.push({ lat: lat / 1e5, lng: lng / 1e5 });
+  }
+  return points;
+};
+
+/**
+ * Modern Google Routes API v2 engine:
+ * Fetches real driving navigation road route, road distance, duration, and encoded polyline.
+ * Primary routing service replacing legacy Directions API.
+ *
+ * @param {Object|Array} origin - Origin coordinates
+ * @param {Object|Array} destination - Destination coordinates
+ * @returns {Promise<{durationMinutes: number, durationText: string, distanceKm: number, distanceText: string, routeSummary: string, encodedPolyline: string, points: Array<{lat: number, lng: number}>, provider: string, isTrafficAware: boolean}|null>}
+ */
+export const fetchRoutesApiRoadPath = async (origin, destination) => {
+  const normOrigin = normalizeCoordinates(origin);
+  const normDest = normalizeCoordinates(destination);
+  if (!normOrigin || !normDest) return null;
+
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_KEY || import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+  if (!apiKey) return null;
+
+  try {
+    const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.description,routes.polyline.encodedPolyline',
+      },
+      body: JSON.stringify({
+        origin: { location: { latLng: { latitude: Number(normOrigin.lat), longitude: Number(normOrigin.lng) } } },
+        destination: { location: { latLng: { latitude: Number(normDest.lat), longitude: Number(normDest.lng) } } },
+        travelMode: 'DRIVE',
+        routingPreference: 'TRAFFIC_AWARE',
+      }),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data.routes && data.routes.length > 0) {
+        const primaryRoute = data.routes[0];
+        const durationSeconds = parseInt(primaryRoute.duration?.replace('s', '') || '60', 10);
+        const durationMinutes = Math.max(1, Math.round(durationSeconds / 60));
+        const distanceMeters = primaryRoute.distanceMeters || 100;
+        const distanceKm = Math.round((distanceMeters / 1000) * 10) / 10;
+        const encodedPolyline = primaryRoute.polyline?.encodedPolyline || '';
+        const points = decodePolyline(encodedPolyline);
+
+        return {
+          durationMinutes,
+          durationText: `${durationMinutes} mins`,
+          distanceKm,
+          distanceText: `${distanceKm} km`,
+          routeSummary: primaryRoute.description || 'Fastest driving route (live traffic)',
+          encodedPolyline,
+          points,
+          provider: 'google_routes_v2',
+          isTrafficAware: true,
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('[locationService] Routes API v2 fetch error:', err?.message || err);
+  }
+  return null;
+};
+
+/**
  * Calculates genuine road-route driving ETA and distance between origin (mechanic)
  * and destination (customer breakdown spot).
  *
  * Architecture:
- * 1. Primary: Client-side Google Maps DirectionsService (traffic-aware, direct from browser).
- * 2. Fallback: Straight-line Haversine calculation with city speed estimation (~30 km/h).
- * Explicitly labeled so operators and users clearly know the source of the estimate.
+ * 1. Primary: Client-side Google Routes API v2 (modern traffic-aware road route engine).
+ * 2. Secondary: Client-side Google Maps DirectionsService (legacy fallback).
+ * 3. Final Fallback: Straight-line Haversine calculation with city speed estimation (~30 km/h).
  *
  * @param {Object|Array} origin - Mechanic location
  * @param {Object|Array} destination - Customer breakdown location
@@ -456,7 +561,13 @@ export const getDrivingRouteEta = async (origin, destination) => {
     };
   }
 
-  // 1. Primary Engine: Client-side Google Maps DirectionsService (with traffic-aware routing where supported)
+  // 1. Primary Engine: Modern Google Routes API v2
+  const modernRoute = await fetchRoutesApiRoadPath(normOrigin, normDest);
+  if (modernRoute) {
+    return modernRoute;
+  }
+
+  // 2. Secondary Engine: Legacy DirectionsService fallback
   try {
     const maps = await loadGoogleMaps();
     if (maps && maps.DirectionsService) {

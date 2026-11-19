@@ -58,7 +58,8 @@ import {
 import {
   getDeviceCoordinates,
   reverseGeocode,
-  loadGoogleMaps
+  loadGoogleMaps,
+  fetchRoutesApiRoadPath,
 } from '../../services/locationService';
 import DispatchAlertModal from '../../components/mechanic/DispatchAlertModal';
 import alertToneUrl from '../../../../alerttone.mp3';
@@ -224,6 +225,7 @@ export default function DashboardPage() {
   // Driving Route Telemetry & Directions Renderer (Screen 10 route)
   const [routeTelemetry, setRouteTelemetry] = useState(null);
   const directionsRendererRef = useRef(null);
+  const dispatchPolylineRef = useRef(null);
   const customerMarkerRef = useRef(null);
 
   // ─── 5. Roadside Readiness Gear Checklist (Persisted in LocalStorage) ──────
@@ -784,6 +786,10 @@ export default function DashboardPage() {
         pulseCircleRef.current.setMap(null);
         pulseCircleRef.current = null;
       }
+      if (dispatchPolylineRef.current) {
+        dispatchPolylineRef.current.setMap(null);
+        dispatchPolylineRef.current = null;
+      }
       mapInstanceRef.current = null;
     };
   }, []);
@@ -791,6 +797,9 @@ export default function DashboardPage() {
   // ─── 11. Compute Emergency Dispatch Route if Active ────────────────────────
   useEffect(() => {
     if (!incomingDispatch || !coords || !mapInstanceRef.current) {
+      if (dispatchPolylineRef.current) {
+        dispatchPolylineRef.current.setMap(null);
+      }
       if (directionsRendererRef.current) {
         directionsRendererRef.current.setMap(null);
       }
@@ -816,6 +825,72 @@ export default function DashboardPage() {
 
         const origin = new maps.LatLng(coords.latitude, coords.longitude);
         const destination = new maps.LatLng(custLat, custLng);
+
+        // 1. Primary Engine: Modern Google Routes API v2
+        const modernRoute = await fetchRoutesApiRoadPath(
+          { lat: coords.latitude, lng: coords.longitude },
+          { lat: custLat, lng: custLng }
+        );
+
+        if (isCancelled || !mapInstanceRef.current) return;
+
+        if (modernRoute && Array.isArray(modernRoute.points) && modernRoute.points.length > 0) {
+          const pathPoints = modernRoute.points.map((pt) => new maps.LatLng(pt.lat, pt.lng));
+
+          if (!dispatchPolylineRef.current) {
+            dispatchPolylineRef.current = new maps.Polyline({
+              map: mapInstanceRef.current,
+              path: pathPoints,
+              strokeColor: '#0F172A',
+              strokeWeight: 5,
+              strokeOpacity: 0.9,
+              zIndex: 100,
+            });
+          } else {
+            dispatchPolylineRef.current.setMap(mapInstanceRef.current);
+            dispatchPolylineRef.current.setPath(pathPoints);
+          }
+
+          if (directionsRendererRef.current) {
+            try {
+              directionsRendererRef.current.setDirections({ routes: [] });
+            } catch (_) {}
+          }
+
+          if (!customerMarkerRef.current) {
+            customerMarkerRef.current = new maps.Marker({
+              position: destination,
+              map: mapInstanceRef.current,
+              title: 'Customer Breakdown Spot',
+              icon: createBreakdownPinIcon(maps),
+              zIndex: 110,
+            });
+          } else {
+            customerMarkerRef.current.setMap(mapInstanceRef.current);
+            customerMarkerRef.current.setPosition(destination);
+            customerMarkerRef.current.setIcon(createBreakdownPinIcon(maps));
+          }
+
+          setRouteTelemetry({
+            distance: modernRoute.distanceText,
+            duration: modernRoute.durationText,
+          });
+
+          const bounds = new maps.LatLngBounds();
+          pathPoints.forEach((pt) => bounds.extend(pt));
+          mapInstanceRef.current.fitBounds(bounds, {
+            top: 70,
+            bottom: 340,
+            left: 24,
+            right: 24,
+          });
+          return;
+        }
+
+        // 2. Secondary Engine: Legacy DirectionsService fallback
+        if (dispatchPolylineRef.current) {
+          dispatchPolylineRef.current.setMap(null);
+        }
 
         if (!directionsRendererRef.current) {
           directionsRendererRef.current = new maps.DirectionsRenderer({

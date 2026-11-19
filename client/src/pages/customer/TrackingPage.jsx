@@ -49,6 +49,7 @@ import {
   loadGoogleMaps,
   calculateDistanceKm,
   normalizeCoordinates,
+  fetchRoutesApiRoadPath,
 } from '../../services/locationService';
 import {
   joinRequestRoom,
@@ -830,6 +831,43 @@ export default function TrackingPage() {
       setIsCalculatingEta(true);
 
       try {
+        // ── Step 4A: Modern Google Routes API v2 (official replacement for deprecated Directions API) ──
+        const modernRoute = await fetchRoutesApiRoadPath(origin, destination);
+        if (modernRoute && Array.isArray(modernRoute.points) && modernRoute.points.length > 0) {
+          const pathPoints = modernRoute.points.map((pt) => new maps.LatLng(pt.lat, pt.lng));
+
+          if (fallbackPolylineRef.current) {
+            fallbackPolylineRef.current.setPath(pathPoints);
+            if (mapInstanceRef.current) {
+              fallbackPolylineRef.current.setMap(mapInstanceRef.current);
+            }
+          }
+          if (directionsRendererRef.current) {
+            try {
+              directionsRendererRef.current.setDirections({ routes: [] });
+            } catch (_) {}
+          }
+
+          // Auto-fit viewport to genuine road coordinates
+          if (mapInstanceRef.current && pathPoints.length > 0) {
+            const bounds = new maps.LatLngBounds();
+            pathPoints.forEach((pt) => bounds.extend(pt));
+            mapInstanceRef.current.fitBounds(bounds, { top: 70, bottom: 70, left: 40, right: 40 });
+          }
+
+          setRouteEta({
+            durationMinutes: modernRoute.durationMinutes,
+            durationText: modernRoute.durationText,
+            distanceKm: modernRoute.distanceKm,
+            distanceText: modernRoute.distanceText,
+            summary: modernRoute.routeSummary || 'Fastest road route (live traffic)',
+            isFallback: false,
+          });
+          setEtaError(null);
+          return;
+        }
+
+        // ── Step 4B: Legacy DirectionsService fallback (for older projects) ──
         const directionsService = new maps.DirectionsService();
         const result = await new Promise((resolve, reject) => {
           directionsService.route(

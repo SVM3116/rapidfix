@@ -1124,6 +1124,50 @@ const getRouteEta = async (req, res, next) => {
       });
     }
 
+    // Modern Google Routes API v2 (Google Cloud's primary routing service for modern projects)
+    try {
+      const routesRes = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.description',
+        },
+        body: JSON.stringify({
+          origin: { location: { latLng: { latitude: Number(oLat), longitude: Number(oLng) } } },
+          destination: { location: { latLng: { latitude: Number(dLat), longitude: Number(dLng) } } },
+          travelMode: 'DRIVE',
+          routingPreference: 'TRAFFIC_AWARE',
+        }),
+      });
+
+      if (routesRes.ok) {
+        const routesData = await routesRes.json();
+        if (routesData.routes && routesData.routes.length > 0) {
+          const route = routesData.routes[0];
+          const durationSeconds = parseInt(route.duration?.replace('s', '') || '60', 10);
+          const durationMinutes = Math.max(1, Math.round(durationSeconds / 60));
+          const distanceMeters = route.distanceMeters || 100;
+          const distanceKm = Math.round((distanceMeters / 1000) * 10) / 10;
+
+          return res.status(200).json({
+            success: true,
+            data: {
+              durationMinutes,
+              durationText: `${durationMinutes} mins`,
+              distanceKm,
+              distanceText: `${distanceKm} km`,
+              routeSummary: route.description || 'Fastest driving route (live traffic)',
+              provider: 'google_routes',
+            },
+          });
+        }
+      }
+    } catch (routesErr) {
+      logger.warn('[getRouteEta] Google Routes API v2 error, falling back to legacy Directions API:', routesErr?.message || routesErr);
+    }
+
+    // Fallback: Legacy Google Directions API
     const directionsUrl = `https://maps.googleapis.com/maps/api/directions/json?origin=${oLat},${oLng}&destination=${dLat},${dLng}&mode=driving&departure_time=now&key=${apiKey}`;
 
     const googleRes = await fetch(directionsUrl);

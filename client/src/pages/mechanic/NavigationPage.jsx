@@ -53,6 +53,7 @@ import {
   getDeviceCoordinates,
   calculateDistanceKm,
   normalizeCoordinates,
+  fetchRoutesApiRoadPath,
 } from '../../services/locationService';
 import {
   joinRequestRoom,
@@ -618,6 +619,51 @@ export default function NavigationPage() {
     const origin = new maps.LatLng(coords.latitude, coords.longitude);
     const destination = new maps.LatLng(customerCoords.lat, customerCoords.lng);
 
+    // ── Modern Google Routes API v2 (official replacement for deprecated Directions API) ──
+    try {
+      const modernRoute = await fetchRoutesApiRoadPath(
+        { lat: coords.latitude, lng: coords.longitude },
+        customerCoords
+      );
+
+      if (modernRoute && Array.isArray(modernRoute.points) && modernRoute.points.length > 0) {
+        lastRouteOriginRef.current = { lat: coords.latitude, lng: coords.longitude };
+        const pathPoints = modernRoute.points.map((pt) => new maps.LatLng(pt.lat, pt.lng));
+
+        if (fallbackPolylineRef.current) {
+          fallbackPolylineRef.current.setPath(pathPoints);
+          if (mapInstanceRef.current) {
+            fallbackPolylineRef.current.setMap(mapInstanceRef.current);
+          }
+        }
+        if (directionsRendererRef.current) {
+          try {
+            directionsRendererRef.current.setDirections({ routes: [] });
+          } catch (_) {}
+        }
+
+        setRouteInfo({
+          distanceText: modernRoute.distanceText,
+          durationText: modernRoute.durationText,
+          instruction: modernRoute.routeSummary || 'Follow driving route toward customer breakdown location',
+          distanceToStep: modernRoute.distanceText,
+          maneuver: 'straight',
+        });
+
+        if (mapInstanceRef.current && pathPoints.length > 0) {
+          const bounds = new maps.LatLngBounds();
+          pathPoints.forEach((pt) => bounds.extend(pt));
+          mapInstanceRef.current.fitBounds(bounds, { top: 70, bottom: 70, left: 40, right: 40 });
+        }
+
+        setIsCalculatingRoute(false);
+        return;
+      }
+    } catch (modernErr) {
+      console.warn('[NavigationPage] Modern Routes API error, falling back:', modernErr?.message || modernErr);
+    }
+
+    // ── Fallback: Legacy DirectionsService ──
     const ds = new maps.DirectionsService();
     ds.route(
       {
