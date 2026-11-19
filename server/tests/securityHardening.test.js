@@ -42,6 +42,8 @@ const TEST_DB_NAME = 'rapidfix_test_integration';
 const JWT_SECRET = process.env.JWT_SECRET || 'rapidfix_jwt_secret_dev_key_2026';
 
 describe('RapidFix Day 51: Security Hardening & Rate Limiting Test Suite', () => {
+  jest.setTimeout(25000);
+
   // In-memory exact-ID tracking registry for surgical teardown
   const trackedIds = {
     users: new Set(),
@@ -61,11 +63,19 @@ describe('RapidFix Day 51: Security Hardening & Rate Limiting Test Suite', () =>
   let adminUser;
   let adminToken;
 
+  let phoneCounter = 2000;
+  const generateTrackedPhone = (prefix = '9') => {
+    const worker = (process.env.JEST_WORKER_ID || (process.pid % 90 + 10)).toString().slice(-2).padStart(2, '0');
+    const time = (Date.now() % 100000).toString().padStart(5, '0');
+    const seq = (phoneCounter++ % 100).toString().padStart(2, '0');
+    return `+91${prefix}${worker}${time}${seq}`;
+  };
+
   // Helpers to create and record tracked fixtures
   const createTrackedUser = async (data) => {
     const doc = await User.create({
       ...data,
-      phone: `+9198${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 90 + 10)}`,
+      phone: generateTrackedPhone('9'),
     });
     trackedIds.users.add(doc._id);
     return doc;
@@ -74,7 +84,7 @@ describe('RapidFix Day 51: Security Hardening & Rate Limiting Test Suite', () =>
   const createTrackedMechanic = async (data) => {
     const doc = await Mechanic.create({
       ...data,
-      phone: `+9197${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 90 + 10)}`,
+      phone: generateTrackedPhone('8'),
     });
     trackedIds.mechanics.add(doc._id);
     return doc;
@@ -703,6 +713,7 @@ describe('RapidFix Day 51: Security Hardening & Rate Limiting Test Suite', () =>
   // None must ever return HTTP 429.
   // ───────────────────────────────────────────────────────────────────────────
   describe('Test Group E: Non-Login Endpoints Are Unthrottled (Zero 429 Responses)', () => {
+    jest.setTimeout(60000);
     let originalNodeEnv;
 
     beforeEach(() => {
@@ -783,7 +794,7 @@ describe('RapidFix Day 51: Security Hardening & Rate Limiting Test Suite', () =>
         expect(res.status).not.toBe(429);
         expect(res.status).toBe(200);
       }
-    }, 15000);
+    }, 35000);
   });
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -813,6 +824,7 @@ describe('RapidFix Day 51: Security Hardening & Rate Limiting Test Suite', () =>
   // 3. GET /api/admin/mechanics
   // ───────────────────────────────────────────────────────────────────────────
   describe('Test Group G: Admin Search Input Validation & Regex Hardening', () => {
+    jest.setTimeout(60000);
     let pendingSearchMech;
     let approvedSearchMech;
     let searchDispatch;

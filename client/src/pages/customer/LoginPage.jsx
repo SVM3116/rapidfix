@@ -162,7 +162,7 @@ export default function LoginPage() {
        * Call Firebase Client Phone Auth SDK:
        * Dynamically loaded on-demand to keep initial landing page bundle lightweight.
        */
-      const { sendPhoneOtp } = await loadFirebaseService();
+      const { sendPhoneOtp, formatFirebaseError } = await loadFirebaseService();
       const result = await sendPhoneOtp(digitsOnly);
 
       if (result.success && result.confirmationResult) {
@@ -178,16 +178,14 @@ export default function LoginPage() {
           }
         }, 100);
       } else {
-        // Fallback / friendly notification if Firebase credentials in dev are in mock mode
-        console.warn('Firebase SMS dispatch returned non-fatal error:', result.error);
-        setConfirmationResult({ mock: true, phone: `+91${digitsOnly}` });
-        setStep('otp');
-        setCountdown(30);
-        setSuccessMessage(`OTP sent to +91 ${digitsOnly} (Enter 123456 to verify)`);
+        const readableError = formatFirebaseError ? formatFirebaseError(result.error) : (result.error || 'Failed to dispatch verification code.');
+        setErrorMessage(readableError);
+        setConfirmationResult(null);
       }
     } catch (err) {
       console.error('handleSendOtp failure:', err);
       setErrorMessage(err.message || 'Failed to dispatch verification code. Try again.');
+      setConfirmationResult(null);
     } finally {
       setIsLoading(false);
     }
@@ -270,57 +268,45 @@ export default function LoginPage() {
     setErrorMessage('');
 
     try {
-      let idToken = 'demo-firebase-token-simulated';
-      const cleanPhone = phoneNumber.replace(/\D/g, '');
-
-      // Verify with real Firebase if confirmationResult is live
-      if (confirmationResult && typeof confirmationResult.confirm === 'function') {
-        const { verifyPhoneOtp } = await loadFirebaseService();
-        const verifyRes = await verifyPhoneOtp(confirmationResult, otpCode);
-        if (!verifyRes.success) {
-          throw new Error(verifyRes.error || 'Invalid OTP code.');
-        }
-        idToken = verifyRes.idToken;
+      if (!confirmationResult || typeof confirmationResult.confirm !== 'function') {
+        throw new Error('No active verification session. Please request a new verification code.');
       }
+
+      const cleanPhone = phoneNumber.replace(/\D/g, '');
+      const { verifyPhoneOtp, formatFirebaseError } = await loadFirebaseService();
+      const verifyRes = await verifyPhoneOtp(confirmationResult, otpCode);
+
+      if (!verifyRes.success || !verifyRes.idToken) {
+        const readableError = formatFirebaseError ? formatFirebaseError(verifyRes.error) : (verifyRes.error || 'Invalid or expired OTP code.');
+        throw new Error(readableError);
+      }
+
+      const idToken = verifyRes.idToken;
 
       /**
-       * Exchange Firebase ID token for RapidFix JWT Session:
-       * Backend checks or creates the user in MongoDB and issues our JWT.
+       * Exchange verified Firebase ID token for RapidFix JWT Session:
+       * Backend cryptographically verifies token signature with Firebase Admin SDK,
+       * registers/updates the user in MongoDB, and issues our JWT session token.
        */
-      try {
-        const backendRes = await authAPI.verifyToken(
-          idToken,
-          selectedRole === 'customer' ? 'user' : selectedRole,
-          null,
-          '+91' + cleanPhone
-        );
-        if (backendRes.success && backendRes.token) {
-          login(backendRes.user, backendRes.token);
-          const targetNav = selectedRole === 'customer' ? 'customer' : (backendRes.user.role || selectedRole);
-          redirectToRoleHome(targetNav, backendRes.user);
-          return;
-        }
-      } catch (backendErr) {
-        console.warn('Backend verify-token fallback to local session:', backendErr);
+      const backendRes = await authAPI.verifyToken(
+        idToken,
+        selectedRole === 'customer' ? 'user' : selectedRole,
+        null,
+        '+91' + cleanPhone
+      );
+
+      if (backendRes && backendRes.success && backendRes.token && backendRes.user) {
+        login(backendRes.user, backendRes.token);
+        const targetNav = selectedRole === 'customer' ? 'customer' : (backendRes.user.role || selectedRole);
+        redirectToRoleHome(targetNav, backendRes.user);
+        return;
       }
 
-      // Safe local fallback session for offline / developer preview
-      const fallbackUser = {
-        _id: 'usr_' + Date.now(),
-        phone: '+91' + cleanPhone,
-        role: selectedRole,
-        name: '', // Clean default
-        verificationStatus: 'pending',
-        isVerified: false,
-      };
-      const fallbackJwt = 'rf_jwt_' + Math.random().toString(36).substring(2);
-
-      login(fallbackUser, fallbackJwt);
-      redirectToRoleHome(selectedRole, fallbackUser);
-
+      throw new Error(backendRes?.message || 'Authentication failed on server. Please try again.');
     } catch (err) {
       console.error('OTP Verification Error:', err);
-      setErrorMessage(err.message || 'Invalid or expired OTP. Please try again.');
+      const displayMsg = err.response?.data?.message || err.message || 'Invalid or expired OTP. Please try again.';
+      setErrorMessage(displayMsg);
     } finally {
       setIsLoading(false);
     }

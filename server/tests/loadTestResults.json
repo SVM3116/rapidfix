@@ -1,0 +1,328 @@
+{
+  "meta": {
+    "timestamp": "2026-11-19T07:09:12.771Z",
+    "nodeVersion": "v24.13.1",
+    "platform": "win32",
+    "arch": "x64",
+    "database": "rapidfix_test_load",
+    "port": 5002
+  },
+  "apiMetrics": {
+    "Auth Session Retrieval (GET /me)": {
+      "totalRequests": 40,
+      "successful": 40,
+      "failed": 0,
+      "timeouts": 0,
+      "rps": 255,
+      "min": 2.43,
+      "max": 30.28,
+      "avg": 3.92,
+      "median": 2.83,
+      "p95": 6.04,
+      "p99": 30.28,
+      "statusDistribution": {
+        "200": 40
+      }
+    },
+    "Customer Active Request Retrieval": {
+      "totalRequests": 40,
+      "successful": 40,
+      "failed": 0,
+      "timeouts": 0,
+      "rps": 360.8,
+      "min": 2.38,
+      "max": 4.84,
+      "avg": 2.77,
+      "median": 2.72,
+      "p95": 3.17,
+      "p99": 4.84,
+      "statusDistribution": {
+        "200": 40
+      }
+    },
+    "Nearby Mechanic Discovery (Spatial $near)": {
+      "totalRequests": 40,
+      "successful": 40,
+      "failed": 0,
+      "timeouts": 0,
+      "rps": 120.1,
+      "min": 5.33,
+      "max": 13.21,
+      "avg": 8.32,
+      "median": 7.65,
+      "p95": 12.07,
+      "p99": 13.21,
+      "statusDistribution": {
+        "200": 40
+      }
+    },
+    "Mechanic Duty Status Toggle": {
+      "totalRequests": 30,
+      "successful": 30,
+      "failed": 0,
+      "timeouts": 0,
+      "rps": 181.3,
+      "min": 4.2,
+      "max": 22.68,
+      "avg": 5.51,
+      "median": 4.89,
+      "p95": 6.2,
+      "p99": 22.68,
+      "statusDistribution": {
+        "200": 30
+      }
+    },
+    "Mechanic GPS Location Update": {
+      "totalRequests": 30,
+      "successful": 30,
+      "failed": 0,
+      "timeouts": 0,
+      "rps": 231.4,
+      "min": 3.54,
+      "max": 6.58,
+      "avg": 4.32,
+      "median": 4.21,
+      "p95": 6.06,
+      "p99": 6.58,
+      "statusDistribution": {
+        "200": 30
+      }
+    },
+    "Admin Operational Analytics": {
+      "totalRequests": 20,
+      "successful": 20,
+      "failed": 0,
+      "timeouts": 0,
+      "rps": 166,
+      "min": 4.74,
+      "max": 14.21,
+      "avg": 6.02,
+      "median": 5.28,
+      "p95": 14.21,
+      "p99": 14.21,
+      "statusDistribution": {
+        "200": 20
+      }
+    },
+    "Admin Dispatches Query": {
+      "totalRequests": 20,
+      "successful": 20,
+      "failed": 0,
+      "timeouts": 0,
+      "rps": 300.4,
+      "min": 2.67,
+      "max": 4.13,
+      "avg": 3.33,
+      "median": 3.41,
+      "p95": 4.13,
+      "p99": 4.13,
+      "statusDistribution": {
+        "200": 20
+      }
+    },
+    "Request Creation & Dispatch": {
+      "totalRequests": 15,
+      "successful": 15,
+      "failed": 0,
+      "min": 10,
+      "max": 18.76,
+      "avg": 11.48,
+      "median": 10.73,
+      "p95": 18.76,
+      "p99": 18.76
+    },
+    "Atomic Dispatch Acceptance": {
+      "totalRequests": 15,
+      "successful": 15,
+      "failed": 0,
+      "min": 8.47,
+      "max": 16.62,
+      "avg": 9.67,
+      "median": 9.17,
+      "p95": 16.62,
+      "p99": 16.62
+    },
+    "Arrival & PIN Verification": {
+      "totalRequests": 15,
+      "successful": 15,
+      "failed": 0,
+      "min": 4.32,
+      "max": 6.47,
+      "avg": 4.94,
+      "median": 4.81,
+      "p95": 6.47,
+      "p99": 6.47
+    },
+    "Consumable Addition & Approval": {
+      "totalRequests": 15,
+      "successful": 15,
+      "failed": 0,
+      "min": 4.11,
+      "max": 7.2,
+      "avg": 5,
+      "median": 4.67,
+      "p95": 7.2,
+      "p99": 7.2
+    },
+    "Payment Settle & Duty Release": {
+      "totalRequests": 15,
+      "successful": 15,
+      "failed": 0,
+      "min": 8.51,
+      "max": 11.34,
+      "avg": 9.67,
+      "median": 9.46,
+      "p95": 11.34,
+      "p99": 11.34
+    }
+  },
+  "concurrencyMetrics": {
+    "concurrency_1": {
+      "concurrentUsers": 1,
+      "totalRequests": 591,
+      "throughputRps": 147.7,
+      "errorRate": 0,
+      "min": 1.95,
+      "max": 22.73,
+      "avg": 6.76,
+      "median": 7.09,
+      "p95": 8.8,
+      "p99": 12.54,
+      "cpuPercent": 102,
+      "heapDeltaMb": -0.48,
+      "mongoConnections": 16
+    },
+    "concurrency_5": {
+      "concurrentUsers": 5,
+      "totalRequests": 705,
+      "throughputRps": 175.8,
+      "errorRate": 0,
+      "min": 15.54,
+      "max": 54.37,
+      "avg": 28.41,
+      "median": 27.6,
+      "p95": 34.71,
+      "p99": 45.86,
+      "cpuPercent": 110,
+      "heapDeltaMb": 56.3,
+      "mongoConnections": 16
+    },
+    "concurrency_10": {
+      "concurrentUsers": 10,
+      "totalRequests": 766,
+      "throughputRps": 190.1,
+      "errorRate": 0,
+      "min": 29.08,
+      "max": 91.52,
+      "avg": 52.43,
+      "median": 51.14,
+      "p95": 70.19,
+      "p99": 78.09,
+      "cpuPercent": 115,
+      "heapDeltaMb": -74.81,
+      "mongoConnections": 17
+    },
+    "concurrency_25": {
+      "concurrentUsers": 25,
+      "totalRequests": 775,
+      "throughputRps": 191.7,
+      "errorRate": 0,
+      "min": 45.51,
+      "max": 220.14,
+      "avg": 129.71,
+      "median": 128.94,
+      "p95": 152.36,
+      "p99": 159.75,
+      "cpuPercent": 102,
+      "heapDeltaMb": 30.89,
+      "mongoConnections": 23
+    },
+    "concurrency_50": {
+      "concurrentUsers": 50,
+      "totalRequests": 823,
+      "throughputRps": 201,
+      "errorRate": 0,
+      "min": 155.79,
+      "max": 492.83,
+      "avg": 247.17,
+      "median": 236.12,
+      "p95": 304.99,
+      "p99": 441.4,
+      "cpuPercent": 107,
+      "heapDeltaMb": 40.77,
+      "mongoConnections": 50
+    }
+  },
+  "socketMetrics": {
+    "connectedSockets": 20,
+    "connectionSuccessRate": "100%",
+    "connectionStats": {
+      "min": 5.31,
+      "max": 60.73,
+      "avg": 12.2,
+      "median": 9.68,
+      "p95": 60.73,
+      "p99": 60.73
+    },
+    "packetsBroadcasted": 5,
+    "packetsReceivedAuthorized": 5,
+    "deliverySuccessRate": "100%",
+    "eventDeliveryStats": {
+      "min": 6,
+      "max": 11,
+      "avg": 8.2,
+      "median": 8,
+      "p95": 11,
+      "p99": 11
+    },
+    "crossRoomIsolationPreserved": true
+  },
+  "dbMetrics": {
+    "Geospatial Nearby Mechanics": {
+      "executionTimeMillis": 1,
+      "totalDocsExamined": 20,
+      "totalKeysExamined": 17,
+      "returnedDocs": 10,
+      "winningStage": "LIMIT",
+      "indexUsed": "None (COLLSCAN)"
+    },
+    "Customer Request History": {
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 3,
+      "totalKeysExamined": 3,
+      "returnedDocs": 3,
+      "winningStage": "SORT",
+      "indexUsed": "None (COLLSCAN)"
+    },
+    "Admin Completed Dispatches": {
+      "executionTimeMillis": 3,
+      "totalDocsExamined": 15,
+      "totalKeysExamined": 15,
+      "returnedDocs": 15,
+      "winningStage": "SORT",
+      "indexUsed": "None (COLLSCAN)"
+    },
+    "User Phone Unique Lookup": {
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 1,
+      "totalKeysExamined": 1,
+      "returnedDocs": 1,
+      "winningStage": "EXPRESS_IXSCAN",
+      "indexUsed": "phone_1"
+    }
+  },
+  "soakMetrics": {
+    "durationSeconds": 20,
+    "completedCycles": 274,
+    "initialRssMb": 119.13,
+    "finalRssMb": 149.13,
+    "rssGrowthMb": 30,
+    "initialHeapMb": 52.28,
+    "finalHeapMb": 58.32,
+    "heapGrowthMb": 6.04,
+    "meanEventLoopDelayMs": 25.87,
+    "maxEventLoopDelayMs": 39.65,
+    "unhandledRejections": 0,
+    "stabilityVerdict": "STABLE (No unbounded memory leaks or event loop blockages)"
+  }
+}

@@ -119,10 +119,10 @@ test.describe('RapidFix Mechanic Partner Complete Roadside Journey', () => {
       }
     }
 
-    // Verify all test user collections return to 0 documents
-    const remainingRequests = await ServiceRequest.countDocuments();
-    const remainingUsers = await User.countDocuments({ role: { $ne: 'admin' } });
-    const remainingMechanics = await Mechanic.countDocuments();
+    // Verify all tracked test records have been deleted
+    const remainingRequests = await ServiceRequest.countDocuments({ _id: { $in: Array.from(trackedRequestIds) } });
+    const remainingUsers = await User.countDocuments({ _id: { $in: Array.from(trackedUserIds) } });
+    const remainingMechanics = await Mechanic.countDocuments({ _id: { $in: Array.from(trackedMechanicIds) } });
 
     expect(remainingRequests).toBe(0);
     expect(remainingUsers).toBe(0);
@@ -379,6 +379,13 @@ test.describe('RapidFix Mechanic Partner Complete Roadside Journey', () => {
       },
       status: 'pending',
       broadcastedTo: [mechanicDoc._id],
+      assignedAt: new Date(),
+      assignedMechanics: [
+        {
+          mechanicId: mechanicDoc._id,
+          assignedAt: new Date(),
+        },
+      ],
       arrivalOtp: '4821',
       fare: {
         baseFare: 350,

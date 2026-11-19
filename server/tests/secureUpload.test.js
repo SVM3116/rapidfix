@@ -43,17 +43,30 @@ const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
 const User = require('../models/User');
 
+const TEST_DB_NAME = 'rapidfix_test_integration';
+
 describe('Day 52 Stage A - Secure Local Upload Delivery & Authorization', () => {
   const UPLOAD_DIR = path.resolve(__dirname, '../uploads');
   const JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_rapidfix_2026';
 
-  // Test Fixture Filenames
+  // Deterministic parallel-safe unique phone generator (valid Indian 10-digit number format)
+  let phoneCounter = 1000;
+  const generateUniquePhone = (prefix = '9') => {
+    const worker = (process.env.JEST_WORKER_ID || (process.pid % 90 + 10)).toString().slice(-2).padStart(2, '0');
+    const time = (Date.now() % 100000).toString().padStart(5, '0');
+    const seq = (phoneCounter++ % 100).toString().padStart(2, '0');
+    return `+91${prefix}${worker}${time}${seq}`;
+  };
+
+  const fileSuffix = `${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+
+  // Test Fixture Filenames (unique per run to prevent disk race conditions)
   const FIXTURES = {
-    kycAadhaar:  'temp-stage-a-aadhaar-mech1.pdf',
-    kycToolkit:  'temp-stage-a-toolkit-mech1.jpg',
-    reqPhoto:    'temp-stage-a-issue-req1.jpg',
-    userAvatar:  'temp-stage-a-avatar-user1.png',
-    unmappedDoc: 'temp-stage-a-unmapped-orphan.pdf',
+    kycAadhaar:  `temp-stage-a-aadhaar-mech1-${fileSuffix}.pdf`,
+    kycToolkit:  `temp-stage-a-toolkit-mech1-${fileSuffix}.jpg`,
+    reqPhoto:    `temp-stage-a-issue-req1-${fileSuffix}.jpg`,
+    userAvatar:  `temp-stage-a-avatar-user1-${fileSuffix}.png`,
+    unmappedDoc: `temp-stage-a-unmapped-orphan-${fileSuffix}.pdf`,
   };
 
   // IDs and Tokens
@@ -64,11 +77,17 @@ describe('Day 52 Stage A - Secure Local Upload Delivery & Authorization', () => 
   const adminId = new mongoose.Types.ObjectId();
   const requestId = new mongoose.Types.ObjectId();
 
-  const tokenMech1 = jwt.sign({ id: mech1Id.toString(), role: 'mechanic', phone: '+919999900001' }, JWT_SECRET);
-  const tokenMech2 = jwt.sign({ id: mech2Id.toString(), role: 'mechanic', phone: '+919999900002' }, JWT_SECRET);
-  const tokenCust1 = jwt.sign({ id: customer1Id.toString(), role: 'user', phone: '+919999900003' }, JWT_SECRET);
-  const tokenCust2 = jwt.sign({ id: customer2Id.toString(), role: 'user', phone: '+919999900004' }, JWT_SECRET);
-  const tokenAdmin = jwt.sign({ id: adminId.toString(), role: 'admin', phone: '+919999900005' }, JWT_SECRET);
+  const phoneMech1 = generateUniquePhone('9');
+  const phoneMech2 = generateUniquePhone('8');
+  const phoneCust1 = generateUniquePhone('7');
+  const phoneCust2 = generateUniquePhone('6');
+  const phoneAdmin = generateUniquePhone('9');
+
+  const tokenMech1 = jwt.sign({ id: mech1Id.toString(), role: 'mechanic', phone: phoneMech1 }, JWT_SECRET);
+  const tokenMech2 = jwt.sign({ id: mech2Id.toString(), role: 'mechanic', phone: phoneMech2 }, JWT_SECRET);
+  const tokenCust1 = jwt.sign({ id: customer1Id.toString(), role: 'user', phone: phoneCust1 }, JWT_SECRET);
+  const tokenCust2 = jwt.sign({ id: customer2Id.toString(), role: 'user', phone: phoneCust2 }, JWT_SECRET);
+  const tokenAdmin = jwt.sign({ id: adminId.toString(), role: 'admin', phone: phoneAdmin }, JWT_SECRET);
 
   beforeAll(async () => {
     // 1. Ensure test fixtures exist physically on disk in server/uploads/
@@ -81,16 +100,16 @@ describe('Day 52 Stage A - Secure Local Upload Delivery & Authorization', () => 
     fs.writeFileSync(path.join(UPLOAD_DIR, FIXTURES.userAvatar), 'Mock PNG User Avatar Bytes');
     fs.writeFileSync(path.join(UPLOAD_DIR, FIXTURES.unmappedDoc), '%PDF-1.4 Unmapped Orphan Bytes');
 
-    // 2. Connect to MongoDB if not connected
+    // 2. Connect to isolated integration test database
     if (mongoose.connection.readyState === 0) {
-      await mongoose.connect(process.env.MONGODB_URI);
+      await mongoose.connect(process.env.MONGODB_URI, { dbName: TEST_DB_NAME });
     }
 
     // 3. Create test database records
     await Mechanic.create({
       _id: mech1Id,
       name: 'StageA Mechanic One',
-      phone: '+919999900001',
+      phone: phoneMech1,
       documents: [
         {
           type: 'aadhar',
@@ -110,14 +129,14 @@ describe('Day 52 Stage A - Secure Local Upload Delivery & Authorization', () => 
     await Mechanic.create({
       _id: mech2Id,
       name: 'StageA Mechanic Two',
-      phone: '+919999900002',
+      phone: phoneMech2,
       documents: [],
     });
 
     await User.create({
       _id: customer1Id,
       name: 'StageA Customer One',
-      phone: '+919999900003',
+      phone: phoneCust1,
       role: 'user',
       profilePhoto: `/uploads/${FIXTURES.userAvatar}`,
     });
@@ -138,18 +157,24 @@ describe('Day 52 Stage A - Secure Local Upload Delivery & Authorization', () => 
   });
 
   afterAll(async () => {
-    // 1. Clean up physical test fixture files
-    for (const file of Object.values(FIXTURES)) {
-      const p = path.join(UPLOAD_DIR, file);
-      if (fs.existsSync(p)) {
-        try { fs.unlinkSync(p); } catch (_) {}
+    try {
+      // 1. Clean up physical test fixture files
+      for (const file of Object.values(FIXTURES)) {
+        const p = path.join(UPLOAD_DIR, file);
+        if (fs.existsSync(p)) {
+          try { fs.unlinkSync(p); } catch (_) {}
+        }
+      }
+
+      // 2. Clean up test database records safely
+      await Mechanic.deleteMany({ _id: { $in: [mech1Id, mech2Id] } });
+      await User.deleteMany({ _id: { $in: [customer1Id] } });
+      await ServiceRequest.deleteMany({ _id: requestId });
+    } finally {
+      if (mongoose.connection && mongoose.connection.readyState !== 0) {
+        await mongoose.connection.close();
       }
     }
-
-    // 2. Clean up test database records
-    await Mechanic.deleteMany({ _id: { $in: [mech1Id, mech2Id] } });
-    await User.deleteMany({ _id: { $in: [customer1Id] } });
-    await ServiceRequest.deleteMany({ _id: requestId });
   });
 
   // ── Test 1: Unauthenticated private-file access is denied (HTTP 401) ──────

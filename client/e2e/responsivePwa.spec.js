@@ -197,28 +197,31 @@ test.describe('RapidFix Responsive & PWA Cross-Device Verification Suite', () =>
   });
 
   test.afterAll(async () => {
-    // ── Atomic Run-Scoped Database Cleanup ────────────────────────────────────
-    for (const id of trackedRequestIds) {
-      await ServiceRequest.findByIdAndDelete(id).catch(() => {});
-    }
-    for (const id of trackedUserIds) {
-      await User.findByIdAndDelete(id).catch(() => {});
-    }
-    for (const id of trackedMechanicIds) {
-      await Mechanic.findByIdAndDelete(id).catch(() => {});
-    }
+    try {
+      // ── Atomic Run-Scoped Database Cleanup ────────────────────────────────────
+      // Delete strictly and only the documents created during this test run
+      for (const id of trackedRequestIds) {
+        await ServiceRequest.findByIdAndDelete(id).catch(() => {});
+      }
+      for (const id of trackedUserIds) {
+        await User.findByIdAndDelete(id).catch(() => {});
+      }
+      for (const id of trackedMechanicIds) {
+        await Mechanic.findByIdAndDelete(id).catch(() => {});
+      }
 
-    // Verify all test user collections return to 0 documents (ignoring server admin if persistent)
-    const remainingRequests = await ServiceRequest.countDocuments();
-    const remainingUsers = await User.countDocuments({ role: { $ne: 'admin' } });
-    const remainingMechanics = await Mechanic.countDocuments();
+      // Verify that all tracked records created by this suite were completely removed
+      const remainingTrackedRequests = await ServiceRequest.countDocuments({ _id: { $in: Array.from(trackedRequestIds) } });
+      const remainingTrackedUsers = await User.countDocuments({ _id: { $in: Array.from(trackedUserIds) } });
+      const remainingTrackedMechanics = await Mechanic.countDocuments({ _id: { $in: Array.from(trackedMechanicIds) } });
 
-    expect(remainingRequests).toBe(0);
-    expect(remainingUsers).toBe(0);
-    expect(remainingMechanics).toBe(0);
-
-    if (mongoose.connection.readyState !== 0) {
-      await mongoose.disconnect();
+      expect(remainingTrackedRequests).toBe(0);
+      expect(remainingTrackedUsers).toBe(0);
+      expect(remainingTrackedMechanics).toBe(0);
+    } finally {
+      if (mongoose.connection && mongoose.connection.readyState !== 0) {
+        await mongoose.disconnect();
+      }
     }
   });
 

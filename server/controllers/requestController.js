@@ -379,6 +379,8 @@ const createRequest = async (req, res, next) => {
       },
       mechanicId: targetedMechanic ? targetedMechanic._id : null,
       broadcastedTo,
+      assignedAt: null,
+      assignedMechanics: [],
       requestedAt: new Date(),
       status: 'pending',
       arrivalOtp: generateArrivalPin(),
@@ -393,33 +395,46 @@ const createRequest = async (req, res, next) => {
     await savedRequest.save();
 
     // ── Step 7: Real-Time Notification & Socket.IO Broadcast ──────────────
-    // Emit event if socket instance is mounted on req.io
+    // Generate authoritative mechanic assignment timestamp ONLY when actual offers are dispatched
+    if (nearbyMechanics.length > 0) {
+      const offerTimestamp = new Date();
+      savedRequest.assignedAt = offerTimestamp;
+      savedRequest.assignedMechanics = nearbyMechanics.map((mech) => ({
+        mechanicId: mech._id,
+        assignedAt: offerTimestamp,
+      }));
+      await savedRequest.save();
+
+      if (req.io) {
+        // Notify the specific mechanics broadcasted to
+        nearbyMechanics.forEach((mech) => {
+          const dispatchPayload = {
+            requestId: savedRequest._id,
+            issueType: savedRequest.issueType,
+            issueDescription: savedRequest.issueDescription || '',
+            address: savedRequest.userLocation.address,
+            landmark: savedRequest.userLocation.landmark || '',
+            urgencyLevel: savedRequest.urgencyLevel,
+            estimatedFare: savedRequest.fare?.estimatedFare ?? estimatedFare,
+            laborCharge: savedRequest.fare?.fareBreakdown?.laborCharge ?? laborCharge,
+            platformFee: savedRequest.fare?.fareBreakdown?.platformFee ?? platformFee,
+            gst: savedRequest.fare?.fareBreakdown?.gst ?? gst,
+            minimumPayout: savedRequest.fare?.fareBreakdown?.laborCharge ?? laborCharge,
+            vehicleSnapshot: savedRequest.vehicleSnapshot,
+            vehiclePlatePhoto: savedRequest.vehiclePlatePhoto,
+            createdAt: savedRequest.requestedAt,
+            assignedAt: offerTimestamp.toISOString(),
+            userCoordinates: savedRequest.userLocation.coordinates, // [lng, lat]
+          };
+
+          // Emit both producer contract and task-sheet contract
+          req.io.to(`mechanic_${mech._id}`).emit('new_service_request', dispatchPayload);
+          req.io.to(`mechanic_${mech._id}`).emit('job_assigned', dispatchPayload);
+        });
+      }
+    }
+
     if (req.io) {
-      // Notify the specific mechanics broadcasted to
-      nearbyMechanics.forEach((mech) => {
-        const dispatchPayload = {
-          requestId: savedRequest._id,
-          issueType: savedRequest.issueType,
-          issueDescription: savedRequest.issueDescription || '',
-          address: savedRequest.userLocation.address,
-          landmark: savedRequest.userLocation.landmark || '',
-          urgencyLevel: savedRequest.urgencyLevel,
-          estimatedFare: savedRequest.fare?.estimatedFare ?? estimatedFare,
-          laborCharge: savedRequest.fare?.fareBreakdown?.laborCharge ?? laborCharge,
-          platformFee: savedRequest.fare?.fareBreakdown?.platformFee ?? platformFee,
-          gst: savedRequest.fare?.fareBreakdown?.gst ?? gst,
-          minimumPayout: savedRequest.fare?.fareBreakdown?.laborCharge ?? laborCharge,
-          vehicleSnapshot: savedRequest.vehicleSnapshot,
-          vehiclePlatePhoto: savedRequest.vehiclePlatePhoto,
-          createdAt: savedRequest.requestedAt,
-          userCoordinates: savedRequest.userLocation.coordinates, // [lng, lat]
-        };
-
-        // Emit both producer contract and task-sheet contract
-        req.io.to(`mechanic_${mech._id}`).emit('new_service_request', dispatchPayload);
-        req.io.to(`mechanic_${mech._id}`).emit('job_assigned', dispatchPayload);
-      });
-
       // Also emit to global dispatch monitor
       req.io.emit('request_created', {
         requestId: savedRequest._id,
@@ -596,6 +611,18 @@ const getRequestById = async (req, res, next) => {
           ...requestData.userId,
           phone: rawPhone.length > 4 ? rawPhone.slice(0, 2) + '******' + rawPhone.slice(-2) : 'Protected',
         };
+      }
+    }
+
+    // Attach mechanic-specific authoritative assignment timestamp
+    if (userRole === 'mechanic') {
+      const myOffer = serviceRequest.assignedMechanics?.find(
+        (a) => a && a.mechanicId && String(a.mechanicId) === String(currentUserId)
+      );
+      if (myOffer && myOffer.assignedAt) {
+        requestData.assignedAt = myOffer.assignedAt;
+      } else if (serviceRequest.assignedAt) {
+        requestData.assignedAt = serviceRequest.assignedAt;
       }
     }
 
@@ -1273,7 +1300,7 @@ const acceptRequest = async (req, res, next) => {
     }
 
     // Check request existence and current status
-    const existingReq = await ServiceRequest.findById(id).select('status broadcastedTo offeredTo mechanicId socketRoomId arrivalOtp arrivalOtpAt');
+    const existingReq = await ServiceRequest.findById(id).select('status broadcastedTo offeredTo mechanicId socketRoomId arrivalOtp arrivalOtpAt assignedAt assignedMechanics rejectedBy');
     if (!existingReq) {
       return res.status(404).json({
         success: false,
@@ -1288,20 +1315,70 @@ const acceptRequest = async (req, res, next) => {
       });
     }
 
-    // Verify mechanic was offered this request (or direct targeted assignment)
+    // 1. Guard against acceptance after decline or timeout
+    const alreadyRejected = Array.isArray(existingReq.rejectedBy) && existingReq.rejectedBy.some(
+      (r) => r && r.mechanicId && String(r.mechanicId) === String(currentUserId)
+    );
+    if (alreadyRejected) {
+      return res.status(403).json({
+        success: false,
+        message: 'You have already declined or timed out on this service request.',
+      });
+    }
+
+    // 2. Guard against old mechanic accepting after reassignment to another partner
+    if (existingReq.mechanicId && String(existingReq.mechanicId) !== String(currentUserId)) {
+      return res.status(403).json({
+        success: false,
+        message: 'This request is assigned to another mechanic partner.',
+      });
+    }
+
+    // 3. Verify mechanic was offered this request (or direct targeted assignment)
     const offeredList = [
       ...(existingReq.broadcastedTo || []),
-      ...(existingReq.offeredTo || [])
+      ...(existingReq.offeredTo || []),
+      ...(existingReq.assignedMechanics || []).map((a) => a && a.mechanicId).filter(Boolean),
     ].map((m) => String(m));
 
-    const wasOffered = offeredList.length === 0
-      || offeredList.includes(String(currentUserId))
+    const wasOffered = offeredList.includes(String(currentUserId))
       || (existingReq.mechanicId && String(existingReq.mechanicId) === String(currentUserId));
 
     if (!wasOffered) {
       return res.status(403).json({
         success: false,
         message: 'Unauthorized: This request was not dispatched to your account.',
+      });
+    }
+
+    // 4. Check 2-Minute (120s) Authoritative Dispatch Assignment Expiry
+    let mechanicAssignedAt = null;
+    if (Array.isArray(existingReq.assignedMechanics) && existingReq.assignedMechanics.length > 0) {
+      const match = existingReq.assignedMechanics.find(
+        (a) => a && a.mechanicId && String(a.mechanicId) === String(currentUserId)
+      );
+      if (match && match.assignedAt) {
+        mechanicAssignedAt = match.assignedAt;
+      }
+    }
+    if (!mechanicAssignedAt && existingReq.assignedAt) {
+      mechanicAssignedAt = existingReq.assignedAt;
+    }
+
+    if (!mechanicAssignedAt) {
+      return res.status(403).json({
+        success: false,
+        message: 'This request has not been offered to your account.',
+      });
+    }
+
+    const elapsedMs = Date.now() - new Date(mechanicAssignedAt).getTime();
+    const DISPATCH_EXPIRY_MS = 120 * 1000;
+    // 5-second grace window for network transit latency
+    if (elapsedMs > DISPATCH_EXPIRY_MS + 5000) {
+      return res.status(410).json({
+        success: false,
+        message: 'This dispatch assignment has expired. Partner response window exceeded 2 minutes.',
       });
     }
 
@@ -1573,7 +1650,16 @@ const declineRequest = async (req, res, next) => {
     }
 
     if (nextMechanic) {
+      const nextAssignedAt = new Date();
       serviceRequest.broadcastedTo.push(nextMechanic._id);
+      serviceRequest.assignedAt = nextAssignedAt;
+      if (!Array.isArray(serviceRequest.assignedMechanics)) {
+        serviceRequest.assignedMechanics = [];
+      }
+      serviceRequest.assignedMechanics.push({
+        mechanicId: nextMechanic._id,
+        assignedAt: nextAssignedAt,
+      });
     }
 
     await serviceRequest.save();
@@ -1595,6 +1681,7 @@ const declineRequest = async (req, res, next) => {
         vehicleSnapshot: serviceRequest.vehicleSnapshot,
         vehiclePlatePhoto: serviceRequest.vehiclePlatePhoto,
         createdAt: serviceRequest.requestedAt,
+        assignedAt: serviceRequest.assignedAt || new Date(),
         userCoordinates: serviceRequest.userLocation?.coordinates,
       };
 
@@ -1682,6 +1769,17 @@ const getActiveRequest = async (req, res, next) => {
     );
     if (!isOwner && userRole !== 'admin') {
       delete requestData.arrivalOtp;
+    }
+
+    if (userRole === 'mechanic') {
+      const myOffer = activeRequest.assignedMechanics?.find(
+        (a) => a && a.mechanicId && String(a.mechanicId) === String(currentUserId)
+      );
+      if (myOffer && myOffer.assignedAt) {
+        requestData.assignedAt = myOffer.assignedAt;
+      } else if (activeRequest.assignedAt) {
+        requestData.assignedAt = activeRequest.assignedAt;
+      }
     }
 
     res.status(200).json({

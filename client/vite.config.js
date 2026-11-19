@@ -1,6 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { fileURLToPath } from 'url'
+import path from 'path'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const rootAlertTone = path.resolve(__dirname, '../alerttone.mp3')
 
 const cspReportOnlyPolicy = [
   "default-src 'self'",
@@ -81,7 +86,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,mp3}'],
         globIgnores: ['**/node_modules/**/*', 'sw.js', 'workbox-*.js', 'firebase-messaging-sw.js', 'screenshots/**/*', 'icons/**/*', '**/vendor-pdf-*.js'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         importScripts: ['/firebase-messaging-sw.js'],
@@ -159,6 +164,9 @@ export default defineConfig({
     port: 8080,
     strictPort: true,
     host: true,
+    fs: {
+      allow: [__dirname, rootAlertTone],
+    },
     headers: {
       'Content-Security-Policy-Report-Only': cspReportOnlyPolicy,
       'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -176,6 +184,9 @@ export default defineConfig({
     port: 4173,
     strictPort: true,
     host: true,
+    fs: {
+      allow: [__dirname, rootAlertTone],
+    },
     headers: {
       'Content-Security-Policy-Report-Only': cspReportOnlyPolicy,
       'Referrer-Policy': 'strict-origin-when-cross-origin',

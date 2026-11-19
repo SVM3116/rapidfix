@@ -21,6 +21,10 @@ const targetBaseURL = isProduction
   ? (process.env.PROD_URL || 'https://rapidfix-efafd.web.app')
   : (process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://127.0.0.1:8081');
 
+const testRunTimestamp = Date.now();
+process.env.TEST_ADMIN_EMAIL = process.env.TEST_ADMIN_EMAIL || `admin_e2e_${testRunTimestamp}@rapidfix.test`;
+process.env.TEST_ADMIN_PASSWORD = process.env.TEST_ADMIN_PASSWORD || 'TestAdmin@Secure2026!';
+
 export default defineConfig({
   testDir: './e2e',
   // Strictly serial execution to eliminate race conditions in shared Socket.IO and DB states
@@ -95,6 +99,11 @@ export default defineConfig({
       url: 'http://127.0.0.1:5001/api/health',
       reuseExistingServer: false,
       timeout: 30 * 1000,
+      env: {
+        TEST_MONGODB_URI: process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/rapidfix_test_e2e',
+        TEST_ADMIN_EMAIL: process.env.TEST_ADMIN_EMAIL || `admin_e2e_${Date.now()}@rapidfix.test`,
+        TEST_ADMIN_PASSWORD: process.env.TEST_ADMIN_PASSWORD || 'TestAdmin@Secure2026!',
+      },
       stdout: 'pipe',
       stderr: 'pipe',
     },

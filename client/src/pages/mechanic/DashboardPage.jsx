@@ -61,6 +61,7 @@ import {
   loadGoogleMaps
 } from '../../services/locationService';
 import DispatchAlertModal from '../../components/mechanic/DispatchAlertModal';
+import alertToneUrl from '../../../../alerttone.mp3';
 import {
   subscribeToIncomingDispatches,
   subscribeToDispatchClaimed,
@@ -560,6 +561,91 @@ export default function DashboardPage() {
     }
   }, [incomingDispatch]);
 
+  // Pre-unlock / prime custom alert audio permissions on first genuine user gesture
+  // Uses synchronous mutex lock to guarantee that multiple rapid click, touch, pointer,
+  // or ON-DUTY interactions NEVER create multiple audio elements while promise resolves.
+  const primeAudio = useCallback(() => {
+    if (typeof window === 'undefined' || window.__rf_audio_primed || window.__rf_audio_priming) {
+      return;
+    }
+    // Synchronous mutex lock: set immediately before any async call or element instantiation
+    window.__rf_audio_priming = true;
+
+    // Synchronously detach all listeners so subsequent touch/pointer/click events in same gesture are dropped
+    window.removeEventListener('click', primeAudio);
+    window.removeEventListener('touchstart', primeAudio);
+    window.removeEventListener('pointerdown', primeAudio);
+
+    let audio = null;
+    try {
+      audio = new Audio(alertToneUrl);
+      audio.volume = 0.001;
+      const playPromise = audio.play();
+
+      if (playPromise !== undefined && typeof playPromise?.then === 'function') {
+        playPromise
+          .then(() => {
+            try {
+              audio.pause();
+              audio.currentTime = 0;
+              audio.volume = 1;
+              window.__rf_primed_audio = audio;
+              window.__rf_audio_primed = true;
+            } catch {
+              // Discard if pause/reset threw
+            } finally {
+              window.__rf_audio_priming = false;
+            }
+          })
+          .catch(() => {
+            // Autoplay rejection: discard audio and release lock to permit subsequent gesture retry
+            try {
+              audio.pause();
+              audio.currentTime = 0;
+            } catch {}
+            window.__rf_audio_priming = false;
+          });
+      } else {
+        // Synchronous non-Promise legacy path: audio.play() returned undefined without throwing
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.volume = 1;
+          window.__rf_primed_audio = audio;
+          window.__rf_audio_primed = true;
+        } catch {
+          // Discard if pause/reset threw
+        } finally {
+          window.__rf_audio_priming = false;
+        }
+      }
+    } catch {
+      window.__rf_audio_priming = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !window.__rf_audio_primed && !window.__rf_audio_priming) {
+      window.addEventListener('click', primeAudio, { passive: true, once: true });
+      window.addEventListener('touchstart', primeAudio, { passive: true, once: true });
+      window.addEventListener('pointerdown', primeAudio, { passive: true, once: true });
+    }
+
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('click', primeAudio);
+        window.removeEventListener('touchstart', primeAudio);
+        window.removeEventListener('pointerdown', primeAudio);
+        if (window.__rf_primed_audio) {
+          try {
+            window.__rf_primed_audio.pause();
+            window.__rf_primed_audio.currentTime = 0;
+          } catch {}
+        }
+      }
+    };
+  }, [primeAudio]);
+
   // ─── 10. Initialize & Sync Google Maps Radar ───────────────────────────────
   useEffect(() => {
     // Await loading gate completion and DOM container availability
@@ -828,6 +914,9 @@ export default function DashboardPage() {
   const handleToggleDuty = async () => {
     if (isToggling) return;
 
+    // Pre-authorize audio ringtone on the genuine duty toggle user gesture (synchronously locked)
+    primeAudio();
+
     if (!coords && !isOnline) {
       detectLiveLocation();
       setToggleError('High-accuracy GPS location is required before going on-duty.');
@@ -919,6 +1008,7 @@ export default function DashboardPage() {
       </div>
     );
   }
+
 
   return (
     <div style={{
@@ -1061,8 +1151,8 @@ export default function DashboardPage() {
                 <span style={styles.activePulseDot} />
                 <span style={styles.activeJobTag}>
                   {activeJob.status === 'in_progress' ? 'REPAIR IN PROGRESS' :
-                   activeJob.status === 'arrived' ? 'ARRIVED • ENTER PIN' :
-                   'ACTIVE ASSIGNED DISPATCH'}
+                    activeJob.status === 'arrived' ? 'ARRIVED • ENTER PIN' :
+                      'ACTIVE ASSIGNED DISPATCH'}
                 </span>
               </div>
               <span style={styles.activeJobIdBadge}>

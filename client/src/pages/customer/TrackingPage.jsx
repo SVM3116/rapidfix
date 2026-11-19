@@ -650,52 +650,67 @@ export default function TrackingPage() {
     if (!mapsLoaded || !mapElement) return;
     if (mapInstanceRef.current) return;
     const maps = window.google?.maps;
-    if (!maps) return;
+    if (!maps || typeof maps.Map !== 'function') return;
 
     const initialCenter = custCoords || mechCoords || { lat: 15.83815, lng: 74.50185 };
+    const toLatLng = (lat, lng) => (typeof maps.LatLng === 'function' ? new maps.LatLng(lat, lng) : { lat: Number(lat), lng: Number(lng) });
 
-    const map = new maps.Map(mapElement, {
-      center: new maps.LatLng(initialCenter.lat, initialCenter.lng),
-      zoom: 14,
-      disableDefaultUI: true,
-      zoomControl: true,
-      gestureHandling: 'greedy',
-      styles: [
-        { featureType: 'poi', stylers: [{ visibility: 'simplified' }] },
-        { featureType: 'transit', stylers: [{ visibility: 'simplified' }] },
-      ],
-    });
+    let map = null;
+    let directionsRenderer = null;
+    let fallbackPolyline = null;
 
-    const directionsRenderer = new maps.DirectionsRenderer({
-      map,
-      suppressMarkers: true,
-      preserveViewport: true,
-      polylineOptions: {
-        strokeColor: '#2563EB',
-        strokeWeight: 5,
-        strokeOpacity: 0.9,
-      },
-    });
+    try {
+      map = new maps.Map(mapElement, {
+        center: toLatLng(initialCenter.lat, initialCenter.lng),
+        zoom: 14,
+        disableDefaultUI: true,
+        zoomControl: true,
+        gestureHandling: 'greedy',
+        styles: [
+          { featureType: 'poi', stylers: [{ visibility: 'simplified' }] },
+          { featureType: 'transit', stylers: [{ visibility: 'simplified' }] },
+        ],
+      });
 
-    const fallbackPolyline = new maps.Polyline({
-      map,
-      path: [],
-      strokeColor: '#2563EB',
-      strokeWeight: 5,
-      strokeOpacity: 0.85,
-    });
+      if (typeof maps.DirectionsRenderer === 'function') {
+        directionsRenderer = new maps.DirectionsRenderer({
+          map,
+          suppressMarkers: true,
+          preserveViewport: true,
+          polylineOptions: {
+            strokeColor: '#2563EB',
+            strokeWeight: 5,
+            strokeOpacity: 0.9,
+          },
+        });
+      }
 
-    mapInstanceRef.current = map;
-    directionsRendererRef.current = directionsRenderer;
-    fallbackPolylineRef.current = fallbackPolyline;
-    setMapInstance(map);
+      if (typeof maps.Polyline === 'function') {
+        fallbackPolyline = new maps.Polyline({
+          map,
+          path: [],
+          strokeColor: '#2563EB',
+          strokeWeight: 5,
+          strokeOpacity: 0.85,
+        });
+      }
+
+      mapInstanceRef.current = map;
+      directionsRendererRef.current = directionsRenderer;
+      fallbackPolylineRef.current = fallbackPolyline;
+      setMapInstance(map);
+    } catch (mapErr) {
+      console.warn('[TrackingPage] Google Maps mount error:', mapErr);
+      setMapError('Live map canvas unavailable. Telemetry remains active.');
+      return;
+    }
 
     // Trigger map resize after a short tick to guarantee tiles render smoothly without grey gaps
     const resizeTimer = setTimeout(() => {
       if (window.google?.maps?.event && map) {
         window.google.maps.event.trigger(map, 'resize');
         if (custCoordsRef.current) {
-          map.setCenter(new maps.LatLng(custCoordsRef.current.lat, custCoordsRef.current.lng));
+          map.setCenter(toLatLng(custCoordsRef.current.lat, custCoordsRef.current.lng));
         }
       }
     }, 120);
@@ -727,65 +742,73 @@ export default function TrackingPage() {
   // Synchronize Markers and Road Polyline on Map
   useEffect(() => {
     if (!mapsLoaded || !mapInstance) return;
-    const maps = window.google.maps;
+    const maps = window.google?.maps;
+    if (!maps) return;
     const map = mapInstance;
+    const toLatLng = (lat, lng) => (typeof maps.LatLng === 'function' ? new maps.LatLng(lat, lng) : { lat: Number(lat), lng: Number(lng) });
 
-    // 1. Customer Breakdown Pin
-    if (custCoords) {
-      const pos = new maps.LatLng(custCoords.lat, custCoords.lng);
-      if (!customerMarkerRef.current) {
-        customerMarkerRef.current = new maps.Marker({
-          position: pos,
-          map,
-          title: 'Breakdown Spot',
-          icon: createCustomerPinIcon(maps),
-          zIndex: 10,
-        });
-      } else {
-        customerMarkerRef.current.setMap(map);
-        customerMarkerRef.current.setPosition(pos);
-      }
-    }
-
-    // 2. Mechanic Moving Vehicle Marker
-    if (mechCoords) {
-      const pos = new maps.LatLng(mechCoords.lat, mechCoords.lng);
-      const heading = liveMechanicCoords?.heading || 0;
-      const vType = activeRequest?.mechanicId?.ownVehicleType || activeRequest?.assignedMechanic?.ownVehicleType || 'bike';
-      if (!mechanicMarkerRef.current) {
-        mechanicMarkerRef.current = new maps.Marker({
-          position: pos,
-          map,
-          title: activeRequest?.mechanicId?.name || activeRequest?.assignedMechanic?.name || 'Assigned Mechanic',
-          icon: createMechanicMarkerIcon(maps, heading, vType),
-          zIndex: 20,
-        });
-      } else {
-        mechanicMarkerRef.current.setMap(map);
-        mechanicMarkerRef.current.setPosition(pos);
-        mechanicMarkerRef.current.setIcon(createMechanicMarkerIcon(maps, heading, vType));
-      }
-    }
-
-    // 3. Fallback Polyline & Bounds Auto-Fitting
-    if (custCoords && mechCoords) {
-      const path = [
-        new maps.LatLng(mechCoords.lat, mechCoords.lng),
-        new maps.LatLng(custCoords.lat, custCoords.lng),
-      ];
-
-      if (fallbackPolylineRef.current && !directionsRendererRef.current?.getDirections()) {
-        fallbackPolylineRef.current.setPath(path);
-        fallbackPolylineRef.current.setMap(map);
+    try {
+      // 1. Customer Breakdown Pin
+      if (custCoords && typeof maps.Marker === 'function') {
+        const pos = toLatLng(custCoords.lat, custCoords.lng);
+        if (!customerMarkerRef.current) {
+          customerMarkerRef.current = new maps.Marker({
+            position: pos,
+            map,
+            title: 'Breakdown Spot',
+            icon: typeof createCustomerPinIcon === 'function' ? createCustomerPinIcon(maps) : undefined,
+            zIndex: 10,
+          });
+        } else {
+          customerMarkerRef.current.setMap(map);
+          customerMarkerRef.current.setPosition(pos);
+        }
       }
 
-      if (!hasFittedBoundsRef.current) {
-        const bounds = new maps.LatLngBounds();
-        bounds.extend(new maps.LatLng(custCoords.lat, custCoords.lng));
-        bounds.extend(new maps.LatLng(mechCoords.lat, mechCoords.lng));
-        map.fitBounds(bounds, { top: 50, bottom: 50, left: 40, right: 40 });
-        hasFittedBoundsRef.current = true;
+      // 2. Mechanic Moving Vehicle Marker
+      if (mechCoords && typeof maps.Marker === 'function') {
+        const pos = toLatLng(mechCoords.lat, mechCoords.lng);
+        const heading = liveMechanicCoords?.heading || 0;
+        const vType = activeRequest?.mechanicId?.ownVehicleType || activeRequest?.assignedMechanic?.ownVehicleType || 'bike';
+        if (!mechanicMarkerRef.current) {
+          mechanicMarkerRef.current = new maps.Marker({
+            position: pos,
+            map,
+            title: activeRequest?.mechanicId?.name || activeRequest?.assignedMechanic?.name || 'Assigned Mechanic',
+            icon: typeof createMechanicMarkerIcon === 'function' ? createMechanicMarkerIcon(maps, heading, vType) : undefined,
+            zIndex: 20,
+          });
+        } else {
+          mechanicMarkerRef.current.setMap(map);
+          mechanicMarkerRef.current.setPosition(pos);
+          if (typeof createMechanicMarkerIcon === 'function') {
+            mechanicMarkerRef.current.setIcon(createMechanicMarkerIcon(maps, heading, vType));
+          }
+        }
       }
+
+      // 3. Fallback Polyline & Bounds Auto-Fitting
+      if (custCoords && mechCoords) {
+        const path = [
+          toLatLng(mechCoords.lat, mechCoords.lng),
+          toLatLng(custCoords.lat, custCoords.lng),
+        ];
+
+        if (fallbackPolylineRef.current && !directionsRendererRef.current?.getDirections()) {
+          fallbackPolylineRef.current.setPath(path);
+          fallbackPolylineRef.current.setMap(map);
+        }
+
+        if (!hasFittedBoundsRef.current && typeof maps.LatLngBounds === 'function') {
+          const bounds = new maps.LatLngBounds();
+          bounds.extend(toLatLng(custCoords.lat, custCoords.lng));
+          bounds.extend(toLatLng(mechCoords.lat, mechCoords.lng));
+          map.fitBounds(bounds, { top: 50, bottom: 50, left: 40, right: 40 });
+          hasFittedBoundsRef.current = true;
+        }
+      }
+    } catch (markerErr) {
+      console.warn('[TrackingPage] Marker sync error:', markerErr);
     }
   }, [
     mapsLoaded,

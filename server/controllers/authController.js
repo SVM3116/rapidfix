@@ -157,7 +157,15 @@ const verifyOtp = async (req, res, next) => {
     );
 
     if (isSimulatedToken) {
-      // Development & Demo mode: generate simulated claims for testing without SMS credits
+      // STRICT SECURITY CHECK: Reject simulated tokens unconditionally in production
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(403).json({
+          success: false,
+          message: 'Simulated authentication tokens are strictly disabled in production environments. Please provide a verified Firebase ID token.',
+        });
+      }
+
+      // Development & Test mode only: generate simulated claims for testing without telecom SMS credits
       const phoneRaw = directPhone || req.body.phone;
       if (!phoneRaw) {
         return res.status(400).json({
@@ -171,7 +179,7 @@ const verifyOtp = async (req, res, next) => {
         uid: `simulated_uid_${cleanPhone.replace(/\D/g, '')}`,
       };
     } else {
-      // Production mode: contact Google Firebase Admin SDK
+      // Verified mode: contact Google Firebase Admin SDK to cryptographically verify token
       try {
         decodedToken = await auth.verifyIdToken(firebaseToken);
       } catch (firebaseError) {

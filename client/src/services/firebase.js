@@ -278,6 +278,49 @@ export const verifyPhoneOtp = async (confirmationResult, otpCode) => {
   }
 };
 
+/**
+ * Maps raw Firebase Authentication error codes to user-friendly status explanations.
+ * Prevents technical jargon from leaking while giving actionable guidance.
+ *
+ * @param {Error|string} error - Firebase error instance, message, or code
+ * @returns {string} Sanitized, user-friendly error string
+ */
+export const formatFirebaseError = (error) => {
+  if (!error) return 'An unexpected authentication error occurred. Please try again.';
+  const code = typeof error === 'string' ? error : (error.code || error.message || '');
+
+  if (code.includes('auth/invalid-phone-number')) {
+    return 'Please enter a valid 10-digit Indian mobile number (+91).';
+  }
+  if (code.includes('auth/quota-exceeded')) {
+    return 'SMS verification quota exceeded for today. Please contact support or try again later.';
+  }
+  if (code.includes('auth/too-many-requests')) {
+    return 'Too many authentication attempts from this device. Please wait a few minutes before retrying.';
+  }
+  if (code.includes('auth/captcha-check-failed') || code.includes('auth/missing-recaptcha-token') || code.includes('auth/recaptcha-not-enabled')) {
+    return 'Security verification (reCAPTCHA) failed. Please refresh the page and try again.';
+  }
+  if (code.includes('auth/unauthorized-domain')) {
+    return 'This domain is not authorized for phone authentication. Please use the official RapidFix domain.';
+  }
+  if (code.includes('auth/operation-not-allowed')) {
+    return 'Phone authentication is currently unavailable. Please contact support.';
+  }
+  if (code.includes('auth/invalid-verification-code')) {
+    return 'Incorrect 6-digit verification code. Please check your SMS and try again.';
+  }
+  if (code.includes('auth/code-expired') || code.includes('auth/session-expired')) {
+    return 'Verification code has expired. Please request a new OTP.';
+  }
+  if (code.includes('auth/network-request-failed')) {
+    return 'Network connection issue. Please check your internet connectivity and try again.';
+  }
+
+  if (typeof error === 'string') return error;
+  return error.message || 'Authentication failed. Please verify your details and try again.';
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. FIREBASE CLOUD MESSAGING (FCM) SERVICES (Day 42 + Day 43)
 // ─────────────────────────────────────────────────────────────────────────────

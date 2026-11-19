@@ -985,8 +985,13 @@ const reassignDispatch = async (req, res, next) => {
           assignmentAttemptId,
           status: nextStatus,
           acceptedAt: new Date(),
+          assignedAt: new Date(),
         },
         $push: {
+          assignedMechanics: {
+            mechanicId: targetMechanicId,
+            assignedAt: new Date(),
+          },
           adminNotes: {
             action: 'emergency_reassign',
             performedBy: req.user?._id || 'admin',

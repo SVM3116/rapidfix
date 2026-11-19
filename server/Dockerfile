@@ -1,11 +1,11 @@
 # ==============================================================================
 # RAPIDFIX BACKEND PRODUCTION DOCKERFILE
 # Multi-stage production container for Express 5 REST API & Socket.IO Gateway
-# Node.js 20 LTS Alpine | Non-Root User | Lean & Secure
+# Node.js 24 Alpine | Non-Root User | Lean & Secure
 # ==============================================================================
 
 # ─── Stage 1: Dependencies ───────────────────────────────────────────────────
-FROM node:20-alpine AS dependencies
+FROM node:24-alpine AS dependencies
 
 WORKDIR /app
 
@@ -17,7 +17,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 # ─── Stage 2: Production Runner ───────────────────────────────────────────────
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 
 LABEL maintainer="RapidFix Engineering Team <support@rapidfix.local>"
 LABEL org.opencontainers.image.title="RapidFix Backend API & Socket.IO Gateway"

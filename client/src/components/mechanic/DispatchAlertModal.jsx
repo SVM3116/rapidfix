@@ -17,7 +17,7 @@
  *   • Spotting Photo (compact thumbnail)
  *   • Partner Net Labor Payout (₹)
  *   • Transparent Customer Total, GST, and Platform Fee
- *   • 30-Second Circular Countdown with Web Audio Urgent Chime
+ *   • Custom MP3 Ringtone (alerttone.mp3) & Vibration Alert
  *   • Concurrency-Safe Accept Job & Decline Auto-Reassignment
  * ============================================================================
  */
@@ -34,8 +34,10 @@ import {
   Loader2,
   Maximize2,
   Car,
-  AlertTriangle
+  AlertTriangle,
+  VolumeX
 } from 'lucide-react';
+import alertToneUrl from '../../../../alerttone.mp3';
 import { requestAPI } from '../../services/api';
 import { joinRequestRoom } from '../../services/socket';
 import { formatVehicleName } from '../../utils/vehicleUtils';
@@ -93,7 +95,10 @@ export default function DispatchAlertModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [isConflict, setIsConflict] = useState(false);
-  const audioIntervalRef = useRef(null);
+  const [isAudioBlocked, setIsAudioBlocked] = useState(false);
+  const audioInstanceRef = useRef(null);
+  const vibrationIntervalRef = useRef(null);
+  const activeDispatchIdRef = useRef(null);
   const timeoutTriggeredRef = useRef(false);
 
   /**
@@ -146,82 +151,292 @@ export default function DispatchAlertModal({
     distanceKm = calculateHaversineKm(mechanicCoords.latitude, mechanicCoords.longitude, custLat, custLng);
   }
 
-  // ── 1. Synthesize Urgent Audio Chime (Web Audio API) ────────────────────────
-  useEffect(() => {
-    if (!dispatch) return;
-    const playChime = () => {
+  // ── 1. Custom MP3 Ringtone & Device Vibration Control ────────────────────────
+  const stopAlert = React.useCallback(() => {
+    if (audioInstanceRef.current) {
       try {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContext) return;
-        const ctx = new AudioContext();
-        if (ctx.state === 'suspended') {
-          ctx.resume().catch(() => {});
+        audioInstanceRef.current.pause();
+        audioInstanceRef.current.currentTime = 0;
+      } catch {
+        // Safe disposal
+      }
+      audioInstanceRef.current = null;
+    }
+    if (vibrationIntervalRef.current) {
+      clearInterval(vibrationIntervalRef.current);
+      vibrationIntervalRef.current = null;
+    }
+    try {
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(0);
+      }
+    } catch {
+      // Degrade gracefully on unsupported hardware
+    }
+    setIsAudioBlocked(false);
+  }, []);
+
+  const startAlert = React.useCallback((currentId) => {
+    // Duplicate event / StrictMode re-render protection: do not recreate if already playing for this requestId
+    if (activeDispatchIdRef.current === currentId && audioInstanceRef.current) {
+      return;
+    }
+    stopAlert();
+    activeDispatchIdRef.current = currentId;
+
+    // 1. Initialise and loop custom alerttone.mp3
+    try {
+      const audio = (typeof window !== 'undefined' && window.__rf_primed_audio)
+        ? window.__rf_primed_audio
+        : new Audio(alertToneUrl);
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.currentTime = 0;
+      audio.volume = 1;
+      audioInstanceRef.current = audio;
+
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => {
+            setIsAudioBlocked(false);
+          })
+          .catch((err) => {
+            // Autoplay policy restriction (user interaction required)
+            console.warn('[DispatchAlertModal] Audio autoplay deferred until user interaction:', err?.name || err);
+            setIsAudioBlocked(true);
+          });
+      }
+    } catch (audioErr) {
+      console.warn('[DispatchAlertModal] Audio element creation error:', audioErr);
+      setIsAudioBlocked(true);
+    }
+
+    // 2. Controlled device vibration pattern ([500ms on, 250ms off, 500ms on, 250ms off, 500ms on])
+    const triggerVibration = () => {
+      try {
+        if (typeof navigator !== 'undefined' && 'vibrate' in navigator && typeof navigator.vibrate === 'function') {
+          navigator.vibrate([500, 250, 500, 250, 500]);
         }
-        const now = ctx.currentTime;
-
-        // Tone 1: 659.25 Hz (E5)
-        const osc1 = ctx.createOscillator();
-        const gain1 = ctx.createGain();
-        osc1.type = 'sine';
-        osc1.frequency.setValueAtTime(659.25, now);
-        gain1.gain.setValueAtTime(0.2, now);
-        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-        osc1.connect(gain1);
-        gain1.connect(ctx.destination);
-        osc1.start(now);
-        osc1.stop(now + 0.3);
-
-        // Tone 2: 880 Hz (A5)
-        const osc2 = ctx.createOscillator();
-        const gain2 = ctx.createGain();
-        osc2.type = 'sine';
-        osc2.frequency.setValueAtTime(880, now + 0.12);
-        gain2.gain.setValueAtTime(0.25, now + 0.12);
-        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-        osc2.connect(gain2);
-        gain2.connect(ctx.destination);
-        osc2.start(now + 0.12);
-        osc2.stop(now + 0.5);
-      } catch (err) {
-        // Autoplay policy handled gracefully
+      } catch {
+        // Degrade safely on unsupported devices (e.g. iOS Safari)
       }
     };
 
-    // Play chime immediately on alert trigger
-    playChime();
+    triggerVibration();
+    vibrationIntervalRef.current = setInterval(triggerVibration, 3000);
+  }, [stopAlert]);
 
-    // Dynamically adjust chime frequency: every 10s initially, every 2.5s when urgent (< 20s)
-    const chimeFrequency = secondsLeft > 20 ? 10000 : 2500;
-    audioIntervalRef.current = setInterval(playChime, chimeFrequency);
-
-    return () => {
-      if (audioIntervalRef.current) {
-        clearInterval(audioIntervalRef.current);
-      }
-    };
-  }, [dispatch, secondsLeft <= 20]);
-
-  // ── 2. 2-Minute (120s) Countdown Timer & Timeout Auto-Reassignment ───────────
+  // Master Alert Lifecycle: Start on new valid dispatch, stop on unmount/dispatch cleared
   useEffect(() => {
-    if (!dispatch) return;
-    if (secondsLeft <= 0) {
-      if (!timeoutTriggeredRef.current && !isSubmitting) {
-        timeoutTriggeredRef.current = true;
-        if (requestId) {
-          requestAPI.declineRequest(requestId, 'Timeout - Partner did not respond within 2 minutes').catch(() => {});
-        }
-        if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
-        onClose();
-      }
+    if (!requestId) {
+      stopAlert();
+      activeDispatchIdRef.current = null;
       return;
     }
 
-    const timer = setInterval(() => {
-      setSecondsLeft((prev) => prev - 1);
-    }, 1000);
+    startAlert(requestId);
 
-    return () => clearInterval(timer);
-  }, [secondsLeft, isSubmitting, requestId, onClose]);
+    return () => {
+      stopAlert();
+      activeDispatchIdRef.current = null;
+    };
+  }, [requestId, startAlert, stopAlert]);
+
+  // User gesture interaction unlock handler for autoplay-blocked browsers
+  const handleUserUnlock = () => {
+    if (isAudioBlocked && audioInstanceRef.current) {
+      audioInstanceRef.current
+        .play()
+        .then(() => {
+          setIsAudioBlocked(false);
+          if (typeof window !== 'undefined') {
+            window.__rf_primed_audio = audioInstanceRef.current;
+            window.__rf_audio_primed = true;
+          }
+        })
+        .catch(() => {});
+    }
+  };
+
+  // ── 2. 2-Minute (120s) Countdown Timer & Timeout Auto-Reassignment ───────────
+  // Uses authoritative backend assignment timestamp (assignedAt):
+  // 1. Authoritative backend ISO timestamp: dispatch.assignedAt
+  // 2. Backend reconciliation via getRequestById if assignedAt is missing/invalid
+  // 3. Run-scoped sessionStorage continuity cache for tab refresh/reconnect
+  // 4. Strict expiry guard: missing/invalid timestamp NEVER grants fresh 120s
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const isSubmittingRef = useRef(isSubmitting);
+  isSubmittingRef.current = isSubmitting;
+  const stopAlertRef = useRef(stopAlert);
+  stopAlertRef.current = stopAlert;
+
+  useEffect(() => {
+    if (!requestId) return;
+
+    let isEffectActive = true;
+    const storageKey = `rf_dispatch_start_${requestId}`;
+
+    const initializeTimerWithTimestamp = (authoritativeTimestamp) => {
+      if (!isEffectActive) return null;
+
+      const now = Date.now();
+      let safeStartTime = authoritativeTimestamp;
+
+      // Clock skew safety: if timestamp is slightly in future (within 3s), clamp to now
+      if (safeStartTime > now && safeStartTime <= now + 3000) {
+        safeStartTime = now;
+      }
+
+      // Future timestamp beyond 3s is invalid: do not allow it to extend the response window
+      if (safeStartTime > now + 3000) {
+        setActionError('Invalid dispatch assignment timestamp detected.');
+        stopAlertRef.current?.();
+        try {
+          sessionStorage.removeItem(storageKey);
+        } catch {}
+        return null;
+      }
+
+      // Persist authoritative assignment start time in session storage for tab refresh continuity
+      try {
+        sessionStorage.setItem(storageKey, String(safeStartTime));
+      } catch {}
+
+      const targetEndTime = safeStartTime + 120 * 1000;
+      const initialRemaining = Math.max(0, Math.min(120, Math.round((targetEndTime - now) / 1000)));
+
+      setSecondsLeft(initialRemaining);
+      timeoutTriggeredRef.current = false;
+
+      // If assignment already reached 120s deadline before mounting, immediately trigger timeout
+      if (initialRemaining <= 0) {
+        timeoutTriggeredRef.current = true;
+        try {
+          sessionStorage.removeItem(storageKey);
+        } catch {}
+        stopAlertRef.current?.();
+        activeDispatchIdRef.current = null;
+        requestAPI.declineRequest(requestId, 'Timeout - Partner did not respond within 2 minutes').catch(() => {});
+        onCloseRef.current?.();
+        return null;
+      }
+
+      const intervalTimer = setInterval(() => {
+        const remaining = Math.max(0, Math.round((targetEndTime - Date.now()) / 1000));
+        setSecondsLeft(remaining);
+
+        if (remaining <= 0) {
+          clearInterval(intervalTimer);
+          try {
+            sessionStorage.removeItem(storageKey);
+          } catch {}
+          if (!timeoutTriggeredRef.current && !isSubmittingRef.current) {
+            timeoutTriggeredRef.current = true;
+            stopAlertRef.current?.();
+            activeDispatchIdRef.current = null;
+            requestAPI.declineRequest(requestId, 'Timeout - Partner did not respond within 2 minutes').catch(() => {});
+            onCloseRef.current?.();
+          }
+        }
+      }, 250);
+
+      return intervalTimer;
+    };
+
+    // 1. Check primary authoritative server assignment timestamp: dispatch.assignedAt
+    const rawAssignedAt = dispatch?.assignedAt;
+    const parsedAssignedAt = rawAssignedAt ? new Date(rawAssignedAt).getTime() : NaN;
+
+    if (!isNaN(parsedAssignedAt) && parsedAssignedAt > 0) {
+      // Valid authoritative assignment timestamp present in dispatch payload
+      // Protect against duplicate socket events resetting an active timer:
+      // If session storage already recorded the authoritative start time for this active requestId, preserve it!
+      let effectiveStartTime = parsedAssignedAt;
+      try {
+        const stored = sessionStorage.getItem(storageKey);
+        if (stored) {
+          const parsedStored = Number(stored);
+          if (!isNaN(parsedStored) && parsedStored > 0 && parsedStored <= parsedAssignedAt) {
+            effectiveStartTime = parsedStored;
+          }
+        }
+      } catch {}
+
+      const activeTimer = initializeTimerWithTimestamp(effectiveStartTime);
+      return () => {
+        isEffectActive = false;
+        if (activeTimer) clearInterval(activeTimer);
+      };
+    }
+
+    // 2. Continuity check: Did session storage cache a valid assignment timestamp from earlier in this session?
+    let cachedTime = NaN;
+    try {
+      const stored = sessionStorage.getItem(storageKey);
+      if (stored) {
+        const parsed = Number(stored);
+        if (!isNaN(parsed) && parsed > 0 && parsed <= Date.now()) {
+          cachedTime = parsed;
+        }
+      }
+    } catch {}
+
+    // 3. If timestamp is missing or invalid: Reconcile with backend via requestAPI.getRequestById
+    // Do NOT silently grant a fresh 120s window!
+    let activeInterval = null;
+    requestAPI.getRequestById(requestId)
+      .then((res) => {
+        if (!isEffectActive) return;
+        const reqData = res.request || res.data || res;
+        const serverStatus = reqData?.status;
+        const serverAssignedAt = reqData?.assignedAt;
+        const parsedServerTime = serverAssignedAt ? new Date(serverAssignedAt).getTime() : NaN;
+
+        if (serverStatus && serverStatus !== 'pending') {
+          // Assignment is no longer available
+          setActionError(`This request is no longer available (status: '${serverStatus}').`);
+          stopAlertRef.current?.();
+          try {
+            sessionStorage.removeItem(storageKey);
+          } catch {}
+          setTimeout(() => {
+            if (isEffectActive) onCloseRef.current?.();
+          }, 2000);
+          return;
+        }
+
+        if (!isNaN(parsedServerTime) && parsedServerTime > 0) {
+          activeInterval = initializeTimerWithTimestamp(parsedServerTime);
+        } else if (!isNaN(cachedTime)) {
+          activeInterval = initializeTimerWithTimestamp(cachedTime);
+        } else {
+          // Server could not provide a valid assignment timestamp; do NOT grant unearned 120s
+          setActionError('Unable to verify authoritative dispatch assignment timestamp.');
+          stopAlertRef.current?.();
+          try {
+            sessionStorage.removeItem(storageKey);
+          } catch {}
+        }
+      })
+      .catch((fetchErr) => {
+        if (!isEffectActive) return;
+        if (!isNaN(cachedTime)) {
+          // If offline or network glitch during reload, use cached session timestamp as continuity aid
+          activeInterval = initializeTimerWithTimestamp(cachedTime);
+        } else {
+          console.warn('[DispatchAlertModal] Server reconciliation failed:', fetchErr);
+          setActionError('Unable to verify dispatch assignment status.');
+          stopAlertRef.current?.();
+        }
+      });
+
+    return () => {
+      isEffectActive = false;
+      if (activeInterval) clearInterval(activeInterval);
+    };
+  }, [requestId, dispatch?.assignedAt]);
 
   // ── 2B. Listen for Escape Key to Close Photo Lightbox ───────────────────────
   useEffect(() => {
@@ -243,7 +458,11 @@ export default function DispatchAlertModal({
     setIsSubmitting(true);
     setActionError(null);
 
-    if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
+    stopAlert();
+    activeDispatchIdRef.current = null;
+    try {
+      sessionStorage.removeItem(`rf_dispatch_start_${requestId}`);
+    } catch {}
 
     try {
       const res = await requestAPI.acceptRequest(requestId);
@@ -258,9 +477,16 @@ export default function DispatchAlertModal({
     } catch (err) {
       console.warn('[DispatchAlertModal] Accept failed:', err);
       const is409 = err.response?.status === 409;
+      const is410 = err.response?.status === 410;
       if (is409) {
         setIsConflict(true);
         setActionError('This job was already claimed by another partner or cancelled.');
+        setTimeout(() => {
+          onClose();
+        }, 2500);
+      } else if (is410) {
+        setIsConflict(true);
+        setActionError('This dispatch assignment has expired (2-minute window exceeded).');
         setTimeout(() => {
           onClose();
         }, 2500);
@@ -276,7 +502,11 @@ export default function DispatchAlertModal({
     if (isSubmitting || !requestId) return;
     setIsSubmitting(true);
 
-    if (audioIntervalRef.current) clearInterval(audioIntervalRef.current);
+    stopAlert();
+    activeDispatchIdRef.current = null;
+    try {
+      sessionStorage.removeItem(`rf_dispatch_start_${requestId}`);
+    } catch {}
 
     try {
       await requestAPI.declineRequest(requestId, 'Declined by partner');
@@ -299,7 +529,13 @@ export default function DispatchAlertModal({
   return (
     <>
       <div style={styles.modalBackdrop} onClick={(e) => e.stopPropagation()}>
-        <div style={styles.sheetContainer} role="dialog" aria-modal="true" aria-labelledby="dispatch-alert-title">
+        <div
+          style={styles.sheetContainer}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dispatch-alert-title"
+          onClick={isAudioBlocked ? handleUserUnlock : undefined}
+        >
         
         {/* Drag Pill */}
         <div style={styles.dragPill} />
@@ -311,6 +547,20 @@ export default function DispatchAlertModal({
               <span style={styles.livePulseDot} />
               <span>EMERGENCY DISPATCH</span>
             </div>
+            {isAudioBlocked && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleUserUnlock();
+                }}
+                style={styles.audioUnlockPill}
+                aria-label="Tap to unmute emergency dispatch siren"
+              >
+                <VolumeX size={12} color="#DC2626" style={{ marginRight: '5px', flexShrink: 0 }} />
+                <span>Audio paused by browser • Tap to unmute ringtone</span>
+              </button>
+            )}
             <h2 id="dispatch-alert-title" style={styles.issueTitle}>
               {parsedIssues.length > 1
                 ? `${parsedIssues.length} Services Requested`
@@ -683,6 +933,22 @@ const styles = {
     backgroundColor: '#DC2626',
     display: 'inline-block',
     animation: 'rfBeaconPulse 1.2s infinite ease-in-out',
+  },
+  audioUnlockPill: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    backgroundColor: '#FEF2F2',
+    border: '1px solid #FEE2E2',
+    borderRadius: '999px',
+    padding: '2px 8px',
+    color: '#DC2626',
+    fontSize: '0.64rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+    marginTop: '2px',
+    marginBottom: '4px',
+    width: 'fit-content',
+    boxShadow: '0 1px 3px rgba(220, 38, 38, 0.1)',
   },
   issueTitle: {
     fontFamily: "'Plus Jakarta Sans', sans-serif",

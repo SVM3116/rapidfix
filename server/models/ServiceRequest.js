@@ -667,6 +667,14 @@ const ServiceRequestSchema = new mongoose.Schema(
       // When user submitted the request
     },
 
+    assignedAt: { type: Date },    // Authoritative timestamp when dispatch was offered to mechanic
+    assignedMechanics: [
+      {
+        mechanicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Mechanic' },
+        assignedAt: { type: Date, default: Date.now },
+      },
+    ],
+
     acceptedAt: { type: Date },    // When mechanic pressed "Accept"
     enRouteAt:  { type: Date },    // When mechanic confirmed "On My Way"
     arrivedAt:  { type: Date },    // When mechanic pressed "I've Arrived"
