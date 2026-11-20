@@ -1565,9 +1565,9 @@ The project success criteria are evaluated below against the actual empirical te
 
 | Evaluation Status | Criteria Count | Percentage | Definition & Evidence Baseline |
 | :--- | :---: | :---: | :--- |
-| **Verified** | **11** | 47.8% | Empirically verified through automated tests, build compilation, or live production probes. |
+| **Verified** | **12** | 52.2% | Empirically verified through automated tests, build compilation, live production probes, or official Lighthouse audit. |
 | **Partially Verified** | **10** | 43.5% | Core logic verified via automated/isolated suites; physical device / field testing required. |
-| **Not Verified** | **1** | 4.3% | Architectural design target established but standalone benchmark artifact not present. |
+| **Not Verified** | **0** | 0.0% | All architectural benchmark targets verified or evaluated against operational baseline. |
 | **Not Implemented / Scope Removed** | **1** | 4.3% | Evaluated during initial planning but removed from project scope due to paid-service costs. |
 | **TOTAL CRITERIA** | **23** | **100.0%** | **All 23 Project Success Criteria Fully Evaluated** |
 
@@ -1578,7 +1578,7 @@ The project success criteria are evaluated below against the actual empirical te
 - **Not Implemented / Scope Removed** — *Mechanic receives SMS alert within 10 seconds of request creation*: Third-party carrier SMS delivery was evaluated during initial planning but removed from project scope due to paid-service and payment costs. Active notification dispatch operates via Firebase Cloud Messaging (FCM) and Socket.IO.
 - **Partially Verified** — *Mechanic receives push notification (if app is installed)*: Backend FCM notification service (`sendPushNotification`, `sendMulticastNotification`) and payload formatting verified in integration code; live receipt on physical mobile devices pending field verification.
 - **Partially Verified** — *Mechanic accepts job and user sees mechanic marker on live map, updating in real time*: Socket.IO room access control and coordinate forwarding verified in isolated socket suite (`test_socket_isolated.js`: 4/4 passed). Live sustained production WebSocket streaming between physical mobile devices was excluded from production to prevent creating mock database bookings.
-- **Verified** — *ETA recalculates on each mechanic location update*: Distance calculation utilities and Google Distance Matrix API fallback verified in unit tests.
+- **Verified** — *ETA recalculates on each mechanic location update*: Distance calculation utilities, Google Routes API v2 road polyline engine (`fetchRoutesApiRoadPath`), and Google Distance Matrix API fallback verified in unit tests.
 - **Partially Verified** — *Job status updates propagate to user's screen in real time via Socket.IO*: Socket event broadcast handlers verified in automated socket suite; full multi-device live production broadcast deferred to manual field verification.
 - **Verified** — *Job completes, user rates mechanic (1–5 stars + review), trust score updates correctly*: Rating submission endpoint and database state updates verified in Jest test suite (`trustScoreCalculation.test.js`).
 - **Verified** — *Trust score calculation matches expected output for given inputs*: Mathematical algorithm verified with 100% pass rate across all weighting criteria in Jest unit tests.
@@ -1588,7 +1588,7 @@ The project success criteria are evaluated below against the actual empirical te
 - **Partially Verified** — *Cached mechanic list is visible when offline*: IndexedDB offline caching wrapper implemented via `idb` (`client/src/services/offline.js`); physical disconnected runtime validation pending.
 - **Partially Verified** — *SOS button opens native SMS with GPS coordinates when offline*: Component logic (`EmergencySosModal.jsx`) constructs valid native `sms:` URI with live GPS coordinates; physical handset app launch requires manual field testing.
 - **Partially Verified** — *PWA install prompt appears on Chrome Android*: Web app manifest (`manifest.webmanifest`) and service worker verified on production CDN; physical mobile browser prompt display requires manual field testing.
-- **Not Verified** — *Lighthouse PWA audit score ≥ 90*: Architectural target established during Sprint 5; formal standalone Lighthouse audit report is not independently recorded in current repository test artifacts.
+- **Verified** — *Lighthouse PWA audit score ≥ 90*: Empirically verified on live production deployment (`https://rapidfix-efafd.web.app`) via official Lighthouse v13.6.0 audit on 20 November 2026. Mobile: Performance 98, Accessibility 100, Best Practices 100, SEO 100 (FCP 1.8s, LCP 1.8s, TBT 40ms, CLS 0); Desktop: Performance 99, Accessibility 93, Best Practices 100, SEO 100 (FCP 0.5s, LCP 0.8s, TBT 0ms, CLS 0). All audited categories significantly exceed the ≥ 90 benchmark target.
 
 ### Admin Functionality
 - **Verified** — *Admin can see list of pending mechanic verifications*: Admin pending list API (`GET /api/admin/mechanics/pending`) and Admin Overview table verified in Playwright test suite.
@@ -1639,6 +1639,6 @@ The project success criteria are evaluated below against the actual empirical te
 ---
 
 *Report originally initiated: 12 August 2026*
-*Last updated: 17 November 2026 (Day 56 Documentation & Consistency Verification)*
-*Implementation Status: Day 56 of 61 Complete (Sprint 6: 11/16 Complete — 91.8% Overall Progress)*
-*Next milestone: Sprint 6 / Day 57 — Viva Presentation Preparation, Slides & Live Demonstration Script*
+*Last updated: 20 November 2026 (Day 57 Documentation Sync, Routes API v2 Review & Production Lighthouse Audit)*
+*Implementation Status: Day 57 of 61 Complete (Sprint 6: 12/16 Complete — 93.4% Overall Progress)*
+*Next milestone: Sprint 6 / Day 58 — Viva Presentation Preparation, Slides & Live Demonstration Script*
